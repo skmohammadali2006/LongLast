@@ -1,0 +1,79 @@
+-- Wave Director: Campaign(12), Endless(13+), Boss Rush(5/5), Daily Seed, Rival Duels & Branching Map(8 nodes)
+local meta = require("src.data.meta")
+local content = require("src.data.content")
+
+local M = {}
+
+local BOSS_ORDER = { "gatebreaker", "mirror_queen", "ash_colossus", "time_warden", "reel_eater" }
+
+function M.get_wave_def(wave_num, mode)
+  if mode == "boss_rush" then
+    local idx = math.min(#BOSS_ORDER, math.max(1, wave_num))
+    local bid = BOSS_ORDER[idx]
+    local biome_ids = { "ancient_forest", "frozen_kingdom", "volcanic_lands", "void_realm", "void_realm" }
+    return {
+      wave = idx, name = content.BOSSES[bid].name, biome = biome_ids[idx],
+      scale = 1.10 + (idx - 1) * 0.45, goldReward = 65 + idx * 12, rerollReward = 2,
+      isBoss = true, isJudgment = idx == #BOSS_ORDER,
+      spawns = {
+        { id = bid, row = 1, col = 4, isBoss = true },
+        { id = idx >= 3 and "healer" or "swarmer", row = 0, col = 4 },
+      },
+    }
+  end
+  if wave_num <= #meta.WAVES then
+    return meta.WAVES[wave_num]
+  end
+  -- Endless Wave (W13+)
+  local extra = wave_num - #meta.WAVES
+  local biomes = { "ancient_forest", "frozen_kingdom", "volcanic_lands", "void_realm" }
+  local biome = biomes[((extra - 1) % #biomes) + 1]
+  local is_boss = (wave_num % 4 == 0)
+  local spawns = {
+    { id = is_boss and BOSS_ORDER[((extra - 1) % #BOSS_ORDER) + 1] or "shieldbearer", row = 1, col = 4, isBoss = is_boss },
+    { id = "assassin", row = 0, col = 4 },
+    { id = "healer", row = 2, col = 4 },
+    { id = "archer", row = 0, col = 3 },
+    { id = "disruptor", row = 2, col = 3 },
+  }
+  return {
+    wave = wave_num, name = "Endless Wave " .. wave_num, biome = biome,
+    scale = 3.55 + extra * 0.34, goldReward = 64 + extra * 6, rerollReward = 2,
+    isBoss = is_boss, isJudgment = false, spawns = spawns,
+  }
+end
+
+function M.build_rival_wave(rival_id, current_wave)
+  local rival = nil
+  for _, r in ipairs(meta.RIVALS) do if r.id == rival_id then rival = r; break end end
+  rival = rival or meta.RIVALS[1]
+  local spawns = {}
+  for i, eid in ipairs(rival.spawns) do
+    spawns[#spawns + 1] = { id = eid, row = (i - 1) % 3, col = i > 3 and 3 or 4 }
+  end
+  return {
+    wave = current_wave, name = "Rival: " .. rival.name,
+    biome = "volcanic_lands", scale = 1.0 + current_wave * 0.24,
+    goldReward = 75, rerollReward = 2, isRival = true, spawns = spawns,
+  }
+end
+
+function M.get_daily_challenge()
+  local date_str = os.date("%Y-%m-%d")
+  local rules = {
+    { id = "double_wild", name = "Aether Storm",  desc = "Start with +2 Wild Tokens & Echo Core." },
+    { id = "pack_hunt",   name = "Pack Alpha",    desc = "Start with Pack Core & bonus Warg Rider." },
+    { id = "blood_pact",  name = "Crimson Trial", desc = "Start with Blood Core & +40g." },
+    { id = "no_reroll",   name = "Locked Fate",   desc = "0 starting rerolls; +60g bonus." },
+  }
+  local h = 0
+  for i = 1, #date_str do h = (h * 31 + date_str:byte(i)) % 1000 end
+  return { date = date_str, seed = "DAILY-" .. date_str, rule = rules[(h % #rules) + 1] }
+end
+
+function M.generate_map_choices(rng)
+  local shuffled = rng:shuffle(meta.MAP_NODES)
+  return { shuffled[1], shuffled[2], shuffled[3] }
+end
+
+return M

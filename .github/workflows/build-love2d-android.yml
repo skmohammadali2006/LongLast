@@ -1,0 +1,63 @@
+name: Build LÖVE2D Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'love2d/**'
+      - 'android-res/**'
+      - '.github/workflows/build-love2d-android.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build-apk:
+    name: Test Lua & Build LÖVE2D 11.5 APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Lua 5.1, zip & 7-Zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 zip p7zip-full
+
+      - name: Run FATEFORGE Lua unit & mock smoke tests
+        working-directory: love2d
+        run: |
+          lua5.1 tests/run_tests.lua
+          lua5.1 tests/love_smoke.lua
+
+      - name: Package game.love archive
+        working-directory: love2d
+        run: |
+          zip -9 -r ../game.love conf.lua main.lua src/ -x "*.DS_Store"
+          ls -lh ../game.love
+
+      - name: Build native LÖVE2D 11.5 Android APK
+        uses: love-actions/love-actions-android@v2
+        with:
+          app-name: "FATEFORGE"
+          bundle-id: "com.fateforge.love2d"
+          resource-path: "android-res"
+          love-ref: "11.5a"
+          love-package: "game.love"
+          needs-microphone: "false"
+          product-name: "fateforge-love2d"
+          version-string: "1.0.0"
+          version-code: "100"
+          output-folder: "dist"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fateforge-love2d-android-apk
+          path: dist/*.apk
+          retention-days: 30

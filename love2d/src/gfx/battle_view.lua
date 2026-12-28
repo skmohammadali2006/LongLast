@@ -1,0 +1,583 @@
+-- Cozy Daylight / Earthy Pixel-Art Battlefield Renderer (4 Biomes, Boss Telegraphs, Bonds, Beams, Popups)
+local P = require("src.gfx.palette")
+local sprites = require("src.gfx.sprites")
+local content = require("src.data.content")
+local units_mod = require("src.core.units")
+
+local M = {}
+
+function M.new()
+  return {
+    time = 0, shake = 0, beamTimer = 0, beamX = 0, beamCol = P.gold,
+    shakeEnabled = true, popupsEnabled = true,
+    particles = {}, popups = {}, lightnings = {}, pillars = {}, fires = {}, fireBlasts = {}, lasers = {}, gems = {}, emotes = {},
+  }
+end
+
+function M.add_fire_blast(bv, x, y, radius)
+  bv.fireBlasts[#bv.fireBlasts + 1] = { x = x, y = y, radius = radius or 44, life = 0.58, maxLife = 0.58, seed = math.random() * 12 }
+  if #bv.fireBlasts > 10 then table.remove(bv.fireBlasts, 1) end
+  M.burst(bv, x, y, { 1.0, 0.78, 0.22 }, 10)
+  M.burst(bv, x, y, { 0.94, 0.26, 0.14 }, 8)
+end
+
+function M.add_emote(bv, col, row, emote_obj, owner_uid)
+  local id = emote_obj and emote_obj.id or "emote_gg"
+  bv.emotes[#bv.emotes + 1] = {
+    id = id, col = col, row = row, ownerUid = owner_uid,
+    label = (emote_obj and emote_obj.label) or "GG!",
+    bg = (emote_obj and emote_obj.bg) or { 1.0, 0.95, 0.78 },
+    border = (emote_obj and emote_obj.border) or { 0.85, 0.47, 0.02 },
+    accent = (emote_obj and emote_obj.accent) or { 0.96, 0.62, 0.04 },
+    life = 2.3, maxLife = 2.3,
+  }
+  if #bv.emotes > 6 then table.remove(bv.emotes, 1) end
+  if id == "emote_boom" then bv.shake = math.max(bv.shake, 6) end
+end
+
+local function get_emote_for(bv, uid)
+  if not uid then return nil end
+  for i = #bv.emotes, 1, -1 do
+    if bv.emotes[i].ownerUid == uid then return bv.emotes[i] end
+  end
+  return nil
+end
+
+local function get_emote_pose(em)
+  if not em then return 0, 0, 0, 1, 1 end
+  local t = math.max(0, em.maxLife - em.life)
+  local fade = em.life < 0.35 and math.max(0, em.life / 0.35) or 1
+  if em.id == "emote_gg" then
+    local hop = math.sin(math.min(1, t / 0.42) * math.pi)
+    return 0, -hop * 16, math.sin(t * 14) * 0.10 * fade, 1, 1 + hop * 0.14
+  elseif em.id == "emote_charge" then
+    local lp = (t > 0.12 and t < 0.56) and math.sin(((t - 0.12) / 0.44) * math.pi) or 0
+    return lp * 24, -lp * 4, lp * 0.22, 1 + lp * 0.12, 1 - lp * 0.08
+  elseif em.id == "emote_hold" then
+    local slam = t < 0.12 and (t / 0.12) or math.max(0, 1 - (t - 0.12) / 0.5)
+    return math.sin(t * 60) * 3 * slam, slam * 5, 0, 1 + slam * 0.16, 1 - slam * 0.14
+  elseif em.id == "emote_nice" then
+    return 0, -math.abs(math.sin(t * 11)) * 12 * fade, math.sin(t * 20) * 0.18 * fade, 1, 1
+  elseif em.id == "emote_crown" then
+    local lift = t < 0.3 and (t / 0.3) or fade
+    return 0, -lift * 14 + math.sin(t * 5) * 3, math.sin(t * 2.5) * 0.05 * lift, 1 + 0.06 * lift, 1 + 0.06 * lift
+  elseif em.id == "emote_laugh" then
+    return 0, -math.abs(math.sin(t * 22)) * 6 * fade, -0.12 * fade + math.sin(t * 22) * 0.16 * fade, 1.04, 0.96
+  elseif em.id == "emote_boom" then
+    local arc = t < 0.45 and math.sin((t / 0.45) * math.pi) or 0
+    return -arc * 8, -arc * 22, -arc * 0.28, 1 + arc * 0.2, 1 + arc * 0.2
+  elseif em.id == "emote_ez" then
+    if t < 0.55 then
+      local sp = t / 0.55
+      return 0, -math.sin(sp * math.pi) * 16, sp * math.pi * 2, 1, 1
+    end
+    return 0, -math.sin(t * 6) * 2 * fade, -0.10 * fade, 1, 1
+  elseif em.id == "emote_cold" then
+    return math.sin(t * 52) * 2.6 * fade, -math.sin(t * 3.5) * 2.5 * fade, math.sin(t * 28) * 0.05 * fade, 1, 1
+  elseif em.id == "emote_rip" then
+    local slump = t < 0.35 and (t / 0.35) or fade
+    return 0, slump * 7, -0.75 * slump, 1, 1
+  end
+  return 0, 0, 0, 1, 1
+end
+
+local function draw_fire(time, x, y, r, seed, alpha)
+  local a = alpha or 1
+  local pulse = 0.72 + 0.28 * math.sin(time * 11 + seed * 1.9)
+  local sway = math.sin(time * 10 + seed * 1.7) * r * 0.34
+  local sway2 = math.sin(time * 14 + seed * 2.8) * r * 0.26
+  for i = 0, 1 do
+    local sp = (time * 0.7 + seed * 0.3 + i * 0.5) % 1
+    love.graphics.setColor(0.14, 0.08, 0.06, (1 - sp) * 0.28 * a)
+    love.graphics.circle("fill", x + math.sin(sp * 5 + seed) * r * 0.4, y - r * (0.9 + sp * 2.1), r * (0.38 + sp * 0.45))
+  end
+  love.graphics.setBlendMode("add")
+  love.graphics.setColor(0.92, 0.24, 0.04, 0.26 * pulse * a)
+  love.graphics.circle("fill", x, y - r * 0.35, r * 2.1)
+  love.graphics.setColor(0.98, 0.46, 0.06, 0.45 * pulse * a)
+  love.graphics.circle("fill", x, y - r * 0.25, r * 1.35)
+  local fh = r * (2.05 + pulse * 0.45)
+  love.graphics.setColor(0.90, 0.18, 0.05, 0.85 * a)
+  love.graphics.polygon("fill", x - r * 0.85, y + r * 0.2, x - r * 0.35, y - fh * 0.55, x + sway, y - fh, x + r * 0.35, y - fh * 0.5, x + r * 0.85, y + r * 0.2)
+  love.graphics.setColor(0.98, 0.48, 0.08, 0.82 * a)
+  love.graphics.polygon("fill", x - r * 0.9, y + r * 0.1, x + sway2 - r * 0.55, y - fh * 0.72, x - r * 0.15, y - fh * 0.25)
+  love.graphics.polygon("fill", x + r * 0.15, y - fh * 0.25, x + sway2 + r * 0.55, y - fh * 0.68, x + r * 0.9, y + r * 0.1)
+  love.graphics.setColor(1.0, 0.82, 0.20, 0.92 * a)
+  love.graphics.polygon("fill", x - r * 0.48, y + r * 0.12, x + sway * 0.55, y - fh * 0.78, x + r * 0.48, y + r * 0.12)
+  love.graphics.setColor(1.0, 0.98, 0.86, 0.95 * a)
+  love.graphics.ellipse("fill", x + sway * 0.25, y - r * 0.28, r * 0.28, r * 0.52)
+  for i = 0, 4 do
+    local ep = (time * (1.3 + (i % 2) * 0.4) + seed + i * 0.2) % 1
+    local ex = x + math.sin(seed + i * 2.5 + time * 7) * r * (0.65 + ep * 0.5)
+    local ey = y - ep * r * 3.1
+    love.graphics.setColor(1.0, i % 2 == 0 and 0.92 or 0.56, 0.22, (1 - ep) * a)
+    love.graphics.circle("fill", ex, ey, (1 - ep * 0.5) * 2.2)
+  end
+  love.graphics.setBlendMode("alpha")
+end
+
+function M.add_fire(bv, x, y, dur)
+  bv.fires[#bv.fires + 1] = { x = x + (math.random() - 0.5) * 18, y = y + (math.random() - 0.5) * 8, life = dur or 3.0, maxLife = dur or 3.0, seed = math.random() * 10 }
+  if #bv.fires > 16 then table.remove(bv.fires, 1) end
+end
+
+function M.add_laser(bv, x1, y1, x2, y2, color)
+  bv.lasers[#bv.lasers + 1] = { x1 = x1, y1 = y1, x2 = x2, y2 = y2, color = color or P.crimson, life = 0.28, maxLife = 0.28 }
+end
+
+function M.add_gem(bv, x, y)
+  local cols = { P.sky, P.jade, P.crimson, P.gold }
+  bv.gems[#bv.gems + 1] = { x = x, y = y, vy = -52, gy = y + 10, color = cols[math.random(#cols)], life = 5.0 }
+  if #bv.gems > 18 then table.remove(bv.gems, 1) end
+end
+
+function M.add_lightning(bv, x1, y1, x2, y2, color)
+  local pts = { x1, y1 - 42 }
+  for i = 1, 5 do
+    local t = i / 6
+    pts[#pts + 1] = x1 + (x2 - x1) * t + (math.random() - 0.5) * 24
+    pts[#pts + 1] = (y1 - 42) + (y2 - (y1 - 42)) * t + (math.random() - 0.5) * 14
+  end
+  pts[#pts + 1] = x2; pts[#pts + 1] = y2
+  bv.lightnings[#bv.lightnings + 1] = { pts = pts, color = color or P.violet, life = 0.34, maxLife = 0.34 }
+end
+
+function M.add_pillar(bv, px, py, color)
+  bv.pillars[#bv.pillars + 1] = { x = px, y = py, color = color or P.crimson, life = 0.45, maxLife = 0.45 }
+end
+
+function M.trigger_beam(bv, col_px, color)
+  bv.beamX = col_px
+  bv.beamCol = color or P.gold
+  bv.beamTimer = 0.85
+end
+
+function M.burst(bv, x, y, color, count)
+  for _ = 1, (count or 10) do
+    local a = math.random() * math.pi * 2
+    local v = 35 + math.random() * 80
+    bv.particles[#bv.particles + 1] = {
+      x = x, y = y, vx = math.cos(a) * v, vy = math.sin(a) * v - 25,
+      life = 0.45 + math.random() * 0.2, color = color or P.gold,
+    }
+  end
+end
+
+function M.popup(bv, x, y, text, color, big)
+  if not bv.popupsEnabled then return end
+  bv.popups[#bv.popups + 1] = { x = x, y = y - 24, vy = -34, text = text, color = color or P.goldLight, big = big, life = 0.85 }
+end
+
+function M.update(bv, dt, allow_shake)
+  bv.time = bv.time + dt
+  if bv.shake > 0 then bv.shake = math.max(0, bv.shake - dt * 26) end
+  if not allow_shake or not bv.shakeEnabled then bv.shake = 0 end
+  if bv.beamTimer > 0 then bv.beamTimer = math.max(0, bv.beamTimer - dt) end
+  local pk = {}
+  for _, p in ipairs(bv.particles) do
+    p.x = p.x + p.vx * dt; p.y = p.y + p.vy * dt; p.vy = p.vy + 120 * dt; p.life = p.life - dt
+    if p.life > 0 then pk[#pk + 1] = p end
+  end
+  bv.particles = pk
+  local fbk = {}
+  for _, b in ipairs(bv.fireBlasts) do b.life = b.life - dt; if b.life > 0 then fbk[#fbk + 1] = b end end
+  bv.fireBlasts = fbk
+  local emk = {}
+  for _, em in ipairs(bv.emotes) do em.life = em.life - dt; if em.life > 0 then emk[#emk + 1] = em end end
+  bv.emotes = emk
+  local pp = {}
+  for _, p in ipairs(bv.popups) do
+    p.y = p.y + p.vy * dt; p.vy = p.vy * 0.92; p.life = p.life - dt
+    if p.life > 0 then pp[#pp + 1] = p end
+  end
+  bv.popups = pp
+  local lk = {}
+  for _, l in ipairs(bv.lightnings) do l.life = l.life - dt; if l.life > 0 then lk[#lk + 1] = l end end
+  bv.lightnings = lk
+  local plk = {}
+  for _, p in ipairs(bv.pillars) do p.life = p.life - dt; if p.life > 0 then plk[#plk + 1] = p end end
+  bv.pillars = plk
+  local fk = {}
+  for _, f in ipairs(bv.fires) do f.life = f.life - dt; if f.life > 0 then fk[#fk + 1] = f end end
+  bv.fires = fk
+  local lsk = {}
+  for _, l in ipairs(bv.lasers) do l.life = l.life - dt; if l.life > 0 then lsk[#lsk + 1] = l end end
+  bv.lasers = lsk
+  local gk = {}
+  for _, g in ipairs(bv.gems) do
+    g.life = g.life - dt
+    if g.y < g.gy or g.vy < 0 then g.y = g.y + g.vy * dt; g.vy = g.vy + 180 * dt; if g.y > g.gy then g.y = g.gy; g.vy = 0 end end
+    if g.life > 0 then gk[#gk + 1] = g end
+  end
+  bv.gems = gk
+end
+
+local function draw_tree(x, by, s, dark, mid, light)
+  love.graphics.setColor(0.42, 0.30, 0.23, 1)
+  love.graphics.rectangle("fill", x + 10 * s, by - 24 * s, 8 * s, 26 * s)
+  love.graphics.setColor(dark)
+  love.graphics.rectangle("fill", x, by - 44 * s, 30 * s, 18 * s)
+  love.graphics.rectangle("fill", x + 5 * s, by - 56 * s, 22 * s, 14 * s)
+  love.graphics.setColor(mid)
+  love.graphics.rectangle("fill", x + 2 * s, by - 46 * s, 24 * s, 12 * s)
+  love.graphics.rectangle("fill", x + 7 * s, by - 58 * s, 18 * s, 12 * s)
+  love.graphics.setColor(light)
+  love.graphics.rectangle("fill", x + 6 * s, by - 56 * s, 10 * s, 5 * s)
+end
+
+local function draw_biome(biome_id, x, y, w, h, lane_top, lane_bot)
+  local b = content.BIOMES[biome_id] or content.BIOMES.ancient_forest
+  love.graphics.setColor(b.sky)
+  love.graphics.rectangle("fill", x, y, w, lane_top - y)
+
+  if biome_id == "ancient_forest" then
+    love.graphics.setColor(0.95, 0.78, 0.42, 1)
+    love.graphics.circle("fill", x + w * 0.52, lane_top - 10, 48)
+    love.graphics.setColor(0.97, 0.98, 0.99, 1)
+    love.graphics.rectangle("fill", x + w * 0.08, lane_top - 52, w * 0.84, 34)
+    love.graphics.rectangle("fill", x + w * 0.26, lane_top - 68, w * 0.48, 28)
+    love.graphics.setColor(0.35, 0.51, 0.29, 1)
+    for gx = 0, w - 12, 24 do
+      love.graphics.rectangle("fill", x + gx, lane_top - 14 - (gx % 12), 26, 20)
+    end
+    draw_tree(x + 8, lane_top + 4, 1.8, { 0.23, 0.37, 0.24 }, { 0.37, 0.55, 0.31 }, { 0.55, 0.72, 0.41 })
+    draw_tree(x + w - 68, lane_top + 6, 1.8, { 0.23, 0.37, 0.24 }, { 0.37, 0.55, 0.31 }, { 0.55, 0.72, 0.41 })
+  elseif biome_id == "frozen_kingdom" then
+    love.graphics.setColor(0.92, 0.97, 1.0, 1)
+    love.graphics.circle("fill", x + w * 0.60, lane_top - 14, 36)
+    love.graphics.setColor(0.36, 0.46, 0.56, 1)
+    love.graphics.rectangle("fill", x + w * 0.06, lane_top - 78, 56, 80)
+    love.graphics.rectangle("fill", x + w * 0.78, lane_top - 86, 62, 88)
+    love.graphics.setColor(0.85, 0.93, 0.98, 1)
+    love.graphics.rectangle("fill", x + w * 0.06, lane_top - 78, 56, 8)
+    love.graphics.rectangle("fill", x + w * 0.78, lane_top - 86, 62, 8)
+  elseif biome_id == "volcanic_lands" then
+    love.graphics.setColor(0.62, 0.36, 0.24, 1)
+    love.graphics.rectangle("fill", x + w * 0.02, lane_top - 82, w * 0.20, 84)
+    love.graphics.rectangle("fill", x + w * 0.68, lane_top - 94, w * 0.28, 96)
+    love.graphics.setColor(0.76, 0.46, 0.30, 1)
+    love.graphics.rectangle("fill", x + w * 0.04, lane_top - 82, w * 0.10, 84)
+  else
+    -- Void Realm
+    love.graphics.setColor(0.30, 0.20, 0.44, 0.7)
+    love.graphics.circle("fill", x + w * 0.50, lane_top - 30, 56)
+    love.graphics.setColor(0.48, 0.30, 0.68, 0.6)
+    love.graphics.circle("fill", x + w * 0.50, lane_top - 30, 34)
+  end
+
+  love.graphics.setColor(b.ground)
+  love.graphics.rectangle("fill", x, lane_top, w, y + h - lane_top)
+  if biome_id == "ancient_forest" then
+    -- Dirt road strip + mini blue keep fortress (Shots #1 & #6!)
+    love.graphics.setColor(0.77, 0.68, 0.49, 1)
+    love.graphics.rectangle("fill", x, lane_top + (lane_bot - lane_top) * 0.34, w, (lane_bot - lane_top) * 0.34)
+    love.graphics.setColor(0.83, 0.85, 0.87, 1)
+    love.graphics.rectangle("fill", x + 3, lane_top + (lane_bot - lane_top) * 0.25, 18, 28)
+    love.graphics.setColor(0.23, 0.51, 0.96, 1)
+    love.graphics.rectangle("fill", x + 4, lane_top + (lane_bot - lane_top) * 0.25 - 8, 6, 9)
+    love.graphics.rectangle("fill", x + 14, lane_top + (lane_bot - lane_top) * 0.25 - 8, 6, 9)
+    -- Stone retaining wall + turquoise water shoreline
+    love.graphics.setColor(0.33, 0.38, 0.42, 1)
+    love.graphics.rectangle("fill", x, lane_bot, w, 8)
+    love.graphics.setColor(0.31, 0.66, 0.66, 1)
+    love.graphics.rectangle("fill", x, lane_bot + 8, w, y + h - (lane_bot + 8))
+  else
+    love.graphics.setColor(b.trim)
+    love.graphics.rectangle("fill", x, lane_bot, w, y + h - lane_bot)
+  end
+end
+
+function M.cell_center(x, y, w, h, col, row)
+  local lane_top = y + h * 0.48
+  local lane_bot = y + h * 0.90
+  local wall_w = 24
+  local grid_w = w - wall_w - 20
+  local grid_h = lane_bot - lane_top
+  local cell_w = grid_w / 5
+  local cell_h = grid_h / 3
+  return x + wall_w + (col + 0.5) * cell_w, lane_top + (row + 0.5) * cell_h
+end
+
+function M.draw(bv, ui, x, y, w, h, opts)
+  local sx = bv.shake > 0 and (math.random() - 0.5) * bv.shake or 0
+  local sy = bv.shake > 0 and (math.random() - 0.5) * bv.shake or 0
+  local lane_top = y + h * 0.48
+  local lane_bot = y + h * 0.90
+  local wall_w = 24
+  local grid_w = w - wall_w - 20
+  local grid_h = lane_bot - lane_top
+  local cell_w = grid_w / 5
+  local cell_h = grid_h / 3
+
+  local function cell_center(col, row)
+    return x + wall_w + (col + 0.5) * cell_w, lane_top + (row + 0.5) * cell_h
+  end
+
+  love.graphics.push()
+  love.graphics.translate(math.floor(sx), math.floor(sy))
+  love.graphics.setScissor(x, y, w, h)
+
+  draw_biome(opts.biomeId or "ancient_forest", x, y, w, h, lane_top, lane_bot)
+
+  -- Vertical golden summon beam
+  if bv.beamTimer > 0 then
+    love.graphics.setColor(bv.beamCol[1], bv.beamCol[2], bv.beamCol[3], math.min(0.75, bv.beamTimer))
+    local bw = 24 + (1 - bv.beamTimer / 0.85) * 40
+    love.graphics.rectangle("fill", bv.beamX - bw / 2, y, bw, h)
+  end
+
+  -- Active burning ground tiles (Volcanic / Ash Colossus) with flicker
+  if opts.combatSim then
+    for _, bt in ipairs(opts.combatSim.burningTiles or {}) do
+      local pulse = 0.28 + 0.14 * math.abs(math.sin(bv.time * 8 + bt.row))
+      love.graphics.setColor(0.96, 0.36, 0.14, pulse)
+      love.graphics.rectangle("fill", x + wall_w, lane_top + bt.row * cell_h, grid_w, cell_h)
+      love.graphics.setColor(1.0, 0.78, 0.26, pulse * 0.9)
+      for fx = 8, grid_w - 12, 28 do
+        local fy = lane_top + bt.row * cell_h + cell_h - 10 - math.abs(math.sin(bv.time * 6 + fx)) * 8
+        love.graphics.rectangle("fill", x + wall_w + fx, fy, 6, 8)
+      end
+    end
+  end
+
+  -- Deploy hitboxes & selected highlight (open meadow — zero cluttered idle boxes!)
+  if opts.mode == "prep" then
+    for r = 0, 2 do
+      for c = 0, 4 do
+        local cx, cy = x + wall_w + c * cell_w, lane_top + r * cell_h
+        if opts.absorbMode or (opts.selectedUnit and opts.selectedUnit.row == r and opts.selectedUnit.col == c) then
+          if c <= 2 then
+            local is_sel = opts.selectedUnit and opts.selectedUnit.row == r and opts.selectedUnit.col == c
+            love.graphics.setColor(is_sel and { 0.96, 0.82, 0.34, 0.24 } or { 0.86, 0.28, 0.28, 0.12 })
+            love.graphics.rectangle("fill", cx + 4, cy + 4, cell_w - 8, cell_h - 8)
+            love.graphics.setColor(is_sel and P.gold or P.crimson)
+            love.graphics.rectangle("line", cx + 4, cy + 4, cell_w - 8, cell_h - 8)
+          end
+        end
+        local rr, cc = r, c
+        ui.hits[#ui.hits + 1] = { id = "bcell_" .. r .. "_" .. c, x = cx, y = cy, w = cell_w, h = cell_h, fn = function() if opts.onCell then opts.onCell(rr, cc) end end }
+      end
+    end
+
+    -- Bond tether lines
+    for _, b in ipairs(units_mod.compute_active_bonds(opts.units or {})) do
+      local ax, ay = cell_center(b.a.col, b.a.row)
+      local bx, by = cell_center(b.b.col, b.b.row)
+      love.graphics.setColor(b.bond.color[1], b.bond.color[2], b.bond.color[3], 0.7)
+      love.graphics.setLineWidth(3)
+      love.graphics.line(ax, ay, bx, by)
+    end
+  end
+
+  local function draw_entity(id, cx, cy, scale, flip_x, flash, hp_pct, en_pct, is_enemy, is_boss, outline, shield, evo_ready, locked, uid)
+    local img = sprites.get(id, { flipX = flip_x, flash = flash, outline = outline })
+    local dw, dh = img:getWidth() * scale, img:getHeight() * scale
+    local bob = math.sin(bv.time * 4.5 + cx * 0.05) * 2
+    local em = get_emote_for(bv, uid)
+    local edx, edy, erot, esx, esy = get_emote_pose(em)
+    love.graphics.setColor(0.12, 0.09, 0.12, 0.35)
+    love.graphics.ellipse("fill", cx + edx, cy + dh * 0.35, dw * 0.36, is_boss and 7 or 4)
+    love.graphics.push()
+    love.graphics.translate(cx + edx, cy + edy + bob)
+    if erot ~= 0 then love.graphics.rotate(erot) end
+    love.graphics.scale(esx, esy)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(img, -dw / 2, -dh * 0.62, 0, scale, scale)
+    love.graphics.pop()
+
+    if shield and shield > 0 then
+      love.graphics.setColor(P.sky)
+      love.graphics.setLineWidth(2)
+      love.graphics.rectangle("line", cx - dw * 0.5, cy - dh * 0.64 + bob, dw, dh)
+    end
+
+    if not is_boss then
+      local bw, bh = 32, 5
+      local bx, by = cx - bw / 2, cy - dh * 0.62 - 9 + bob
+      love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", bx - 1, by - 1, bw + 2, bh + 2)
+      love.graphics.setColor(is_enemy and P.crimson or P.jade); love.graphics.rectangle("fill", bx, by, bw * math.max(0, hp_pct), bh)
+      if en_pct then
+        love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", bx, by + bh, bw, 3)
+        love.graphics.setColor(P.sky); love.graphics.rectangle("fill", bx, by + bh, bw * math.min(1, en_pct), 2)
+      end
+    end
+    if evo_ready then
+      love.graphics.setColor(P.gold); love.graphics.rectangle("fill", cx - dw * 0.45, cy - dh * 0.72 + bob, 12, 12)
+      love.graphics.setColor(P.ink); love.graphics.print("^", cx - dw * 0.45 + 2, cy - dh * 0.72 + bob - 1)
+    end
+    if locked then
+      love.graphics.setColor(P.sky); love.graphics.print("L", cx + dw * 0.25, cy - dh * 0.7)
+    end
+  end
+
+  if opts.mode == "prep" or opts.mode == "title" then
+    for _, u in ipairs(opts.units or {}) do
+      local cx, cy = cell_center(u.col, u.row)
+      local eff = opts.computeStats and opts.computeStats(u) or { maxHp = 200 }
+      local rim = (u.readyToEvolve and not u.evolutionId) and P.gold
+        or (opts.selectedUnit and opts.selectedUnit.uid == u.uid) and P.goldLight
+        or u.advanced and P.sky or { 1, 0.98, 0.94 }
+      draw_entity(u.evolutionId or u.baseId, cx, cy, 3.0, false, false, (u.currentHp or eff.maxHp) / eff.maxHp, nil, false, false, rim, 0, u.readyToEvolve and not u.evolutionId, u.locked, u.uid)
+    end
+    if opts.waveDef then
+      for i, sp in ipairs(opts.waveDef.spawns or {}) do
+        local cx, cy = cell_center(sp.col, sp.row)
+        local sc = sp.isBoss and 3.8 or 2.8
+        draw_entity(sp.id, cx + (i % 2) * 8 - 4, cy, sc, true, false, 1, nil, true, sp.isBoss, nil, 0, false, false)
+      end
+    end
+  elseif opts.mode == "combat" and opts.combatSim then
+    local sim = opts.combatSim
+    local boss = nil
+    for _, e in ipairs(sim.enemies) do
+      if e.isBoss and e.alive then boss = e; break end
+    end
+    if boss then
+      local bw = w * 0.62
+      local bx, by = x + (w - bw) / 2, y + 40
+      love.graphics.setColor(P.plumDark); love.graphics.printf(boss.name, x, by - 14, w, "center")
+      love.graphics.rectangle("fill", bx - 2, by - 2, bw + 4, 13)
+      love.graphics.setColor(P.crimson); love.graphics.rectangle("fill", bx, by, bw * math.max(0, boss.hp / boss.maxHp), 9)
+    end
+
+    for _, e in ipairs(sim.enemies) do
+      if e.isBoss and e.alive and e.telegraphActive then
+        for _, r in ipairs(e.telegraphRows) do
+          love.graphics.setColor(0.85, 0.25, 0.25, 0.30 + 0.14 * math.abs(math.sin(bv.time * 10)))
+          love.graphics.rectangle("fill", x + wall_w, lane_top + r * cell_h, grid_w, cell_h)
+          love.graphics.setColor(1, 0.95, 0.88)
+          love.graphics.printf("SLAM " .. string.format("%.1fs", e.telegraphTimer), x + wall_w, lane_top + r * cell_h + cell_h * 0.4, grid_w, "center")
+        end
+      end
+    end
+
+    local draw_list = {}
+    for _, a in ipairs(sim.allies) do if a.alive then draw_list[#draw_list + 1] = a end end
+    for _, e in ipairs(sim.enemies) do if e.alive then draw_list[#draw_list + 1] = e end end
+    table.sort(draw_list, function(a, b) return a.y < b.y end)
+
+    for _, u in ipairs(draw_list) do
+      local cx, cy = cell_center(u.x, u.y)
+      local is_ally = u.team == "ally"
+      local id = is_ally and (u.evolutionId or u.baseId) or u.enemyId
+      local rim = is_ally and { 1, 0.98, 0.94 } or (sim.order == "focus" and sim.focusEnemyUid == u.uid and P.crimson or nil)
+      draw_entity(id, cx, cy, u.isBoss and 3.8 or 2.9, not is_ally, u.flashTimer > 0, u.hp / u.maxHp, is_ally and (u.energy / u.energyMax) or nil, not is_ally, u.isBoss, rim, u.shield, false, false, u.uid)
+      if not is_ally then
+        local eu = u.uid
+        ui.hits[#ui.hits + 1] = { id = "foe_" .. eu, x = cx - 22, y = cy - 28, w = 44, h = 48, fn = function() if opts.onFocus then opts.onFocus(eu) end end }
+      end
+    end
+
+    for _, p in ipairs(sim.projectiles or {}) do
+      local t = 1 - math.max(0, p.life / 0.22)
+      local fx, fy = cell_center(p.fromX, p.fromY)
+      local tx, ty = cell_center(p.toX, p.toY)
+      local px = fx + (tx - fx) * t
+      local py = fy + (ty - fy) * t - math.sin(t * math.pi) * 14
+      love.graphics.setBlendMode("add")
+      for s = 5, 1, -1 do
+        local u = math.max(0, t - s * 0.05)
+        local sx = fx + (tx - fx) * u
+        local sy = fy + (ty - fy) * u - math.sin(u * math.pi) * 14 + math.sin(bv.time * 26 + s) * 2
+        love.graphics.setColor(s > 2 and 0.96 or 1.0, s > 2 and 0.34 or 0.78, 0.12, (1 - s / 6) * 0.75)
+        love.graphics.circle("fill", sx, sy, 8 - s * 1.1)
+      end
+      love.graphics.setColor(1.0, 0.98, 0.85, 0.95)
+      love.graphics.circle("fill", px, py, 4)
+      love.graphics.setBlendMode("alpha")
+    end
+  end
+
+  for _, g in ipairs(bv.gems) do
+    love.graphics.setColor(0.08, 0.06, 0.08, 1)
+    love.graphics.polygon("fill", g.x, g.y - 6, g.x + 5, g.y, g.x, g.y + 6, g.x - 5, g.y)
+    love.graphics.setColor(g.color)
+    love.graphics.polygon("fill", g.x, g.y - 4, g.x + 3.5, g.y, g.x, g.y + 4, g.x - 3.5, g.y)
+  end
+  for _, f in ipairs(bv.fires) do
+    local a = math.min(1, f.life / math.max(0.5, f.maxLife * 0.4))
+    draw_fire(bv.time, f.x, f.y, 13 * math.max(0.45, a), f.seed, a)
+  end
+  for _, b in ipairs(bv.fireBlasts) do
+    local p = 1 - math.max(0, b.life / b.maxLife)
+    local fade = math.max(0, b.life / b.maxLife)
+    love.graphics.setBlendMode("add")
+    love.graphics.setColor(1.0, p < 0.35 and 0.90 or 0.45, 0.12, fade * 0.85)
+    love.graphics.setLineWidth(math.max(1.5, 5 * fade))
+    love.graphics.ellipse("line", b.x, b.y + 4, b.radius * (0.35 + p * 1.15), b.radius * (0.22 + p * 0.7))
+    for i = 0, 9 do
+      local ang = (i / 10) * math.pi * 2 + b.seed * 0.5
+      local len = b.radius * (0.35 + p * 0.85) * (0.75 + 0.3 * math.sin(i * 3 + p * 9))
+      love.graphics.setColor(1.0, 0.55, 0.10, fade * 0.88)
+      love.graphics.polygon("fill", b.x, b.y, b.x + math.cos(ang - 0.18) * len * 0.5, b.y + math.sin(ang - 0.18) * len * 0.5, b.x + math.cos(ang) * len, b.y + math.sin(ang) * len, b.x + math.cos(ang + 0.18) * len * 0.5, b.y + math.sin(ang + 0.18) * len * 0.5)
+    end
+    love.graphics.setColor(1.0, 0.98, 0.85, fade)
+    love.graphics.circle("fill", b.x, b.y, b.radius * 0.36 * fade)
+    love.graphics.setBlendMode("alpha")
+  end
+  for _, ls in ipairs(bv.lasers) do
+    local a = math.max(0, ls.life / ls.maxLife)
+    love.graphics.setColor(ls.color[1], ls.color[2], ls.color[3], a)
+    love.graphics.setLineWidth(6); love.graphics.line(ls.x1, ls.y1, ls.x2, ls.y2)
+    love.graphics.setColor(1, 0.96, 0.88, a)
+    love.graphics.setLineWidth(2); love.graphics.line(ls.x1, ls.y1, ls.x2, ls.y2)
+  end
+  for _, pl in ipairs(bv.pillars) do
+    local a = math.max(0, pl.life / pl.maxLife)
+    local pw = 20 + (1 - a) * 36
+    love.graphics.setBlendMode("add")
+    love.graphics.setColor(pl.color[1], pl.color[2], pl.color[3], a * 0.85)
+    love.graphics.rectangle("fill", pl.x - pw / 2, y, pw, pl.y - y + 14)
+    love.graphics.setColor(1, 0.96, 0.82, a)
+    love.graphics.rectangle("fill", pl.x - pw * 0.22, y, pw * 0.44, pl.y - y + 14)
+    love.graphics.setBlendMode("alpha")
+    draw_fire(bv.time, pl.x, pl.y + 4, 16 * a, pl.x * 0.1, a)
+  end
+  for _, lt in ipairs(bv.lightnings) do
+    local a = math.max(0, lt.life / lt.maxLife)
+    love.graphics.setColor(lt.color[1], lt.color[2], lt.color[3], a)
+    love.graphics.setLineWidth(5)
+    love.graphics.line(lt.pts)
+    love.graphics.setColor(1, 1, 1, a)
+    love.graphics.setLineWidth(2)
+    love.graphics.line(lt.pts)
+  end
+  for _, p in ipairs(bv.particles) do
+    love.graphics.setColor(p.color[1], p.color[2], p.color[3], math.min(1, p.life * 2))
+    love.graphics.rectangle("fill", p.x, p.y, 4, 4)
+  end
+  for _, pop in ipairs(bv.popups) do
+    love.graphics.setColor(0.12, 0.09, 0.12, math.min(1, pop.life * 2))
+    love.graphics.printf(pop.text, pop.x - 49, pop.y + 1, 100, "center")
+    love.graphics.setColor(pop.color[1], pop.color[2], pop.color[3], math.min(1, pop.life * 2))
+    love.graphics.printf(pop.text, pop.x - 50, pop.y, 100, "center")
+  end
+  for _, em in ipairs(bv.emotes) do
+    local ex, ey = em.col, em.row
+    if em.ownerUid and opts.combatSim then
+      for _, a in ipairs(opts.combatSim.allies or {}) do if a.uid == em.ownerUid and a.alive then ex, ey = a.x, a.y end end
+    elseif em.ownerUid and opts.units then
+      for _, u in ipairs(opts.units) do if u.uid == em.ownerUid then ex, ey = u.col, u.row end end
+    end
+    local px, py = cell_center(ex, ey)
+    local bx = math.max(x + 36, math.min(x + w - 36, px))
+    local by = math.max(y + 24, py - 56 + math.sin(bv.time * 7) * 2)
+    local bw, bh = math.max(52, #em.label * 7 + 18), 22
+    local alpha = em.life < 0.35 and math.max(0, em.life / 0.35) or 1
+    love.graphics.setColor(0.08, 0.06, 0.08, alpha)
+    love.graphics.rectangle("fill", bx - bw / 2 - 2, by - bh / 2 - 2, bw + 4, bh + 4)
+    love.graphics.setColor(em.border[1], em.border[2], em.border[3], alpha)
+    love.graphics.rectangle("fill", bx - bw / 2 - 1, by - bh / 2 - 1, bw + 2, bh + 2)
+    love.graphics.setColor(em.bg[1], em.bg[2], em.bg[3], alpha)
+    love.graphics.rectangle("fill", bx - bw / 2 + 1, by - bh / 2 + 1, bw - 2, bh - 2)
+    love.graphics.setColor(em.accent[1], em.accent[2], em.accent[3], alpha)
+    love.graphics.circle("fill", bx - bw / 2 + 9, by, 4)
+    love.graphics.setColor(0.08, 0.06, 0.08, alpha)
+    love.graphics.printf(em.label, bx - bw / 2 + 10, by - 6, bw - 12, "center")
+  end
+
+  love.graphics.setScissor()
+  love.graphics.pop()
+end
+
+return M

@@ -1,0 +1,182 @@
+-- Procedural Multi-Track LÖVE2D SoundData Audio Engine
+-- Supports 4 distinct looping music tracks (menu, prep, combat, boss) & rich distinct action SFX.
+local M = {}
+
+local sfx = {}
+local tracks = {}
+local cur_track = "menu"
+local state = {
+  masterVol = 0.8,
+  sfxEnabled = true,
+  musicEnabled = true,
+}
+
+local SAMPLE_RATE = 22050
+
+local function has_love_audio()
+  return type(love) == "table" and love.sound ~= nil and love.audio ~= nil
+end
+
+local function make_tone(notes, wave)
+  if not has_love_audio() then return nil end
+  local total_dur = 0
+  for _, n in ipairs(notes) do total_dur = total_dur + n[2] end
+  local total_samples = math.max(1, math.floor(total_dur * SAMPLE_RATE))
+  local sd = love.sound.newSoundData(total_samples, SAMPLE_RATE, 16, 1)
+
+  local idx = 0
+  for _, n in ipairs(notes) do
+    local freq, dur, amp = n[1], n[2], n[3] or 0.28
+    local n_samp = math.floor(dur * SAMPLE_RATE)
+    for i = 0, n_samp - 1 do
+      if idx >= total_samples then break end
+      local t = i / SAMPLE_RATE
+      local env = math.min(1, i / 120) * (1 - i / math.max(1, n_samp))
+      local v = 0
+      if freq > 0 then
+        local ph = (t * freq) % 1
+        if wave == "square" then v = ph < 0.5 and 1 or -1
+        elseif wave == "saw" then v = ph * 2 - 1
+        elseif wave == "triangle" then v = ph < 0.5 and (ph * 4 - 1) or (3 - ph * 4)
+        elseif wave == "noise" then v = ((math.sin(idx * 12.9898) * 43758.5453) % 2) - 1
+        else v = math.sin(2 * math.pi * freq * t) end
+      end
+      local s = math.max(-1, math.min(1, v * amp * env))
+      sd:setSample(idx, s)
+      idx = idx + 1
+    end
+  end
+  return love.audio.newSource(sd, "static")
+end
+
+local function build_loop(seq, wave, amp)
+  local notes = {}
+  for i, n in ipairs(seq) do notes[i] = { n[1], n[2], amp or 0.14 } end
+  local src = make_tone(notes, wave)
+  if src then src:setLooping(true) end
+  return src
+end
+
+function M.init(settings)
+  if settings then
+    state.masterVol = settings.masterVol or 0.8
+    state.sfxEnabled = settings.sfxEnabled ~= false
+    state.musicEnabled = settings.musicEnabled ~= false
+  end
+  if not has_love_audio() then return end
+  -- Rich distinct action SFX
+  sfx.click     = make_tone({ { 540, 0.04, 0.22 } }, "square")
+  sfx.spin      = make_tone({ { 210, 0.06, 0.20 }, { 280, 0.06, 0.22 }, { 360, 0.07, 0.22 } }, "square")
+  sfx.match     = make_tone({ { 440, 0.09, 0.28 }, { 554.37, 0.09, 0.28 }, { 659.25, 0.16, 0.30 } }, "triangle")
+  sfx.jackpot   = make_tone({ { 523.25, 0.08, 0.30 }, { 659.25, 0.08, 0.30 }, { 783.99, 0.10, 0.32 }, { 1046.5, 0.24, 0.34 } }, "square")
+  sfx.chest     = make_tone({ { 392, 0.08, 0.26 }, { 493.88, 0.08, 0.28 }, { 587.33, 0.10, 0.30 }, { 783.99, 0.22, 0.32 } }, "triangle")
+  sfx.hit       = make_tone({ { 150, 0.05, 0.22 }, { 90, 0.05, 0.18 } }, "noise")
+  sfx.crit      = make_tone({ { 620, 0.05, 0.30 }, { 880, 0.09, 0.30 } }, "saw")
+  sfx.fireball  = make_tone({ { 220, 0.10, 0.28 }, { 120, 0.12, 0.22 } }, "noise")
+  sfx.lightning = make_tone({ { 1200, 0.05, 0.26 }, { 540, 0.07, 0.24 }, { 980, 0.05, 0.22 } }, "square")
+  sfx.heal      = make_tone({ { 520, 0.08, 0.20 }, { 740, 0.12, 0.22 } }, "sine")
+  sfx.evolve    = make_tone({ { 392, 0.10, 0.28 }, { 523.25, 0.10, 0.28 }, { 659.25, 0.12, 0.30 }, { 783.99, 0.22, 0.34 } }, "triangle")
+  sfx.boss      = make_tone({ { 146.83, 0.22, 0.34 }, { 110.00, 0.32, 0.36 } }, "saw")
+  sfx.victory   = make_tone({ { 523.25, 0.12, 0.30 }, { 659.25, 0.12, 0.30 }, { 783.99, 0.14, 0.32 }, { 1046.5, 0.36, 0.36 } }, "triangle")
+  sfx.defeat    = make_tone({ { 293.66, 0.18, 0.28 }, { 261.63, 0.18, 0.26 }, { 220.00, 0.32, 0.28 } }, "saw")
+  -- 10 Distinct Character Emote Chords
+  sfx.emote_gg     = make_tone({ { 523.25, 0.08, 0.28 }, { 659.25, 0.08, 0.28 }, { 783.99, 0.09, 0.30 }, { 1046.5, 0.16, 0.32 } }, "triangle")
+  sfx.emote_charge = make_tone({ { 196.00, 0.09, 0.28 }, { 261.63, 0.09, 0.30 }, { 392.00, 0.22, 0.32 } }, "saw")
+  sfx.emote_hold   = make_tone({ { 220.00, 0.12, 0.28 }, { 330.00, 0.18, 0.26 } }, "square")
+  sfx.emote_nice   = make_tone({ { 880.00, 0.07, 0.26 }, { 1108.7, 0.07, 0.26 }, { 1318.5, 0.13, 0.28 } }, "sine")
+  sfx.emote_crown  = make_tone({ { 392.00, 0.09, 0.28 }, { 587.33, 0.10, 0.30 }, { 783.99, 0.20, 0.34 } }, "triangle")
+  sfx.emote_laugh  = make_tone({ { 520.00, 0.06, 0.28 }, { 620.00, 0.06, 0.28 }, { 480.00, 0.06, 0.28 }, { 580.00, 0.08, 0.30 } }, "triangle")
+  sfx.emote_boom   = make_tone({ { 160.00, 0.12, 0.34 }, { 95.00, 0.14, 0.34 }, { 58.00, 0.18, 0.32 } }, "noise")
+  sfx.emote_ez     = make_tone({ { 440.00, 0.07, 0.28 }, { 740.00, 0.10, 0.30 }, { 980.00, 0.12, 0.28 } }, "sine")
+  sfx.emote_cold   = make_tone({ { 987.77, 0.09, 0.24 }, { 1318.5, 0.09, 0.24 }, { 1661.2, 0.15, 0.24 } }, "sine")
+  sfx.emote_rip    = make_tone({ { 329.63, 0.11, 0.28 }, { 311.13, 0.11, 0.28 }, { 246.94, 0.11, 0.28 }, { 196.00, 0.20, 0.30 } }, "triangle")
+
+  -- 4 distinct musical tracks
+  tracks.menu = build_loop({
+    { 293.66, 0.30 }, { 349.23, 0.30 }, { 440.00, 0.30 }, { 523.25, 0.30 },
+    { 587.33, 0.30 }, { 523.25, 0.30 }, { 440.00, 0.30 }, { 392.00, 0.30 },
+  }, "triangle", 0.14)
+  tracks.prep = build_loop({
+    { 261.63, 0.24 }, { 329.63, 0.24 }, { 392.00, 0.24 }, { 329.63, 0.24 },
+    { 293.66, 0.24 }, { 349.23, 0.24 }, { 440.00, 0.24 }, { 392.00, 0.24 },
+  }, "triangle", 0.13)
+  tracks.combat = build_loop({
+    { 220.00, 0.16 }, { 261.63, 0.16 }, { 293.66, 0.16 }, { 329.63, 0.16 },
+    { 392.00, 0.16 }, { 329.63, 0.16 }, { 246.94, 0.16 }, { 293.66, 0.16 },
+  }, "saw", 0.08)
+  tracks.boss = build_loop({
+    { 146.83, 0.15 }, { 155.56, 0.15 }, { 146.83, 0.15 }, { 220.00, 0.15 },
+    { 207.65, 0.15 }, { 196.00, 0.15 }, { 174.61, 0.15 }, { 164.81, 0.15 },
+  }, "saw", 0.10)
+  M.apply_volume()
+end
+
+function M.set_track(name)
+  if not tracks[name] or cur_track == name then return end
+  if has_love_audio() and tracks[cur_track] then tracks[cur_track]:pause() end
+  cur_track = name
+  M.apply_volume()
+end
+
+function M.apply_volume()
+  if not has_love_audio() then return end
+  for name, src in pairs(tracks) do
+    if name == cur_track and state.musicEnabled and state.masterVol > 0 then
+      src:setVolume(state.masterVol * 0.45)
+      if not src:isPlaying() then src:play() end
+    else
+      src:setVolume(0)
+      src:pause()
+    end
+  end
+end
+
+function M.play(name)
+  if not has_love_audio() or not state.sfxEnabled or state.masterVol <= 0 then return end
+  local src = sfx[name]
+  if not src then return end
+  local clone = src:clone()
+  clone:setVolume(state.masterVol * 0.72)
+  clone:play()
+end
+
+function M.play_emote(id)
+  M.play(sfx[id] and id or "emote_gg")
+end
+
+function M.is_muted()
+  return (not state.sfxEnabled and not state.musicEnabled) or state.masterVol <= 0
+end
+
+function M.set_all_enabled(on)
+  state.sfxEnabled = on and true or false
+  state.musicEnabled = on and true or false
+  if not on and has_love_audio() and love.audio.stop then
+    pcall(love.audio.stop)
+  end
+  M.apply_volume()
+  if on then M.play("click") end
+end
+
+function M.set_master(v)
+  state.masterVol = math.max(0, math.min(1, v))
+  M.apply_volume()
+end
+
+function M.toggle_sfx()
+  state.sfxEnabled = not state.sfxEnabled
+  if state.sfxEnabled then M.play("click") end
+  return state.sfxEnabled
+end
+
+function M.toggle_music()
+  state.musicEnabled = not state.musicEnabled
+  M.apply_volume()
+  return state.musicEnabled
+end
+
+function M.get_state()
+  return state
+end
+
+return M

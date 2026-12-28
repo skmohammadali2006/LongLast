@@ -1,0 +1,117 @@
+-- FATEFORGE — Main LÖVE2D 11.5 Entry Point (Desktop + Native Android Touch & Back Button)
+-- Crisp 960x540 virtual canvas scaled cleanly to any window or Android phone screen.
+local app = require("src.screens.app")
+
+local VW, VH = 960, 540
+local canvas = nil
+local scale = 1
+local offset_x, offset_y = 0, 0
+local last_vx, last_vy = 480, 270
+
+local function recalc_viewport()
+  local ww, wh = love.graphics.getDimensions()
+  scale = math.min(ww / VW, wh / VH)
+  offset_x = math.floor((ww - VW * scale) / 2)
+  offset_y = math.floor((wh - VH * scale) / 2)
+end
+
+local function to_virtual(x, y)
+  local vx = (x - offset_x) / math.max(0.001, scale)
+  local vy = (y - offset_y) / math.max(0.001, scale)
+  return vx, vy
+end
+
+function love.load()
+  love.graphics.setDefaultFilter("nearest", "nearest")
+  local font = love.graphics.newFont(12)
+  love.graphics.setFont(font)
+  canvas = love.graphics.newCanvas(VW, VH)
+  canvas:setFilter("nearest", "nearest")
+  recalc_viewport()
+  app.init()
+end
+
+function love.resize()
+  recalc_viewport()
+end
+
+function love.update(dt)
+  app.update(math.min(0.05, dt))
+end
+
+function love.draw()
+  local mx, my = last_vx, last_vy
+  if love.mouse and love.mouse.getPosition then
+    mx, my = to_virtual(love.mouse.getPosition())
+  end
+  love.graphics.setCanvas(canvas)
+  love.graphics.clear(0.10, 0.08, 0.12, 1)
+  app.draw(mx, my)
+  love.graphics.setCanvas()
+
+  love.graphics.clear(0.06, 0.05, 0.08, 1)
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(canvas, offset_x, offset_y, 0, scale, scale)
+end
+
+function love.mousepressed(x, y, button)
+  local vx, vy = to_virtual(x, y)
+  last_vx, last_vy = vx, vy
+  app.mousepressed(vx, vy, button)
+end
+
+function love.mousemoved(x, y)
+  local vx, vy = to_virtual(x, y)
+  last_vx, last_vy = vx, vy
+  if app.mousemoved then app.mousemoved(vx, vy) end
+end
+
+function love.mousereleased(x, y, button)
+  local vx, vy = to_virtual(x, y)
+  last_vx, last_vy = vx, vy
+  if app.mousereleased then app.mousereleased(vx, vy, button) end
+end
+
+-- Native Android multi-touch forwarded cleanly into virtual pointer coords
+function love.touchpressed(_, x, y)
+  local vx, vy = to_virtual(x, y)
+  last_vx, last_vy = vx, vy
+  app.mousepressed(vx, vy, 1)
+end
+
+function love.touchmoved(_, x, y)
+  local vx, vy = to_virtual(x, y)
+  last_vx, last_vy = vx, vy
+  if app.mousemoved then app.mousemoved(vx, vy) end
+end
+
+function love.touchreleased(_, x, y)
+  local vx, vy = to_virtual(x, y)
+  last_vx, last_vy = vx, vy
+  if app.mousereleased then app.mousereleased(vx, vy, 1) end
+end
+
+function love.keypressed(key)
+  -- Android hardware Back button maps to "acback" or "escape"
+  if key == "acback" then key = "escape" end
+  app.keypressed(key)
+end
+
+function love.textinput(t)
+  if app.textinput then app.textinput(t) end
+end
+
+function love.gamepadpressed(_, button)
+  if button == "a" then app.keypressed("space")
+  elseif button == "start" then app.keypressed("return")
+  elseif button == "b" or button == "back" then app.keypressed("escape")
+  elseif button == "y" then app.keypressed("c")
+  elseif button == "x" then app.keypressed("s")
+  elseif button == "leftshoulder" then app.keypressed("1")
+  elseif button == "rightshoulder" then app.keypressed("3")
+  end
+end
+
+function love.wheelmoved(_, y)
+  if app.wheelmoved then app.wheelmoved(y) end
+end

@@ -1,0 +1,669 @@
+-- Deterministic Fixed-Timestep (DT=0.05s) 5x3 Tactical Auto-Battler Engine
+-- Supports: 4 Biome Rules, 10 Cores, 6 Traits, 3 Elements, 6 Orders, 6 Bonds, 6 Destiny Mods,
+--           8 Enemy Archetypes, 5 Bosses (Phase 1/2 telegraphs), Equipment & Relics.
+local content = require("src.data.content")
+local items = require("src.data.items")
+local units_mod = require("src.core.units")
+
+local M = {}
+M.DT = 0.05
+
+local function dist(a, b)
+  return math.hypot and math.hypot(a.x - b.x, a.y - b.y) or math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+end
+
+local function has_item(list, id)
+  for i = 1, #(list or {}) do if list[i] == id then return true end end
+  return false
+end
+
+local function build_bond_map(units)
+  local map = {}
+  local active = units_mod.compute_active_bonds(units)
+  for _, entry in ipairs(active) do
+    local id = entry.bond.id
+    map[entry.a.uid] = map[entry.a.uid] or {}
+    map[entry.b.uid] = map[entry.b.uid] or {}
+    map[entry.a.uid][id] = true
+    map[entry.b.uid][id] = true
+  end
+  return map, active
+end
+
+function M.create_combat_sim(units, wave_def, relics, rng, opts)
+  opts = opts or {}
+  local cores = opts.cores or {}
+  local biome_id = wave_def.biome or "ancient_forest"
+  local biome = content.BIOMES[biome_id] or content.BIOMES.ancient_forest
+  local destiny = opts.destinyMod
+  local debt_scale = has_item(relics, "debt_seal") and 0.55 or 1.0
+  local foe_mult = (wave_def.scale or 1.0) * (1 + ((opts.overclockDebt or 0) + (opts.fateDebt or 0)) * debt_scale)
+  local bond_map, active_bonds = build_bond_map(units)
+
+  local allies = {}
+  local next_uid = 1
+  for _, u in ipairs(units) do
+    local eff = units_mod.compute_effective_stats(u, relics, { gold = opts.gold or 0 })
+    local b = bond_map[u.uid] or {}
+    local start_shield = has_item(relics, "ward_bell") and 40 or 0
+    if b.guardian_bond then eff.maxHp = math.floor(eff.maxHp * 1.12); eff.armor = eff.armor + 8 end
+    if b.hunter_bond then eff.critChance = eff.critChance + 0.12; eff.attackSpeed = eff.attackSpeed + 0.15 end
+    if b.arcane_bond then eff.magicPower = eff.magicPower + 16; eff.energyGain = eff.energyGain + 0.20 end
+    if b.ironwall_bond then eff.armor = eff.armor + 14; start_shield = start_shield + 40 end
+    if b.pack_bond then eff.attack = math.floor(eff.attack * 1.15); eff.attackSpeed = eff.attackSpeed * 1.12 end
+    if b.storm_bond then eff.attack = math.floor(eff.attack * 1.14); eff.magicPower = math.floor(eff.magicPower * 1.14) end
+
+    if has_item(cores, "nature_core") and (u.baseId == "wisp" or u.baseId == "alchemist") then
+      eff.magicPower = math.floor(eff.magicPower * 1.20)
+    end
+    if has_item(cores, "pack_core") and (u.family == "beast" or u.family == "warrior") then
+      eff.attackSpeed = eff.attackSpeed * 1.10
+    end
+    if has_item(cores, "chaos_core") then eff.critDamage = eff.critDamage + 0.10 end
+
+    if destiny == "glass_cannon" then
+      eff.attack = math.floor(eff.attack * 1.45)
+      eff.magicPower = math.floor(eff.magicPower * 1.45)
+      eff.maxHp = math.max(50, math.floor(eff.maxHp * 0.75))
+    elseif destiny == "eagle_eye" and (u.role == "ranged" or u.role == "mage") then
+      eff.range = eff.range + 1.2
+      eff.critChance = eff.critChance + 0.12
+    elseif destiny == "iron_tide" then
+      eff.armor = eff.armor + 22
+      start_shield = start_shield + 60
+    end
+
+    local start_hp = math.min(eff.maxHp, math.max(20, u.currentHp or eff.maxHp))
+    if has_item(cores, "blood_core") then start_hp = math.max(15, math.floor(start_hp * 0.92)) end
+
+    local eq = u.equipmentId and items.EQUIPMENT[u.equipmentId] or nil
+    allies[#allies + 1] = {
+      uid = u.uid, team = "ally", baseId = u.baseId, evolutionId = u.evolutionId,
+      name = u.name, role = u.role, family = u.family,
+      x = u.col, y = u.row, homeX = u.col, homeY = u.row,
+      maxHp = eff.maxHp, hp = start_hp, shield = start_shield,
+      attack = eff.attack, magicPower = eff.magicPower, attackSpeed = eff.attackSpeed,
+      armor = eff.armor, resistance = eff.resistance,
+      critChance = math.min(0.90, eff.critChance), critDamage = eff.critDamage,
+      range = eff.range, moveSpeed = eff.moveSpeed,
+      lifesteal = eff.lifesteal or 0, dodge = eff.dodge or 0, energyGain = eff.energyGain or 0,
+      trait = u.trait, element = u.element, equipEffect = eq and eq.effect or nil,
+      ability = units_mod.get_unit_ability(u),
+      energy = 0, energyMax = units_mod.get_unit_ability(u).energyCost or 100,
+      cd = 0.25 + (next_uid % 3) * 0.08, alive = true, flashTimer = 0,
+      unstableMult = 1.0, kills = 0, damageDealt = 0, healingDone = 0,
+      statuses = { burnTimer = 0, poisonStacks = 0, chillTimer = 0, silenceTimer = 0 },
+    }
+    next_uid = next_uid + 1
+  end
+
+  local enemies = {}
+  local e_uid = 1
+  local function spawn_enemy(def_id, row, col, is_boss, custom_mult)
+    local mult = custom_mult or foe_mult
+    local def = is_boss and (content.BOSSES[def_id] or content.BOSSES.gatebreaker) or (content.ENEMIES[def_id] or content.ENEMIES.swarmer)
+    local hp = math.floor(def.stats.maxHp * mult)
+    enemies[#enemies + 1] = {
+      uid = "e_" .. tostring(e_uid), team = "enemy", enemyId = def.id,
+      name = def.name, archetype = is_boss and "boss" or def.archetype,
+      isBoss = is_boss and true or false, mechanic = def.mechanic,
+      x = col, y = row, homeX = col, homeY = row,
+      maxHp = hp, hp = hp, shield = 0,
+      attack = math.floor(def.stats.attack * (0.72 + mult * 0.28)),
+      magicPower = math.floor((def.stats.magicPower or 0) * (0.72 + mult * 0.28)),
+      attackSpeed = def.stats.attackSpeed, armor = def.stats.armor, resistance = def.stats.resistance,
+      critChance = 0.05, critDamage = 1.45, range = def.stats.range, moveSpeed = def.stats.moveSpeed,
+      cd = 0.45 + (e_uid % 3) * 0.12, alive = true, flashTimer = 0,
+      phase = 1, specialTimer = 4.5, telegraphActive = false, telegraphTimer = 0, telegraphRows = {},
+      summonCount = 0,
+      statuses = { burnTimer = 0, poisonStacks = 0, chillTimer = biome.effect == "chill" and 6.0 or 0, silenceTimer = 0 },
+    }
+    e_uid = e_uid + 1
+  end
+
+  for _, sp in ipairs(wave_def.spawns or {}) do
+    spawn_enemy(sp.id, sp.row, sp.col, sp.isBoss)
+  end
+
+  -- Fate Debt Hunter spawns when player borrows 30%+ Debt!
+  if ((opts.fateDebt or 0) + (opts.overclockDebt or 0)) * debt_scale >= 0.30 then
+    spawn_enemy("assassin", 1, 4.3, false, foe_mult * 0.95)
+  end
+
+  return {
+    time = 0, done = false, outcome = nil,
+    biomeId = biome_id, biomeEffect = biome.effect,
+    order = opts.order or "balanced", focusEnemyUid = nil,
+    cores = cores, relics = relics or {}, destinyMod = destiny,
+    allies = allies, enemies = enemies, activeBonds = active_bonds,
+    burningTiles = {}, -- list of { row, timer }
+    biomeTimer = 0, dotTimer = 0, unstableTimer = 0,
+    projectiles = {}, events = {},
+    spawnEnemyFn = spawn_enemy,
+  }
+end
+
+local function emit(sim, ev)
+  sim.events[#sim.events + 1] = ev
+end
+
+local function living(list)
+  local out = {}
+  for i = 1, #list do if list[i].alive then out[#out + 1] = list[i] end end
+  return out
+end
+
+local function calc_damage(raw, is_magic, defender)
+  local def_val = is_magic and (defender.resistance or 0) or (defender.armor or 0)
+  local red = def_val / (def_val + 65)
+  return math.max(1, math.floor(raw * (1 - red) + 0.5))
+end
+
+local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_crit, rng)
+  if not defender.alive then return 0 end
+  if defender.team == "ally" and defender.dodge and defender.dodge > 0 and rng and rng:chance(defender.dodge) then
+    emit(sim, { type = "text", x = defender.x, y = defender.y, text = "DODGE" })
+    return 0
+  end
+  local dmg = calc_damage(raw, is_magic, defender)
+  if defender.team == "enemy" and attacker and attacker.equipEffect == "boss_slayer" and defender.isBoss then
+    dmg = math.floor(dmg * 1.25)
+  end
+  if defender.team == "enemy" and sim.biomeEffect == "burn_tiles" and attacker and attacker.element == "fire" then
+    dmg = math.floor(dmg * 1.25)
+  end
+  if defender.team == "enemy" and sim.biomeEffect == "regen" and attacker and attacker.element == "venom" then
+    dmg = math.floor(dmg * 1.25)
+  end
+
+  local left = dmg
+  if defender.shield and defender.shield > 0 then
+    local absorbed = math.min(defender.shield, left)
+    defender.shield = defender.shield - absorbed
+    left = left - absorbed
+  end
+  defender.hp = math.max(0, defender.hp - left)
+  defender.flashTimer = 0.14
+
+  if attacker then
+    attacker.damageDealt = (attacker.damageDealt or 0) + dmg
+    if attacker.lifesteal and attacker.lifesteal > 0 and sim.destinyMod ~= "blood_oath" then
+      local heal = math.max(1, math.floor(dmg * attacker.lifesteal))
+      attacker.hp = math.min(attacker.maxHp, attacker.hp + heal)
+      attacker.healingDone = (attacker.healingDone or 0) + heal
+    end
+  end
+
+  emit(sim, { type = "dmg", x = defender.x, y = defender.y, amount = dmg, crit = is_crit, color = color or { 1, 0.96, 0.72 } })
+
+  -- Thorn Crown reflection for frontline allies
+  if defender.team == "ally" and defender.homeX >= 1 and attacker and attacker.alive and not is_magic and has_item(sim.relics, "thorn_crown") then
+    local ref = math.max(1, math.floor(dmg * 0.18))
+    attacker.hp = math.max(0, attacker.hp - ref)
+    if attacker.hp <= 0 then
+      attacker.alive = false
+      emit(sim, { type = "death", x = attacker.x, y = attacker.y, color = { 0.44, 0.84, 0.56 } })
+    end
+  end
+
+  if defender.hp <= 0 then
+    defender.alive = false
+    emit(sim, { type = "death", x = defender.x, y = defender.y, color = { 0.96, 0.46, 0.22 } })
+    if attacker and attacker.team == "ally" and attacker.trait == "bloodthirsty" then
+      attacker.kills = (attacker.kills or 0) + 1
+    end
+  end
+  return dmg
+end
+
+local function apply_heal(sim, healer, ally, amt)
+  if not ally or not ally.alive or sim.destinyMod == "blood_oath" then return end
+  amt = math.max(1, math.floor(amt + 0.5))
+  local actual = math.min(ally.maxHp - ally.hp, amt)
+  if actual > 0 then
+    ally.hp = ally.hp + actual
+    if healer then healer.healingDone = (healer.healingDone or 0) + actual end
+    emit(sim, { type = "heal", x = ally.x, y = ally.y, amount = actual })
+  end
+end
+
+local function pick_target(unit, foes, sim)
+  if #foes == 0 then return nil end
+  if unit.team == "ally" and sim.order == "focus" and sim.focusEnemyUid then
+    for _, f in ipairs(foes) do if f.uid == sim.focusEnemyUid then return f end end
+  end
+  if unit.team == "enemy" and unit.archetype == "assassin" then
+    local back = foes[1]
+    for _, f in ipairs(foes) do if f.x < back.x then back = f end end
+    return back
+  end
+  local best = foes[1]
+  local bd = dist(unit, best)
+  for i = 2, #foes do
+    local d = dist(unit, foes[i])
+    if d < bd then best = foes[i]; bd = d end
+  end
+  return best
+end
+
+local function cast_ally_ability(sim, u, foes, allies, rng)
+  if u.statuses.silenceTimer > 0 then return end
+  local ab = u.ability or { id = "cleave", name = "Strike" }
+  u.energy = 0
+  emit(sim, { type = "ability", x = u.x, y = u.y, name = ab.name, color = { 1, 0.92, 0.48 } })
+
+  if u.trait == "protective" then
+    local injured = nil
+    for _, a in ipairs(allies) do
+      if a.uid ~= u.uid and (not injured or (a.hp / a.maxHp) < (injured.hp / injured.maxHp)) then injured = a end
+    end
+    if injured then injured.shield = injured.shield + 20 end
+  end
+
+  local id = ab.id
+  local atk = u.attack * (u.unstableMult or 1)
+  local mag = math.max(12, u.magicPower)
+  local t = pick_target(u, foes, sim)
+
+  if id == "bulwark" then u.shield = u.shield + 85
+  elseif id == "aegis_dome" then for _, a in ipairs(allies) do a.shield = a.shield + 55 end
+  elseif id == "war_howl" then for _, a in ipairs(allies) do a.shield = a.shield + 40; a.attack = math.floor(a.attack * 1.06) end
+  elseif id == "mend" or id == "holy_ward" then
+    local low = allies[1]
+    for _, a in ipairs(allies) do if (a.hp / a.maxHp) < (low.hp / low.maxHp) then low = a end end
+    if low then
+      apply_heal(sim, u, low, id == "mend" and mag * 1.65 or 70)
+      low.shield = low.shield + (id == "mend" and 25 or 50)
+    end
+  elseif id == "sanctuary" then
+    for _, a in ipairs(allies) do apply_heal(sim, u, a, mag * 1.15) end
+  elseif id == "miasma" then
+    for i = 1, math.min(4, #foes) do foes[i].statuses.poisonStacks = foes[i].statuses.poisonStacks + 3; apply_damage(sim, u, foes[i], mag * 0.95, true, { 0.56, 0.90, 0.34 }, false, rng) end
+    for _, a in ipairs(allies) do apply_heal(sim, u, a, 55) end
+  elseif id == "ember_nova" or id == "meteor" or id == "blizzard" or id == "blast_pot" or id == "plague_flask" or id == "flare" then
+    local count = (id == "ember_nova" or id == "blizzard" or id == "plague_flask" or id == "flare") and 3 or 4
+    for i = 1, math.min(count, #foes) do
+      local f = foes[i]
+      apply_damage(sim, u, f, mag * 1.28, true, { 0.72, 0.52, 0.98 }, false, rng)
+      if id == "meteor" or id == "blast_pot" or id == "flare" then f.statuses.burnTimer = 4.0 end
+      if id == "blizzard" then f.statuses.chillTimer = 3.5 end
+      if id == "plague_flask" then f.statuses.poisonStacks = f.statuses.poisonStacks + 3 end
+    end
+  elseif id == "soul_drain" then
+    for i = 1, math.min(2, #foes) do
+      local d = apply_damage(sim, u, foes[i], mag * 1.4, true, { 0.80, 0.42, 0.98 }, false, rng)
+      apply_heal(sim, u, u, d * 0.45)
+    end
+  elseif id == "snipe" or id == "sky_dive" then
+    if t then
+      local back = foes[1]
+      if id == "sky_dive" then for _, f in ipairs(foes) do if f.x > back.x then back = f end end else back = t end
+      apply_damage(sim, u, back, atk * 2.15, false, { 1, 0.94, 0.45 }, true, rng)
+    end
+  elseif id == "volley" or id == "toxic_volley" or id == "barrage" then
+    local shots = id == "volley" and 2 or 3
+    for i = 1, shots do
+      local f = foes[((i - 1) % #foes) + 1]
+      if f and f.alive then
+        apply_damage(sim, u, f, atk * 1.12, false, { 0.56, 0.94, 0.52 }, false, rng)
+        if id == "toxic_volley" then f.statuses.poisonStacks = f.statuses.poisonStacks + 2 end
+      end
+    end
+  elseif id == "rend" or id == "frenzy" then
+    if t then
+      local d = apply_damage(sim, u, t, atk * 1.55, false, { 0.96, 0.62, 0.28 }, true, rng)
+      if id == "frenzy" then apply_damage(sim, u, t, atk * 1.25, false, { 0.96, 0.62, 0.28 }, false, rng) end
+      apply_heal(sim, u, u, math.max(d * 0.25, u.maxHp * 0.12))
+    end
+  else
+    -- Cleave / Whirlwind / Thorn Nova / Quake / Charge / Silence / Wyrm Breath
+    local limit = (id == "cleave") and 2 or 3
+    for i = 1, math.min(limit, #foes) do
+      local f = foes[i]
+      apply_damage(sim, u, f, atk * 1.42, false, { 0.96, 0.78, 0.34 }, false, rng)
+      if id == "thorn_nova" then f.statuses.poisonStacks = f.statuses.poisonStacks + 2 end
+      if id == "wyrm_breath" then f.statuses.burnTimer = 4.0 end
+      if id == "silence" then f.statuses.silenceTimer = 3.5 end
+    end
+    if id == "rune_pulse" or id == "quake" then u.shield = u.shield + 70 end
+  end
+end
+
+local function step_boss(sim, e, allies, dt, rng)
+  if e.phase == 1 and e.hp <= e.maxHp * 0.5 then
+    e.phase = 2
+    emit(sim, { type = "banner", text = e.name .. " ENRAGED!" })
+    e.attack = math.floor(e.attack * 1.22)
+    e.attackSpeed = e.attackSpeed * 1.18
+  end
+
+  if e.telegraphActive then
+    e.telegraphTimer = e.telegraphTimer - dt
+    if e.telegraphTimer <= 0 then
+      e.telegraphActive = false
+      local row_set = {}
+      for _, r in ipairs(e.telegraphRows) do row_set[r] = true end
+      if e.mechanic == "burn_row" then
+        for _, r in ipairs(e.telegraphRows) do
+          sim.burningTiles[#sim.burningTiles + 1] = { row = r, timer = 6.0 }
+        end
+      end
+      for _, a in ipairs(allies) do
+        if row_set[math.floor(a.y + 0.5)] then
+          apply_damage(sim, e, a, e.attack * 1.45, e.mechanic == "corrupt_reel", { 0.96, 0.28, 0.34 }, true, rng)
+          if e.mechanic == "slam_knockback" then a.x = math.max(0, a.x - 0.85) end
+        end
+      end
+      emit(sim, { type = "shockwave", x = e.x, y = e.y })
+    end
+    return
+  end
+
+  e.specialTimer = e.specialTimer - dt
+  if e.specialTimer <= 0 then
+    e.specialTimer = e.phase == 2 and 4.4 or 6.2
+    if e.mechanic == "corrupt_reel" then
+      emit(sim, { type = "corrupt_reel" })
+      emit(sim, { type = "telegraph", text = "Reel Corrupted!" })
+    elseif e.mechanic == "clone_ally" and #allies > 0 and #sim.enemies < 8 then
+      local top = allies[1]
+      for _, a in ipairs(allies) do if a.attack > top.attack then top = a end end
+      sim.spawnEnemyFn("mimic", math.min(2, math.max(0, math.floor(top.y + 0.5))), 3.8, false, 0.72)
+      emit(sim, { type = "banner", text = "Mirror Clone Summoned!" })
+    elseif e.mechanic == "time_slow" then
+      for _, a in ipairs(allies) do
+        a.statuses.chillTimer = 3.5
+        a.statuses.silenceTimer = 2.5
+      end
+      emit(sim, { type = "banner", text = "Time Warp! Allies Slowed!" })
+    else
+      local r1 = rng:int(0, 2)
+      e.telegraphRows = e.phase == 2 and { r1, (r1 + 1) % 3 } or { r1 }
+      e.telegraphActive = true
+      e.telegraphTimer = 1.65
+      emit(sim, { type = "telegraph", text = e.name .. " Slam!" })
+    end
+  end
+end
+
+function M.step_combat(sim, rng, dt)
+  if sim.done then return end
+  dt = dt or M.DT
+  sim.time = sim.time + dt
+  sim.dotTimer = sim.dotTimer + dt
+  sim.biomeTimer = sim.biomeTimer + dt
+  sim.unstableTimer = sim.unstableTimer + dt
+
+  local allies = living(sim.allies)
+  local enemies = living(sim.enemies)
+  if #allies == 0 then sim.done = true; sim.outcome = "loss"; return end
+  if #enemies == 0 then sim.done = true; sim.outcome = "win"; return end
+
+  -- Update burning tiles
+  local kept_tiles = {}
+  for _, bt in ipairs(sim.burningTiles) do
+    bt.timer = bt.timer - dt
+    if bt.timer > 0 then kept_tiles[#kept_tiles + 1] = bt end
+  end
+  sim.burningTiles = kept_tiles
+
+  -- Environmental biome pulses
+  if sim.biomeTimer >= 3.0 then
+    sim.biomeTimer = 0
+    if sim.biomeEffect == "regen" then
+      for _, a in ipairs(allies) do apply_heal(sim, nil, a, has_item(sim.cores, "nature_core") and 21 or 9) end
+    elseif has_item(sim.cores, "nature_core") then
+      for _, a in ipairs(allies) do apply_heal(sim, nil, a, 12) end
+    end
+    if sim.biomeEffect == "burn_tiles" and math.floor(sim.time) % 6 < 3 then
+      sim.burningTiles[#sim.burningTiles + 1] = { row = rng:int(0, 2), timer = 4.0 }
+    elseif sim.biomeEffect == "void_pulse" and math.floor(sim.time) % 6 < 3 then
+      for _, a in ipairs(allies) do
+        a.hp = math.max(10, a.hp - math.floor(a.maxHp * 0.03))
+        a.attack = math.floor(a.attack * 1.08)
+      end
+      emit(sim, { type = "text", x = 2, y = 1, text = "VOID PULSE!" })
+    end
+  end
+
+  -- Unstable trait swing every 4s
+  if sim.unstableTimer >= 4.0 then
+    sim.unstableTimer = 0
+    for _, a in ipairs(allies) do
+      if a.trait == "unstable" then
+        a.unstableMult = 0.85 + rng:next_float() * 0.50
+      end
+    end
+  end
+
+  -- Status DoTs (1s tick)
+  if sim.dotTimer >= 1.0 then
+    sim.dotTimer = 0
+    local burn_rows = {}
+    for _, bt in ipairs(sim.burningTiles) do burn_rows[bt.row] = true end
+    for _, u in ipairs(allies) do
+      if burn_rows[math.floor(u.y + 0.5)] then apply_damage(sim, nil, u, 14, true, { 0.96, 0.44, 0.20 }, false, rng) end
+    end
+    for _, u in ipairs(enemies) do
+      if u.statuses.burnTimer > 0 then apply_damage(sim, nil, u, 10, true, { 0.96, 0.46, 0.20 }, false, rng) end
+      if u.statuses.poisonStacks > 0 then apply_damage(sim, nil, u, u.statuses.poisonStacks * 5, true, { 0.56, 0.90, 0.34 }, false, rng) end
+    end
+  end
+
+  -- Decay visual projectiles
+  local pkeep = {}
+  for _, p in ipairs(sim.projectiles) do
+    p.life = p.life - dt
+    if p.life > 0 then pkeep[#pkeep + 1] = p end
+  end
+  sim.projectiles = pkeep
+
+  -- Step allies
+  for _, u in ipairs(allies) do
+    if u.alive then
+    u.flashTimer = math.max(0, u.flashTimer - dt)
+    u.statuses.chillTimer = math.max(0, u.statuses.chillTimer - dt)
+    u.statuses.silenceTimer = math.max(0, u.statuses.silenceTimer - dt)
+    local cur_foes = living(sim.enemies)
+    if #cur_foes == 0 then break end
+    local target = pick_target(u, cur_foes, sim)
+    local d = dist(u, target)
+
+    local coward_retreat = (u.trait == "cowardly" and (u.hp / u.maxHp) < 0.35)
+    local do_move = sim.order ~= "hold" and sim.order ~= "retreat" and not coward_retreat
+    if sim.order == "retreat" or coward_retreat then
+      u.x = math.max(0, u.x - u.moveSpeed * dt * (coward_retreat and 1.3 or 0.9))
+    elseif sim.order == "protect" and u.role == "melee" then
+      local back_x = math.max(0, u.homeX)
+      if d > u.range and u.x < back_x + 1.0 then
+        local dx = target.x - u.x
+        local dy = target.y - u.y
+        u.x = math.min(4.2, u.x + (dx / math.max(0.01, d)) * u.moveSpeed * dt * 0.7)
+        u.y = math.max(0, math.min(2, u.y + (dy / math.max(0.01, d)) * u.moveSpeed * dt * 0.5))
+      end
+    elseif d > u.range and do_move then
+      local dx = target.x - u.x
+      local dy = target.y - u.y
+      u.x = math.min(4.2, math.max(0, u.x + (dx / math.max(0.01, d)) * u.moveSpeed * dt))
+      u.y = math.max(0, math.min(2, u.y + (dy / math.max(0.01, d)) * u.moveSpeed * dt * 0.75))
+    end
+
+    local spd_mult = (u.statuses.chillTimer > 0 and 0.72 or 1.0) * (coward_retreat and 1.45 or 1.0)
+    u.cd = u.cd - dt * spd_mult
+    if u.cd <= 0 and d <= u.range + 0.25 then
+      u.cd = 1.0 / math.max(0.35, u.attackSpeed)
+      u.energy = u.energy + 22 * (1 + (u.energyGain or 0))
+      if u.energy >= u.energyMax then
+        cast_ally_ability(sim, u, cur_foes, living(sim.allies), rng)
+      else
+        local is_magic = (u.role == "mage" or u.role == "support") and u.magicPower > u.attack
+        local raw = is_magic and u.magicPower or u.attack
+        raw = raw * (u.unstableMult or 1)
+        if u.trait == "bloodthirsty" then raw = raw * (1 + math.min(0.40, (u.kills or 0) * 0.10)) end
+        if u.trait == "loyal" then
+          for _, other in ipairs(allies) do
+            if other.uid ~= u.uid and dist(u, other) <= 1.45 then raw = raw * 1.14; break end
+          end
+        end
+        if has_item(sim.cores, "blood_core") then raw = raw * 1.28 end
+        if sim.order == "aggressive" then raw = raw * 1.18 end
+        if sim.destinyMod == "blood_oath" then raw = raw * 1.35 end
+        if u.equipEffect == "low_hp_rage" and u.hp < u.maxHp * 0.5 then raw = raw * 1.35 end
+
+        local is_crit = rng:chance(u.critChance)
+        if is_crit then raw = raw * u.critDamage end
+        if u.range > 1.8 then
+          sim.projectiles[#sim.projectiles + 1] = {
+            fromX = u.x, fromY = u.y, toX = target.x, toY = target.y, life = 0.20,
+            color = is_magic and { 0.72, 0.52, 0.98 } or { 0.98, 0.92, 0.56 },
+          }
+        end
+        apply_damage(sim, u, target, raw, is_magic, is_crit and { 1, 0.92, 0.34 } or { 0.98, 0.96, 0.88 }, is_crit, rng)
+
+        -- Elemental & Equipment procs
+        if target.alive then
+          if u.element == "fire" or u.equipEffect == "burn" then target.statuses.burnTimer = 3.5 end
+          if u.element == "frost" then target.statuses.chillTimer = 3.0 end
+          if u.element == "venom" or u.equipEffect == "poison" then target.statuses.poisonStacks = target.statuses.poisonStacks + 1 end
+        end
+        -- Chain Sparks / Spark Core
+        if is_crit and (has_item(sim.cores, "spark_core") or sim.destinyMod == "chain_crit") then
+          for _, other in ipairs(cur_foes) do
+            if other.uid ~= target.uid and other.alive and dist(target, other) <= 1.8 then
+              apply_damage(sim, u, other, raw * 0.35, true, { 0.44, 0.88, 1.0 }, false, rng)
+              break
+            end
+          end
+        end
+      end
+    end
+    end
+  end
+
+  -- Step enemies
+  for _, e in ipairs(enemies) do
+    if e.alive then
+    e.flashTimer = math.max(0, e.flashTimer - dt)
+    e.statuses.burnTimer = math.max(0, e.statuses.burnTimer - dt)
+    e.statuses.chillTimer = math.max(0, e.statuses.chillTimer - dt)
+    e.statuses.silenceTimer = math.max(0, e.statuses.silenceTimer - dt)
+    local cur_allies = living(sim.allies)
+    if #cur_allies == 0 then break end
+
+    if e.isBoss then step_boss(sim, e, cur_allies, dt, rng) end
+
+    -- Shieldbearer aura
+    if e.archetype == "shieldbearer" then
+      for _, other in ipairs(enemies) do
+        if other.uid ~= e.uid and dist(e, other) <= 1.6 and other.shield < 12 then
+          other.shield = math.min(18, other.shield + dt * 4)
+        end
+      end
+    end
+
+    local target = pick_target(e, cur_allies, sim)
+    local d = dist(e, target)
+    local move_spd = e.moveSpeed * (e.statuses.chillTimer > 0 and 0.72 or 1.0)
+    if d > e.range then
+      local dx = target.x - e.x
+      local dy = target.y - e.y
+      e.x = math.max(0, math.min(4.6, e.x + (dx / math.max(0.01, d)) * move_spd * dt))
+      e.y = math.max(0, math.min(2, e.y + (dy / math.max(0.01, d)) * move_spd * dt * 0.7))
+    end
+
+    local spd_mult = e.statuses.chillTimer > 0 and 0.75 or 1.0
+    e.cd = e.cd - dt * spd_mult
+    if e.cd <= 0 then
+      if e.archetype == "healer" then
+        e.cd = 1.8
+        local low = enemies[1]
+        for _, o in ipairs(enemies) do if o.alive and (o.hp / o.maxHp) < (low.hp / low.maxHp) then low = o end end
+        if low then apply_heal(sim, nil, low, e.magicPower * 1.4) end
+      elseif e.archetype == "summoner" and e.summonCount < 2 and #sim.enemies < 8 then
+        e.cd = 4.6
+        e.summonCount = e.summonCount + 1
+        sim.spawnEnemyFn("swarmer", math.min(2, math.max(0, math.floor(e.y + 0.5))), math.max(1.5, e.x - 0.5), false, 0.8)
+        emit(sim, { type = "text", x = e.x, y = e.y, text = "SUMMON!" })
+      elseif d <= e.range + 0.25 then
+        e.cd = 1.0 / math.max(0.35, e.attackSpeed)
+        local dmg_mult = sim.order == "aggressive" and 1.15 or 1.0
+        if e.range > 1.8 then
+          sim.projectiles[#sim.projectiles + 1] = {
+            fromX = e.x, fromY = e.y, toX = target.x, toY = target.y, life = 0.20,
+            color = { 0.96, 0.34, 0.34 },
+          }
+        end
+        local raw = (e.archetype == "mimic" and target.attack) and math.max(e.attack, target.attack * 0.75) or e.attack
+        apply_damage(sim, e, target, raw * dmg_mult, e.archetype == "disruptor", { 0.96, 0.42, 0.42 }, false, rng)
+        if e.archetype == "disruptor" and target.alive then
+          target.energy = math.max(0, target.energy - 18)
+          target.statuses.chillTimer = 2.0
+        end
+      end
+    end
+    end
+  end
+
+  if #living(sim.allies) == 0 then sim.done = true; sim.outcome = "loss"
+  elseif #living(sim.enemies) == 0 then sim.done = true; sim.outcome = "win"
+  elseif sim.time > 90 then sim.done = true; sim.outcome = "loss" end
+end
+
+local function build_tag_ally(u, relics, x, y)
+  local eff = units_mod.compute_effective_stats(u, relics or {})
+  local eq = u.equipmentId and items.EQUIPMENT[u.equipmentId] or nil
+  local ab = units_mod.get_unit_ability(u)
+  local tx = math.max(0, math.min(4, x or u.col or 1))
+  local ty = math.max(0, math.min(2, y or u.row or 1))
+  return {
+    uid = u.uid, team = "ally", baseId = u.baseId, evolutionId = u.evolutionId,
+    name = u.name, role = u.role, family = u.family, stars = u.stars or 1,
+    x = tx, y = ty, homeX = tx, homeY = ty,
+    hp = math.min(eff.maxHp, math.max(math.floor(eff.maxHp * 0.45), u.currentHp or eff.maxHp)),
+    maxHp = eff.maxHp, shield = 25,
+    attack = eff.attack, magicPower = eff.magicPower, armor = eff.armor, resistance = eff.resistance,
+    attackSpeed = eff.attackSpeed, critChance = math.min(0.90, eff.critChance), critDamage = eff.critDamage,
+    range = eff.range, moveSpeed = eff.moveSpeed,
+    lifesteal = eff.lifesteal or 0, dodge = eff.dodge or 0, energyGain = eff.energyGain or 0,
+    trait = u.trait, element = u.element, equipEffect = eq and eq.effect or nil,
+    energy = 35, energyMax = ab.energyCost or 100, cd = 0.15,
+    ability = ab,
+    unstableMult = 1.0, kills = 0,
+    statuses = { burnTimer = 0, poisonStacks = 0, chillTimer = 0, silenceTimer = 0 },
+    alive = true, damageDealt = 0, healingDone = 0, flashTimer = 0.28,
+  }
+end
+
+function M.swap_ally(sim, out_uid, in_unit, relics)
+  if not sim or sim.done or not in_unit then return false, "Combat not active" end
+  local out_idx, x, y = nil, in_unit.col or 1, in_unit.row or 1
+  for i, a in ipairs(sim.allies) do
+    if a.alive and (not out_uid or a.uid == out_uid) then out_idx = i; x = a.x; y = a.y; break end
+  end
+  if not out_idx then
+    for i, a in ipairs(sim.allies) do if a.alive then out_idx = i; x = a.x; y = a.y; break end end
+  end
+  local snap = nil
+  if out_idx then
+    local out = sim.allies[out_idx]
+    snap = { uid = out.uid, name = out.name, hp = out.hp, maxHp = out.maxHp, damageDealt = out.damageDealt or 0, healingDone = out.healingDone or 0 }
+    sim.tagHistory = sim.tagHistory or {}
+    sim.tagHistory[#sim.tagHistory + 1] = snap
+    table.remove(sim.allies, out_idx)
+  end
+  local inc = build_tag_ally(in_unit, relics, x, y)
+  sim.allies[#sim.allies + 1] = inc
+  emit(sim, { type = "text", x = inc.x, y = inc.y, text = "TAG IN!" })
+  return true, inc, snap
+end
+
+function M.deploy_reserve_ally(sim, in_unit, relics)
+  if not sim or sim.done or not in_unit then return false, "Combat not active" end
+  for _, a in ipairs(sim.allies) do if a.alive and a.uid == in_unit.uid then return false, "Already fighting" end end
+  local inc = build_tag_ally(in_unit, relics, in_unit.col or 1, in_unit.row or 1)
+  sim.allies[#sim.allies + 1] = inc
+  emit(sim, { type = "text", x = inc.x, y = inc.y, text = "+ " .. inc.name })
+  return true, inc
+end
+
+return M

@@ -1,0 +1,151 @@
+-- Versioned 3-Slot SaveManager with Backup Recovery & Meta/Settings Persistence
+-- Uses love.filesystem inside LÖVE2D; falls back to in-memory store for headless tests.
+local json = require("src.core.json")
+
+local M = {}
+M.VERSION = 2
+local mem_store = {}
+
+local function has_love_fs()
+  return type(love) == "table" and love.filesystem ~= nil
+end
+
+local function write_raw(filename, data)
+  if has_love_fs() then
+    local ok = love.filesystem.write(filename, data)
+    return ok
+  else
+    mem_store[filename] = data
+    return true
+  end
+end
+
+local function read_raw(filename)
+  if has_love_fs() then
+    if not love.filesystem.getInfo(filename) then return nil end
+    local contents = love.filesystem.read(filename)
+    return contents
+  else
+    return mem_store[filename]
+  end
+end
+
+local function remove_raw(filename)
+  if has_love_fs() then
+    if love.filesystem.getInfo(filename) then love.filesystem.remove(filename) end
+  else
+    mem_store[filename] = nil
+  end
+end
+
+function M.slot_key(slot)
+  return "fateforge_slot_" .. tostring(slot or 1) .. "_v2.json"
+end
+
+function M.backup_key(slot)
+  return "fateforge_slot_" .. tostring(slot or 1) .. "_v2.bak.json"
+end
+
+function M.save_run(slot, run_state)
+  slot = slot or 1
+  local payload = { version = M.VERSION, savedAt = os.time(), run = run_state }
+  local encoded = json.encode(payload)
+  local prev = read_raw(M.slot_key(slot))
+  if prev then write_raw(M.backup_key(slot), prev) end
+  return write_raw(M.slot_key(slot), encoded)
+end
+
+function M.load_run(slot)
+  slot = slot or 1
+  local raw = read_raw(M.slot_key(slot))
+  if raw then
+    local data = json.decode(raw)
+    if data and data.version == M.VERSION and data.run then return data end
+  end
+  -- Recover from backup if primary is corrupt or missing
+  local bak = read_raw(M.backup_key(slot))
+  if bak then
+    local data = json.decode(bak)
+    if data and data.version == M.VERSION and data.run then
+      return { version = data.version, savedAt = data.savedAt, run = data.run, recovered = true }
+    end
+  end
+  return nil
+end
+
+function M.clear_run(slot)
+  slot = slot or 1
+  remove_raw(M.slot_key(slot))
+  remove_raw(M.backup_key(slot))
+end
+
+function M.list_slots()
+  local out = {}
+  for s = 1, 3 do
+    local d = M.load_run(s)
+    out[s] = d and { slot = s, exists = true, wave = d.run.wave, commanderId = d.run.commanderId, mode = d.run.mode, savedAt = d.savedAt }
+      or { slot = s, exists = false }
+  end
+  return out
+end
+
+function M.corrupt_primary_for_test(slot)
+  write_raw(M.slot_key(slot or 1), "{CORRUPT_JSON!!!")
+end
+
+function M.default_meta()
+  return {
+    version = M.VERSION,
+    bestWave = 0, wins = 0, runsPlayed = 0, embers = 30,
+    totalEvolutions = 0,
+    unlocks = {}, achievements = {},
+    discoveredUnits = {}, discoveredEvolutions = {}, discoveredCores = {},
+    profile = { username = "Forgemaster", bio = "Slot Tactician", avatar = "vanguard" },
+    settings = { masterVol = 0.8, sfxEnabled = true, musicEnabled = true, shakeEnabled = true, showPopups = true, defaultSpeed = 1, showOdds = true, fullscreen = false },
+  }
+end
+
+function M.load_battle_reports()
+  local raw = read_raw("fateforge_battle_reports_v2.json")
+  if raw then
+    local data = json.decode(raw)
+    if type(data) == "table" then return data end
+  end
+  return {}
+end
+
+function M.save_battle_report(report)
+  local list = M.load_battle_reports()
+  report.id = report.id or ("br_" .. tostring(os.time()) .. "_" .. tostring(math.random(100, 999)))
+  report.savedAt = os.time()
+  table.insert(list, 1, report)
+  while #list > 60 do table.remove(list) end
+  write_raw("fateforge_battle_reports_v2.json", json.encode(list))
+  return report
+end
+
+function M.clear_battle_reports()
+  remove_raw("fateforge_battle_reports_v2.json")
+  return {}
+end
+
+function M.load_meta()
+  local raw = read_raw("fateforge_meta_v2.json")
+  if raw then
+    local data = json.decode(raw)
+    if data and data.version == M.VERSION then
+      local def = M.default_meta()
+      data.settings = data.settings or def.settings
+      data.profile = data.profile or def.profile
+      return data
+    end
+  end
+  return M.default_meta()
+end
+
+function M.save_meta(meta_tbl)
+  meta_tbl.version = M.VERSION
+  return write_raw("fateforge_meta_v2.json", json.encode(meta_tbl))
+end
+
+return M
