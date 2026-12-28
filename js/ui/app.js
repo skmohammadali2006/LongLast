@@ -11,48 +11,48 @@
 import {
   BIOMES, COMMANDERS, UNITS, EVOLUTIONS, BOSSES, RIVALS,
   SYMBOLS, CORES, RELICS, EQUIPMENT, WAVES, SYNERGIES, DESTINY_MODS, IMPRINTS, TRAITS, ELEMENTS,
-} from '../data/content.js?v=38';
-import { RngService } from '../core/rng.js?v=38';
-import { validateContent } from '../core/registry.js?v=38';
+} from '../data/content.js?v=39';
+import { RngService } from '../core/rng.js?v=39';
+import { validateContent } from '../core/registry.js?v=39';
 import {
   createSlotState, getProbabilityTable, toggleLock, clearLocks,
   convertCellToWild, spinMachine, rerollColumn, nudgeColumn, rotate2x2, FORTUNE_THRESHOLD,
-} from '../core/slot_engine.js?v=38';
-import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js?v=38';
-import { drawShopScene } from './art_views.js?v=38';
-import { evaluateGrid } from '../core/payline.js?v=38';
+} from '../core/slot_engine.js?v=39';
+import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js?v=39';
+import { drawShopScene } from './art_views.js?v=39';
+import { evaluateGrid } from '../core/payline.js?v=39';
 import {
   createUnit, computeEffectiveStats, previewAbsorb, applyAbsorb, rollTrait,
   evolveUnit, getUnitAbility, getUnitColor, syncUidCounter,
-} from '../core/units.js?v=38';
-import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js?v=38';
-import { generateRewardChoices } from '../core/rewards.js?v=38';
-import { generateShopOffers } from '../core/shop.js?v=38';
-import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js?v=38';
-import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js?v=38';
-import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js?v=38';
+} from '../core/units.js?v=39';
+import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js?v=39';
+import { generateRewardChoices } from '../core/rewards.js?v=39';
+import { generateShopOffers } from '../core/shop.js?v=39';
+import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js?v=39';
+import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js?v=39';
+import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js?v=39';
 import {
   getActiveAccount, saveAccount, signUp, signIn, signOutToGuest,
   grantXp, xpForNextLevel, buyStoreItem, STORE_ITEMS,
   AVATAR_CHOICES, listAccounts, switchAccount, renameAccount,
   updateAccountProfile, changeAccountPassword,
   loadBattleReports, saveBattleReport, clearBattleReports,
-} from '../core/accounts.js?v=38';
-import { audio } from '../core/audio.js?v=38';
-import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js?v=38';
-import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js?v=38';
+} from '../core/accounts.js?v=39';
+import { audio } from '../core/audio.js?v=39';
+import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js?v=39';
+import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js?v=39';
 import {
   CUSTOM_CLASSES, CUSTOM_ELEMENTS, CUSTOM_TRAITS, CUSTOM_COLORS, CUSTOM_CRESTS, MAX_STAT_POINTS,
   loadCustomHeroes, saveCustomHero, deleteCustomHero, buildCustomUnit,
-} from '../core/custom_heroes.js?v=38';
+} from '../core/custom_heroes.js?v=39';
 import {
   ARENA_ORDER, ARENA_MAPS, NODE_STYLE, mapNodeSvg, getNextArenaBiome,
   createArenaMapProgress, getMapNode, markMapNodeCleared, isArenaCleared, buildMapNodeWave,
-} from '../data/arena_maps.js?v=38';
-import { getSpriteDataUrl } from './sprites.js?v=38';
-import { BattleRenderer } from './battle_renderer.js?v=38';
-import { SlotRenderer } from './slot_renderer.js?v=38';
-import { CoverFx } from './cover_fx.js?v=38';
+} from '../data/arena_maps.js?v=39';
+import { getSpriteDataUrl } from './sprites.js?v=39';
+import { BattleRenderer } from './battle_renderer.js?v=39';
+import { SlotRenderer } from './slot_renderer.js?v=39';
+import { CoverFx } from './cover_fx.js?v=39';
 
 const root = document.getElementById('app');
 
@@ -1581,7 +1581,7 @@ function render() {
       <div class="splash-screen" id="splashSkip">
         <img class="splash-bg" src="assets/cover_art.jpg" alt="" />
         <div class="splash-inner">
-          <div class="splash-logo">FateForce</div>
+          <div class="splash-logo ff-wordmark" aria-label="FateForce"><span class="ff-flank">F</span><span class="ff-mid">ATE</span><span class="ff-center">F</span><span class="ff-mid">ORC</span><span class="ff-flank">E</span></div>
           <div class="splash-bar"><div class="splash-fill"></div></div>
           <div style="font-size:11px;color:#fff4c2;letter-spacing:3px;text-shadow:0 2px 4px #000;">TAP TO START</div>
         </div>
@@ -1618,7 +1618,7 @@ function render() {
         </div>
         <div class="title-overlay">
           <div class="title-emblem">
-            <h1 class="title-logo">FateForce</h1>
+            <h1 class="title-logo ff-wordmark" aria-label="FateForce"><span class="ff-flank">F</span><span class="ff-mid">ATE</span><span class="ff-center">F</span><span class="ff-mid">ORC</span><span class="ff-flank">E</span></h1>
             <div class="title-sub">SLOT · TACTICS · CONQUER</div>
           </div>
           <div class="hero-menu-stack">

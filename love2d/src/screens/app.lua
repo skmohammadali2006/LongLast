@@ -1003,8 +1003,19 @@ local function draw_modal()
       local by = my + 74 + math.floor((i - 1) / 2) * 58
       local owned = accounts.owns(acc, it.id)
       ui_w.rect_bevel(bx, by, 290, 50, owned and { 0.85, 0.95, 0.85, 1 } or { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
-      love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 8, by + 6)
-      love.graphics.setColor(P.inkSoft); love.graphics.print(it.desc:sub(1, 34), bx + 8, by + 26)
+      if it.type == "character" then
+        local sp = hd.get_sprite(it.sprite or it.unitId)
+        if sp then
+          local s_fit = 40 / math.max(sp.w, sp.h)
+          love.graphics.setColor(1, 1, 1)
+          love.graphics.draw(sp.img, sp.quad, bx + 26 - sp.w * s_fit / 2, by + 25 - sp.h * s_fit / 2, 0, s_fit, s_fit)
+        end
+        love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 48, by + 6)
+        love.graphics.setColor(P.inkSoft); love.graphics.print(it.desc:sub(1, 26), bx + 48, by + 26)
+      else
+        love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 8, by + 6)
+        love.graphics.setColor(P.inkSoft); love.graphics.print(it.desc:sub(1, 34), bx + 8, by + 26)
+      end
       local can_dep = owned and it.type == "character" and ctx.state and ctx.screen == "prep" and not has(ctx.state.deployedStoreHeroes, it.id)
       local lbl = can_dep and "DEPLOY" or (owned and (it.type == "theme" and (acc.equippedTheme == it.id and "ACTIVE" or "EQUIP") or "OWNED") or (it.cost .. "◆"))
       ui_w.button(ctx.ui, "sb_" .. it.id, bx + 206, by + 10, 76, 30, lbl, { style = can_dep and "crimson" or (owned and "sky" or "gold"), onClick = function()
@@ -1107,6 +1118,8 @@ local function draw_modal()
       love.graphics.setColor(0.08, 0.06, 0.08)
       love.graphics.setLineWidth(2); love.graphics.circle("line", nx, ny, is_av and 15 or 12)
       love.graphics.setColor(1, 1, 1); love.graphics.printf(n.type:sub(1, 1):upper(), nx - 8, ny - 6, 16, "center")
+      love.graphics.setColor(0, 0, 0, 0.85); love.graphics.printf(n.name:sub(1, 12), nx - 47, ny + 16, 96, "center")
+      love.graphics.setColor(1, 0.96, 0.84, 0.98); love.graphics.printf(n.name:sub(1, 12), nx - 48, ny + 15, 96, "center")
       ui_w.hitbox(ctx.ui, "mn_" .. n.id, nx - 16, ny - 16, 32, 32, function()
         if not is_av then notify(is_cl and "Already cleared!" or "Unlock previous node first"); return end
         if n.type == "shrine" then
@@ -1181,14 +1194,15 @@ function M.draw(mx, my)
 
   if ctx.screen == "splash" then
     local cov = hd.get_cover()
-    if cov then hd.draw_cover(cov, 0, 0, VW, VH, 0.92); hd.draw_cover_fx(ctx.bv.time, 0, 0, VW, VH)
-    else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", 0, 0, VW, VH) end
-    love.graphics.setColor(0, 0, 0, 0.35); love.graphics.rectangle("fill", 0, 0, VW, VH)
-    hd.draw_fateforce_logo(0, 128, VW, ctx.bv.time, true)
-    love.graphics.setColor(P.parch); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 228, VW, "center")
-    ui_w.rect_bevel(VW / 2 - 140, 272, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
-    love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 274, 276 * (1 - math.max(0, ctx.splashTimer)), 10)
-    love.graphics.setColor(P.goldLight); love.graphics.printf("TAP TO START", 0, 300, VW, "center")
+    if cov then hd.draw_cover(cov, 0, 0, VW, VH, 0.88); hd.draw_cover_fx(ctx.bv.time, 0, 0, VW, VH)
+    else love.graphics.setColor(P.parchLight); love.graphics.rectangle("fill", 0, 0, VW, VH) end
+    -- Warm parchment-mist scrim so Gradient Black FateForce pops with crystal contrast!
+    love.graphics.setColor(0.95, 0.91, 0.80, 0.56); love.graphics.rectangle("fill", 0, 0, VW, VH)
+    hd.draw_fateforce_logo(0, 140, VW, ctx.bv.time, "splash")
+    love.graphics.setColor(0.10, 0.09, 0.11, 0.95); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 246, VW, "center")
+    ui_w.rect_bevel(VW / 2 - 140, 276, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
+    love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 278, 276 * (1 - math.max(0, ctx.splashTimer)), 10)
+    love.graphics.setColor(0.08, 0.07, 0.09, 0.95); love.graphics.printf("TAP TO START", 0, 304, VW, "center")
     ui_w.hitbox(ctx.ui, "splash_skip", 0, 0, VW, VH, function() ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end)
     return
   end
@@ -1225,12 +1239,21 @@ function M.draw(mx, my)
       love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", VW - 230, 20, 86, "center")
       ui_w.button(ctx.ui, "t_set", VW - 134, 12, 120, 30, "Settings", { style = "plum", onClick = function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end })
 
-      -- Title Emblem
-      hd.draw_fateforce_logo(0, 96, VW, ctx.bv.time, false)
-      love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 168, VW, "center")
+      -- Title Emblem (exact SLOTBOUND-style carved F-ATE-F-ORC-E wordmark!)
+      hd.draw_fateforce_logo(0, 82, VW, ctx.bv.time, "title")
+      love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 182, VW, "center")
 
-      -- Main PLAY button + 4-button dock matching HTML preview
-      ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 294, 280, 50, "PLAY", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
+      -- Main PLAY button (bold larger Cinzel PLAY text — ZERO change to button dimensions/radius!)
+      ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 294, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
+      do
+        local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
+        local pf = hd.get_play_font()
+        if pf and love.graphics.setFont then love.graphics.setFont(pf) end
+        love.graphics.setColor(0.12, 0.08, 0.04, 0.98)
+        local py_off = pf and pf.getHeight and math.floor((50 - pf:getHeight()) / 2) - 1 or 10
+        love.graphics.printf("PLAY", VW / 2 - 140, 294 + py_off, 280, "center")
+        if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
+      end
       ui_w.button(ctx.ui, "m_up", VW / 2 - 220, 358, 104, 34, "Skill Tree", { style = "plum", onClick = function() ctx.modal = { type = "meta_tree" }; audio.play("click") end })
       ui_w.button(ctx.ui, "m_hf", VW / 2 - 108, 358, 104, 34, "Hero Forge", { style = "plum", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
       ui_w.button(ctx.ui, "m_cx", VW / 2 + 4,   358, 104, 34, "Collection", { style = "plum", onClick = function() ctx.modal = { type = "codex" }; audio.play("click") end })
@@ -1453,7 +1476,14 @@ function M.draw(mx, my)
     local eff = units_mod.compute_effective_stats(sel_u, st.relics, { gold = st.economy.gold })
     local ab = units_mod.get_unit_ability(sel_u)
     ui_w.rect_bevel(282, 444, 52, 52, P.parch, P.parchLight, P.parchShade, P.plumDark)
-    love.graphics.setColor(1, 1, 1); love.graphics.draw(sprites.get(sel_u.evolutionId or sel_u.baseId), 288, 450, 0, 3.2, 3.2)
+    local hd_sel = hd.get_sprite(sel_u.evolutionId or sel_u.baseId)
+    if hd_sel then
+      local s_fit = 46 / math.max(hd_sel.w, hd_sel.h)
+      love.graphics.setColor(1, 1, 1)
+      love.graphics.draw(hd_sel.img, hd_sel.quad, 308 - hd_sel.w * s_fit / 2, 470 - hd_sel.h * s_fit / 2, 0, s_fit, s_fit)
+    else
+      love.graphics.setColor(1, 1, 1); love.graphics.draw(sprites.get(sel_u.evolutionId or sel_u.baseId), 288, 450, 0, 3.2, 3.2)
+    end
     love.graphics.setColor(units_mod.get_unit_color(sel_u))
     love.graphics.print(sel_u.name .. (sel_u.advanced and " [ADV]" or "") .. " " .. string.rep("★", sel_u.stars), 344, 446)
     love.graphics.setColor(P.textDim)

@@ -1,7 +1,7 @@
 /**
  * FATEFORGE — Post-Wave Reward Generator (deduplicated, seeded).
  */
-import { CORES, RELICS, EQUIPMENT, UNITS } from '../data/content.js?v=38';
+import { CORES, RELICS, EQUIPMENT, UNITS } from '../data/content.js?v=39';
 
 export function generateRewardChoices(state, rng) {
   const pool = [];

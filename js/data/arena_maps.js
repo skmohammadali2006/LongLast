@@ -3,7 +3,7 @@
  * Every arena guarantees its own biome theme, exact Boss, curved SVG routes,
  * crisp inline SVG node icons, short mobile-safe labels, and real working rewards.
  */
-import { BOSSES } from './content.js?v=38';
+import { BOSSES } from './content.js?v=39';
 
 export const ARENA_ORDER = ['ashen_sanctum', 'deep_cavern', 'redrock_canyon', 'frostveil_citadel'];
 

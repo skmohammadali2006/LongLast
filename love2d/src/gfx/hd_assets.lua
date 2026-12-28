@@ -80,8 +80,8 @@ local ENEMY_TINTS = {
   reel_eater     = { 1.00, 0.42, 0.58 },
 }
 
-local logo_font_lg = nil
-local logo_font_md = nil
+local logo_fonts = nil
+local play_font = nil
 local heading_font = nil
 
 function M.get_enemy_tint(id)
@@ -98,60 +98,108 @@ local function load_font_safe(path, size)
   return ok2 and f2 or nil
 end
 
-function M.get_logo_font(large)
-  if not logo_font_lg then
-    logo_font_lg = load_font_safe("assets/fonts/CinzelDecorative-Black.ttf", 66)
-    logo_font_md = load_font_safe("assets/fonts/CinzelDecorative-Bold.ttf", 52)
-    heading_font = load_font_safe("assets/fonts/CinzelDecorative-Bold.ttf", 18)
-  end
-  return large and logo_font_lg or logo_font_md
+local function ensure_fonts()
+  if logo_fonts then return end
+  logo_fonts = {
+    flank  = load_font_safe("assets/fonts/Cinzel-Black.ttf", 58),
+    mid    = load_font_safe("assets/fonts/Cinzel-Black.ttf", 46),
+    center = load_font_safe("assets/fonts/Cinzel-Black.ttf", 74),
+  }
+  play_font    = load_font_safe("assets/fonts/Cinzel-Black.ttf", 26)
+  heading_font = load_font_safe("assets/fonts/Cinzel-Bold.ttf", 18)
+end
+
+function M.get_play_font()
+  ensure_fonts()
+  return play_font
 end
 
 function M.get_heading_font()
-  if not heading_font then M.get_logo_font(true) end
+  ensure_fonts()
   return heading_font
 end
 
--- AAA Metallic Gold 3D Beveled "FateForce" Wordmark with Ember Halo & Filigree Rules!
-function M.draw_fateforce_logo(x, y, w, time, large)
+-- Exact SLOTBOUND-style carved serif FateForce wordmark:
+--   F (1.24x)  ATE (1.0x)  F (1.56x, tallest!)  ORC (1.0x)  E (1.24x, matches 1st F!)
+--   style = "splash" -> Gradient Black with subtle silver rim & glow
+--   style = "title"  -> Luminous carved ivory-to-gold with animated pulsing shimmer
+function M.draw_fateforce_logo(x, y, w, time, style)
+  ensure_fonts()
+  local is_splash = (style == "splash" or style == true)
   local prev = love.graphics.getFont and love.graphics.getFont() or nil
-  local f = M.get_logo_font(large)
-  if f and love.graphics.setFont then love.graphics.setFont(f) end
   local pulse = 0.72 + 0.28 * math.sin((time or 0) * 3.0)
-  local text = "FateForce"
   local cx = x + w / 2
 
-  -- Soft glowing ember aura behind wordmark
+  local segs = {
+    { text = "F",   font = logo_fonts.flank  },
+    { text = "ATE", font = logo_fonts.mid    },
+    { text = "F",   font = logo_fonts.center },
+    { text = "ORC", font = logo_fonts.mid    },
+    { text = "E",   font = logo_fonts.flank  },
+  }
+
+  local gap = 3
+  local total_w = 0
+  local max_base = 0
+  for i, sg in ipairs(segs) do
+    local sw = (sg.font and sg.font.getWidth) and sg.font:getWidth(sg.text) or (#sg.text * 32)
+    local sh = (sg.font and sg.font.getHeight) and sg.font:getHeight() or 50
+    sg.w = sw
+    sg.h = sh
+    total_w = total_w + sw + (i < #segs and gap or 0)
+    if sh > max_base then max_base = sh end
+  end
+  local baseline_y = y + max_base
+
+  -- Subtle pulsing glow halo behind wordmark
   love.graphics.setBlendMode("add")
-  love.graphics.setColor(0.98, 0.64, 0.12, 0.22 * pulse)
-  love.graphics.ellipse("fill", cx, y + (large and 38 or 30), large and 230 or 190, large and 46 or 38)
-  love.graphics.setColor(1.0, 0.88, 0.38, 0.16 * pulse)
-  love.graphics.ellipse("fill", cx, y + (large and 36 or 28), large and 165 or 135, large and 28 or 24)
+  if is_splash then
+    love.graphics.setColor(0.96, 0.84, 0.48, 0.14 * pulse)
+    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.62, max_base * 0.65)
+  else
+    love.graphics.setColor(0.98, 0.72, 0.18, 0.22 * pulse)
+    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.62, max_base * 0.65)
+  end
   love.graphics.setBlendMode("alpha")
 
-  -- Deep forged-iron drop shadow & outline
-  love.graphics.setColor(0.05, 0.04, 0.08, 0.95)
-  love.graphics.printf(text, x, y + 7, w, "center")
-  love.graphics.printf(text, x - 3, y + 2, w, "center")
-  love.graphics.printf(text, x + 3, y + 2, w, "center")
-  love.graphics.printf(text, x, y - 2, w, "center")
-  -- Warm bronze bevel
-  love.graphics.setColor(0.58, 0.28, 0.04, 1)
-  love.graphics.printf(text, x, y + 4, w, "center")
-  -- Radiant amber body
-  love.graphics.setColor(0.98, 0.68, 0.14, 1)
-  love.graphics.printf(text, x, y + 1.5, w, "center")
-  -- Luminous gold-ivory top highlight
-  love.graphics.setColor(1.0, 0.96, 0.72, 1)
-  love.graphics.printf(text, x, y, w, "center")
+  local function draw_pass(ox, oy, r, g, b, a)
+    love.graphics.setColor(r, g, b, a or 1)
+    local cur_x = cx - total_w / 2
+    for _, sg in ipairs(segs) do
+      if sg.font and love.graphics.setFont then love.graphics.setFont(sg.font) end
+      love.graphics.print(sg.text, cur_x + ox, baseline_y - sg.h + oy)
+      cur_x = cur_x + sg.w + gap
+    end
+  end
 
-  -- Twin ornate golden sword-rule filigree dividers beneath wordmark
-  local ry = y + (large and 78 or 62)
-  love.graphics.setColor(0.96, 0.76, 0.24, 0.88)
+  if is_splash then
+    -- Soft light rim + deep shadow + stacked Gradient Black carved letters!
+    draw_pass(0, 4, 0.0, 0.0, 0.0, 0.45)
+    draw_pass(-1.5, -1, 0.92, 0.90, 0.84, 0.42)
+    draw_pass(1.5, 1, 0.0, 0.0, 0.0, 0.92)
+    -- Vertical gradient-black illusion via crisp stacked bevel bands
+    draw_pass(0, 2.5, 0.00, 0.00, 0.00, 1.0)
+    draw_pass(0, 1.2, 0.07, 0.08, 0.11, 1.0)
+    draw_pass(0, 0.0, 0.22, 0.25, 0.30, 1.0)
+    draw_pass(0, -0.6, 0.36, 0.39, 0.45, 0.72)
+  else
+    -- Deep forged-iron outline + warm bronze bevel + luminous carved ivory-gold face!
+    draw_pass(0, 5, 0.05, 0.04, 0.08, 0.95)
+    draw_pass(-2, 0, 0.05, 0.04, 0.08, 0.90)
+    draw_pass(2, 0, 0.05, 0.04, 0.08, 0.90)
+    draw_pass(0, -2, 0.05, 0.04, 0.08, 0.85)
+    draw_pass(0, 2.5, 0.56, 0.40, 0.14, 1.0)
+    draw_pass(0, 1.0, 0.86, 0.74, 0.46, 1.0)
+    draw_pass(0, 0.0, 1.00, 0.97, 0.86, 1.0)
+  end
+
+  -- Ornate flanking golden divider rule beneath wordmark
+  local ry = baseline_y + 10
+  love.graphics.setColor(is_splash and 0.14 or 0.94, is_splash and 0.14 or 0.76, is_splash and 0.16 or 0.30, 0.85)
   love.graphics.setLineWidth(2)
-  love.graphics.line(cx - 190, ry, cx - 22, ry)
-  love.graphics.line(cx + 22, ry, cx + 190, ry)
-  love.graphics.polygon("fill", cx, ry - 5, cx + 8, ry, cx, ry + 5, cx - 8, ry)
+  love.graphics.line(cx - total_w * 0.48, ry, cx - 18, ry)
+  love.graphics.line(cx + 18, ry, cx + total_w * 0.48, ry)
+  love.graphics.polygon("fill", cx, ry - 4, cx + 7, ry, cx, ry + 4, cx - 7, ry)
 
   if prev and love.graphics.setFont then love.graphics.setFont(prev) end
 end
