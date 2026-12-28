@@ -10,6 +10,8 @@ function love.conf(t)
   t.window.minwidth = 640
   t.window.minheight = 360
   t.window.resizable = true
+  t.window.fullscreen = true
+  t.window.fullscreentype = "desktop"
   t.window.vsync = 1
   t.window.highdpi = true
 

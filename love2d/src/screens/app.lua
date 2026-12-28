@@ -454,13 +454,13 @@ local function draw_modal_title(text, mx, my, mw)
   if prev and love.graphics.setFont then love.graphics.setFont(prev) end
 end
 
-local function draw_modal()
+local function draw_modal(fx, fy, fw, fh)
   local m = ctx.modal
   if not m then return end
-  love.graphics.setColor(0.08, 0.06, 0.08, 0.78)
-  love.graphics.rectangle("fill", 0, 0, VW, VH)
+  love.graphics.setColor(0.04, 0.05, 0.09, 0.80)
+  love.graphics.rectangle("fill", fx or 0, fy or 0, fw or VW, fh or VH)
   -- Block click-through behind modal
-  ui_w.hitbox(ctx.ui, "modal_bg", 0, 0, VW, VH, function() end)
+  ui_w.hitbox(ctx.ui, "modal_bg", fx or 0, fy or 0, fw or VW, fh or VH, function() end)
 
   local mw, mh = 640, 390
   local mx, my = (VW - mw) / 2, (VH - mh) / 2
@@ -1217,16 +1217,17 @@ local function draw_modal()
   end
 end
 
-function M.draw(mx, my)
+function M.draw(mx, my, fx, fy, fw, fh)
+  fx, fy, fw, fh = fx or 0, fy or 0, fw or VW, fh or VH
   ui_w.begin_frame(ctx.ui, mx, my)
   love.graphics.clear(P.bgOuter[1], P.bgOuter[2], P.bgOuter[3], 1)
 
   if ctx.screen == "splash" then
     local cov = hd.get_cover()
-    if cov then hd.draw_cover(cov, 0, 0, VW, VH, 0.88); hd.draw_cover_fx(ctx.bv.time, 0, 0, VW, VH)
-    else love.graphics.setColor(P.parchLight); love.graphics.rectangle("fill", 0, 0, VW, VH) end
-    -- Warm dusk scrim so Yellow-Orange LongLast pops cleanly!
-    love.graphics.setColor(0.06, 0.05, 0.08, 0.42); love.graphics.rectangle("fill", 0, 0, VW, VH)
+    if cov then hd.draw_cover(cov, fx, fy, fw, fh, 0.92); hd.draw_cover_fx(ctx.bv.time, fx, fy, fw, fh)
+    else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
+    -- Full-bleed warm dusk scrim so yellow-orange LongLast pops cleanly across ANY aspect ratio!
+    love.graphics.setColor(0.06, 0.05, 0.08, 0.44); love.graphics.rectangle("fill", fx, fy, fw, fh)
     hd.draw_longlast_logo(0, 140, VW, ctx.bv.time, "splash")
     do
       local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
@@ -1237,8 +1238,8 @@ function M.draw(mx, my)
     end
     ui_w.rect_bevel(VW / 2 - 140, 276, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
     love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 278, 276 * (1 - math.max(0, ctx.splashTimer)), 10)
-    love.graphics.setColor(0.08, 0.07, 0.09, 0.95); love.graphics.printf("TAP TO START", 0, 304, VW, "center")
-    ui_w.hitbox(ctx.ui, "splash_skip", 0, 0, VW, VH, function() ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end)
+    love.graphics.setColor(0.98, 0.94, 0.80, 0.95); love.graphics.printf("TAP TO START", 0, 304, VW, "center")
+    ui_w.hitbox(ctx.ui, "splash_skip", fx, fy, fw, fh, function() ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end)
     return
   end
 
@@ -1246,13 +1247,13 @@ function M.draw(mx, my)
     local th = store_cat.get_theme(ctx.account and ctx.account.equippedTheme)
     local cov = hd.get_cover()
     if cov then
-      hd.draw_cover(cov, 0, 0, VW, VH, 1.0)
-      hd.draw_cover_fx(ctx.bv.time, 0, 0, VW, VH)
+      hd.draw_cover(cov, fx, fy, fw, fh, 1.0)
+      hd.draw_cover_fx(ctx.bv.time, fx, fy, fw, fh)
     else
-      battle_view.draw(ctx.bv, ctx.ui, 0, 0, VW, VH, { mode = "title", units = ctx.previewUnits, waveDef = director.get_wave_def(4, "campaign"), biomeId = "ancient_forest" })
+      battle_view.draw(ctx.bv, ctx.ui, fx, fy, fw, fh, { mode = "title", units = ctx.previewUnits, waveDef = director.get_wave_def(4, "campaign"), biomeId = "ancient_forest" })
     end
-    love.graphics.setColor(0, 0, 0, ctx.screen == "results" and 0.45 or 0.24)
-    love.graphics.rectangle("fill", 0, 0, VW, VH)
+    love.graphics.setColor(0, 0, 0, ctx.screen == "results" and 0.48 or 0.22)
+    love.graphics.rectangle("fill", fx, fy, fw, fh)
 
     if ctx.screen == "results" then
       ui_w.parch_panel(VW / 2 - 220, 76, 440, 380, true)
@@ -1266,31 +1267,31 @@ function M.draw(mx, my)
       ui_w.button(ctx.ui, "res_ag", VW / 2 - 120, 276, 240, 38, "PLAY AGAIN", { style = "gold", onClick = start_new_run })
       ui_w.button(ctx.ui, "res_mn", VW / 2 - 120, 328, 240, 34, "MAIN MENU", { style = "parch", onClick = function() ctx.screen = "menu" end })
     else
-      -- Outer gold/navy border frame matching HTML .title-screen
-      love.graphics.setColor(0.83, 0.65, 0.29, 1)
+      -- Outer edge-to-edge gold border matching fullscreen viewport
+      love.graphics.setColor(0.83, 0.65, 0.29, 0.92)
       love.graphics.setLineWidth(3)
-      love.graphics.rectangle("line", 1.5, 1.5, VW - 3, VH - 3)
+      love.graphics.rectangle("line", fx + 1.5, fy + 1.5, fw - 3, fh - 3)
 
-      -- Exact HTML Preview Title Screen: Top Bar (HD Avatar + Embers + Gear Icon Only!) + Full Black Emblem + Subtitle Pill + PLAY + Framed 4-Dock + Sleek Legal Bar + Foot Pill
+      -- Exact HTML Preview Title Screen: Top Bar spans full physical width!
       local acc = ctx.account or accounts.get_active()
-      ui_w.rect_bevel(14, 12, 152, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
-      ui_w.hitbox(ctx.ui, "t_acc", 14, 12, 152, 30, function() ctx.accTab = "profile"; ctx.modal = { type = "account" }; audio.play("click") end)
+      ui_w.rect_bevel(fx + 14, fy + 12, 152, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
+      ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 152, 30, function() ctx.accTab = "profile"; ctx.modal = { type = "account" }; audio.play("click") end)
       do
         local av_sp = hd.get_avatar(acc.avatar)
-        ui_w.rect_bevel(20, 17, 20, 20, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.gold)
+        ui_w.rect_bevel(fx + 20, fy + 17, 20, 20, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.gold)
         if av_sp then
           local af = 17 / math.max(av_sp.w, av_sp.h)
           love.graphics.setColor(1, 1, 1)
-          love.graphics.draw(av_sp.img, av_sp.quad, 30 - av_sp.w * af / 2, 27 - av_sp.h * af / 2, 0, af, af)
+          love.graphics.draw(av_sp.img, av_sp.quad, fx + 30 - av_sp.w * af / 2, fy + 27 - av_sp.h * af / 2, 0, af, af)
         end
         love.graphics.setColor(0.96, 0.93, 0.86, 1)
-        love.graphics.printf(acc.isGuest and "Account" or acc.username, 44, 20, 118, "left")
+        love.graphics.printf(acc.isGuest and "Account" or acc.username, fx + 44, fy + 20, 118, "left")
       end
-      ui_w.rect_bevel(VW - 140, 12, 86, 30, { 0.05, 0.07, 0.12, 0.86 }, th.accent, P.plumDark, th.accent)
-      love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", VW - 140, 20, 86, "center")
-      ui_w.rect_bevel(VW - 46, 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
-      hd.draw_gear_icon(VW - 30, 27, 8, { 0.96, 0.93, 0.86, 1 })
-      ui_w.hitbox(ctx.ui, "t_set", VW - 46, 12, 32, 30, function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end)
+      ui_w.rect_bevel(fx + fw - 140, fy + 12, 86, 30, { 0.05, 0.07, 0.12, 0.86 }, th.accent, P.plumDark, th.accent)
+      love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", fx + fw - 140, fy + 20, 86, "center")
+      ui_w.rect_bevel(fx + fw - 46, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
+      hd.draw_gear_icon(fx + fw - 30, fy + 27, 8, { 0.96, 0.93, 0.86, 1 })
+      ui_w.hitbox(ctx.ui, "t_set", fx + fw - 46, fy + 12, 32, 30, function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end)
 
       -- Title Emblem (Anime + Slotbound hybrid L-ONG-L-AS-T — Yellow-Orange gradient!)
       hd.draw_longlast_logo(0, 74, VW, ctx.bv.time, "title")
@@ -1350,11 +1351,13 @@ function M.draw(mx, my)
       love.graphics.setColor(0.82, 0.86, 0.92, 0.96)
       love.graphics.printf("Best W" .. (ctx.meta.bestWave or 0) .. "  ·  Wins " .. (ctx.meta.wins or 0), VW / 2 - 96, 460, 192, "center")
     end
-    draw_modal()
+    draw_modal(fx, fy, fw, fh)
     return
   end
 
-  -- ACTIVE TABLETOP GAMEPLAY (Exact cozy pixel-art layout!)
+  -- ACTIVE TABLETOP GAMEPLAY (Fullscreen edge-to-edge backdrop!)
+  love.graphics.setColor(P.bgOuter[1], P.bgOuter[2], P.bgOuter[3], 1)
+  love.graphics.rectangle("fill", fx, fy, fw, fh)
   local st = ctx.state
   local cmd = content.COMMANDERS[st.commanderId] or content.COMMANDERS.warlord
   local wdef = run_mgr.current_wave_def(st)
@@ -1362,23 +1365,23 @@ function M.draw(mx, my)
   for i = 1, 9 do if st.slot.locks[i] then locks = locks + 1 end end
   local spin_cost = st.economy.spinCost + locks * cmd.lockCost
 
-  -- Top HUD Strip (with Lv & Morale parity!)
+  -- Top HUD Strip (clean edge-to-edge spacing!)
   local wave_cap = (st.mode == "boss_rush") and "/5" or (st.endless and "+" or "/12")
   local morale_pct = math.max(20, math.min(130, 100 + (st.lives - 3) * 10 + (st.winStreak or 0) * 5))
   local acc_lv = (ctx.account and ctx.account.level) or 1
-  ui_w.rect_bevel(8, 6, VW - 16, 30, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
+  ui_w.rect_bevel(fx + 8, 6, fw - 16, 30, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight)
-  love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP:" .. st.lives .. "  Gold:" .. st.economy.gold .. "g  R:" .. st.economy.rerolls .. "  Wld:" .. st.economy.wildTokens .. "  " .. #st.units .. "/" .. st.armyCap .. "  M:" .. morale_pct .. "%" .. (st.fateDebt > 0 and ("  D:" .. math.floor(st.fateDebt * 100) .. "%") or ""), 16, 14)
-  ui_w.button(ctx.ui, "hud_map", VW - 274, 10, 64, 22, "Map", { style = "sky", onClick = function()
+  love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  R" .. st.economy.rerolls .. "  Wld" .. st.economy.wildTokens .. "  " .. #st.units .. "/" .. st.armyCap .. "  M" .. morale_pct .. "%" .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
+  ui_w.button(ctx.ui, "hud_map", fx + fw - 274, 10, 64, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
     ctx.selMapNodeId = st.arenaMap.available[1] or st.arenaMap.currentNodeId
     ctx.modal = { type = "world_map" }; audio.play("click")
   end })
-  ui_w.button(ctx.ui, "hud_spd", VW - 202, 10, 68, 22, ctx.speed .. "x Spd", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
-  ui_w.rect_bevel(VW - 126, 10, 28, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
-  hd.draw_gear_icon(VW - 112, 21, 6.5, P.textLight)
-  ui_w.hitbox(ctx.ui, "hud_aud", VW - 126, 10, 28, 22, function() ctx.accTab = "settings"; ctx.modal = { type = "account" } end)
-  ui_w.button(ctx.ui, "hud_pau", VW - 90,  10, 72, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
+  ui_w.button(ctx.ui, "hud_spd", fx + fw - 202, 10, 68, 22, ctx.speed .. "x Spd", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
+  ui_w.rect_bevel(fx + fw - 126, 10, 28, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
+  hd.draw_gear_icon(fx + fw - 112, 21, 6.5, P.textLight)
+  ui_w.hitbox(ctx.ui, "hud_aud", fx + fw - 126, 10, 28, 22, function() ctx.accTab = "settings"; ctx.modal = { type = "account" } end)
+  ui_w.button(ctx.ui, "hud_pau", fx + fw - 90,  10, 72, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
 
   -- LEFT: Hanging Slot Cabinet
   slot_view.draw(ctx.sv, ctx.ui, st.slot, 10, 48, 250, 224, tostring(spin_cost), ctx.wildMode, {
@@ -1464,7 +1467,10 @@ function M.draw(mx, my)
   ui_w.rect_bevel(bx + bw / 2 - 64, by + 14, 128, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight); love.graphics.printf(wdef.name:sub(1, 18), bx + bw / 2 - 64, by + 18, 128, "center")
   if ctx.screen == "prep" then
-    ui_w.button(ctx.ui, "ov_play", bx + bw - 56, by + 14, 42, 28, "▶", { style = "gold", onClick = start_combat })
+    -- Crisp vector play triangle (default bitmap font lacked Unicode ▶ glyph!)
+    ui_w.button(ctx.ui, "ov_play", bx + bw - 56, by + 14, 42, 28, "", { style = "gold", onClick = start_combat })
+    love.graphics.setColor(0.14, 0.10, 0.06, 1)
+    love.graphics.polygon("fill", bx + bw - 41, by + 20, bx + bw - 41, by + 36, bx + bw - 26, by + 28)
   end
 
   -- Cancel Banner inside Arena
@@ -1538,10 +1544,11 @@ function M.draw(mx, my)
   ui_w.button(ctx.ui, "btn_emote", 614, 404, 64, 24, "Emote", { active = ctx.emoteOpen, style = "parch", onClick = function() ctx.emoteOpen = not ctx.emoteOpen; audio.play("click") end })
   if #st.units >= 2 and ctx.screen == "prep" then
     love.graphics.setColor(P.goldLight); love.graphics.print("Fight:", 686, 409)
-    for n = 1, math.min(4, #st.units - 1) do
+    local btn_count = math.min(4, #st.units - 1)
+    for n = 1, btn_count do
       ui_w.button(ctx.ui, "dl_" .. n, 728 + (n - 1) * 28, 404, 24, 24, tostring(n), { active = st.deployLimit == n, onClick = function() set_deploy_limit(n) end })
     end
-    ui_w.button(ctx.ui, "dl_all", 844, 404, 42, 24, "ALL", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
+    ui_w.button(ctx.ui, "dl_all", 728 + btn_count * 28 + 4, 404, 42, 24, "ALL", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
   elseif #st.units >= 2 and ctx.screen == "combat" and ctx.combatSim then
     local bx_t = 686
     for _, u in ipairs(st.units) do
@@ -1584,7 +1591,8 @@ function M.draw(mx, my)
       love.graphics.setColor(1, 1, 1); love.graphics.draw(sprites.get(sel_u.evolutionId or sel_u.baseId), 288, 450, 0, 3.2, 3.2)
     end
     love.graphics.setColor(units_mod.get_unit_color(sel_u))
-    love.graphics.print(sel_u.name .. (sel_u.advanced and " [ADV]" or "") .. " " .. string.rep("★", sel_u.stars), 344, 446)
+    local star_txt = string.rep("*", sel_u.stars or 1)
+    love.graphics.print(sel_u.name .. (sel_u.advanced and " [ADV]" or "") .. "  [" .. star_txt .. "]", 344, 446)
     love.graphics.setColor(P.textDim)
     love.graphics.print(ab.name .. ": " .. ab.desc, 344, 464)
     love.graphics.setColor(P.goldLight)
@@ -1602,12 +1610,12 @@ function M.draw(mx, my)
     end
   end
 
-  draw_modal()
+  draw_modal(fx, fy, fw, fh)
 
-  -- Toast notification
+  -- Toast notification docked cleanly at bottom-center of arena (NEVER covers top HUD!)
   if ctx.toast then
-    ui_w.parch_panel(VW / 2 - 200, 12, 400, 28, false)
-    love.graphics.setColor(P.ink); love.graphics.printf(ctx.toast, VW / 2 - 194, 19, 388, "center")
+    ui_w.parch_panel(bx + bw / 2 - 180, by + bh - 38, 360, 26, false)
+    love.graphics.setColor(P.ink); love.graphics.printf(ctx.toast, bx + bw / 2 - 174, by + bh - 32, 348, "center")
   end
 end
 

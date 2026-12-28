@@ -4,8 +4,8 @@
  * steel/ruby pull lever, 3 integrated column nudge arrows beneath the reels,
  * and golden win flash!
  */
-import { getSprite } from './sprites.js?v=43';
-import { PAYLINES, SYMBOLS } from '../data/content.js?v=43';
+import { getSprite, getHdSprite } from './sprites.js?v=44';
+import { PAYLINES, SYMBOLS } from '../data/content.js?v=44';
 
 const ALL_SYM_IDS = Object.keys(SYMBOLS);
 
@@ -289,19 +289,28 @@ export class SlotRenderer {
       ctx.rect(cr.x, cr.y, cr.w, cr.h);
       ctx.clip();
 
+      const drawSym = (id, dy = 0, ratio = 0.74) => {
+        const hd = getHdSprite(id, false);
+        if (hd) {
+          const sz = Math.round(Math.min(cr.w, cr.h) * Math.min(0.90, ratio + 0.14));
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(hd, Math.round(cr.x + (cr.w - sz) / 2), Math.round(cr.y + (cr.h - sz) / 2 + dy), sz, sz);
+        } else {
+          const sp = getSprite(id);
+          const sz = Math.round(Math.min(cr.w, cr.h) * ratio);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(sp, Math.round(cr.x + (cr.w - sz) / 2), Math.round(cr.y + (cr.h - sz) / 2 + dy), sz, sz);
+        }
+      };
       if (this.spinning && !this.colStopped[c] && !locked) {
         const shift = this.colOffsets[c] % cr.h;
         const idxA = Math.floor(this.colOffsets[c] / cr.h + i) % ALL_SYM_IDS.length;
         const idxB = (idxA + 1) % ALL_SYM_IDS.length;
-        const sz = Math.round(Math.min(cr.w, cr.h) * 0.72);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(getSprite(ALL_SYM_IDS[idxA]), Math.round(cr.x + (cr.w - sz) / 2), Math.round(cr.y + (cr.h - sz) / 2 + shift - cr.h), sz, sz);
-        ctx.drawImage(getSprite(ALL_SYM_IDS[idxB]), Math.round(cr.x + (cr.w - sz) / 2), Math.round(cr.y + (cr.h - sz) / 2 + shift), sz, sz);
+        drawSym(ALL_SYM_IDS[idxA], shift - cr.h, 0.72);
+        drawSym(ALL_SYM_IDS[idxB], shift, 0.72);
       } else {
-        const sp = getSprite(symId);
-        const sz = Math.round(Math.min(cr.w, cr.h) * (matched ? 0.8 : 0.74));
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(sp, Math.round(cr.x + (cr.w - sz) / 2), Math.round(cr.y + (cr.h - sz) / 2), sz, sz);
+        drawSym(symId, 0, matched ? 0.8 : 0.74);
       }
       ctx.restore();
 

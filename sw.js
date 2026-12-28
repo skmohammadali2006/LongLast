@@ -1,8 +1,9 @@
-const CACHE = 'longlast-v43';
+const CACHE = 'longlast-v44';
 const ASSETS = [
   './index.html',
   './css/styles.css',
   './manifest.json',
+  './icons/app_icon.jpg',
   './assets/fonts/Cinzel-Black.ttf',
   './assets/fonts/Cinzel-Bold.ttf',
   './assets/fonts/PirataOne-Regular.ttf',
@@ -18,6 +19,16 @@ const ASSETS = [
   './assets/sunweaver.jpg',
   './assets/warg.jpg',
   './assets/orc.jpg',
+  './assets/alchemist.jpg',
+  './assets/sentinel.jpg',
+  './assets/knight.jpg',
+  './assets/bombardier.jpg',
+  './assets/gatebreaker.jpg',
+  './assets/reel_eater.jpg',
+  './assets/mirror_queen.jpg',
+  './assets/time_warden.jpg',
+  './assets/wild.jpg',
+  './assets/coin.jpg',
   './assets/bg_meadow.jpg',
   './assets/bg_cavern.jpg',
   './assets/bg_canyon.jpg',

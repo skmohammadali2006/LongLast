@@ -1,7 +1,7 @@
 /**
  * FATEFORGE — Unit Factory, Stat Aggregation, Locking, Absorption & Evolution.
  */
-import { UNITS, EVOLUTIONS, EQUIPMENT, IMPRINTS, TRAITS, ELEMENTS } from '../data/content.js?v=43';
+import { UNITS, EVOLUTIONS, EQUIPMENT, IMPRINTS, TRAITS, ELEMENTS } from '../data/content.js?v=44';
 
 let _uidCounter = 1;
 

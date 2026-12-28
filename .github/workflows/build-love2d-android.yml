@@ -7,6 +7,7 @@ on:
     paths:
       - 'love2d/**'
       - 'android-res/**'
+      - 'icons/**'
       - '.github/workflows/build-love2d-android.yml'
     tags:
       - 'v*'
@@ -24,10 +25,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Lua 5.1, zip & 7-Zip
+      - name: Install Lua 5.1, zip, Pillow & 7-Zip
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 zip p7zip-full
+          sudo apt-get install -y lua5.1 zip p7zip-full python3-pil
+
+      - name: Generate crisp LongLast Android launcher icons (drawable + all mipmap densities)
+        run: |
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          src = "icons/app_icon.jpg"
+          im = Image.open(src).convert("RGBA")
+          targets = [
+              ("android-res/drawable/love.png", 512),
+              ("android-res/mipmap-xxxhdpi/ic_launcher.png", 192),
+              ("android-res/mipmap-xxhdpi/ic_launcher.png", 144),
+              ("android-res/mipmap-xhdpi/ic_launcher.png", 96),
+              ("android-res/mipmap-hdpi/ic_launcher.png", 72),
+              ("android-res/mipmap-mdpi/ic_launcher.png", 48),
+          ]
+          for path, sz in targets:
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              im.resize((sz, sz), Image.LANCZOS).save(path, "PNG")
+              print(f"Generated {path} ({sz}x{sz})")
+          PY
 
       - name: Run FATEFORGE Lua unit & mock smoke tests
         working-directory: love2d

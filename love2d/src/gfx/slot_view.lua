@@ -1,5 +1,6 @@
 -- Hanging Plum-Wood & Cream-Parchment 3x3 Slot Machine Cabinet Renderer (LÖVE2D)
 local P = require("src.gfx.palette")
+local hd = require("src.gfx.hd_assets")
 local sprites = require("src.gfx.sprites")
 local items = require("src.data.items")
 
@@ -151,10 +152,17 @@ function M.draw(sv, ui, slot, x, y, w, h, cost_label, wild_mode, callbacks)
       local k = (math.floor(sv.spinElapsed * 28) + idx) % #items.SYMBOL_ORDER + 1
       sym_id = items.SYMBOL_ORDER[k]
     end
-    local img = sprites.get(sym_id)
-    local scale = math.min((col_w * 0.72) / img:getWidth(), (cell_h * 0.74) / img:getHeight())
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(img, cx + (col_w - img:getWidth() * scale) / 2, cy + (cell_h - img:getHeight() * scale) / 2, 0, scale, scale)
+    local hd_sym = hd.get_sprite(sym_id)
+    if hd_sym then
+      local sc = math.min((col_w * 0.86) / hd_sym.w, (cell_h * 0.86) / hd_sym.h)
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.draw(hd_sym.img, hd_sym.quad, cx + (col_w - hd_sym.w * sc) / 2, cy + (cell_h - hd_sym.h * sc) / 2, 0, sc, sc)
+    else
+      local img = sprites.get(sym_id)
+      local scale = math.min((col_w * 0.72) / img:getWidth(), (cell_h * 0.74) / img:getHeight())
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.draw(img, cx + (col_w - img:getWidth() * scale) / 2, cy + (cell_h - img:getHeight() * scale) / 2, 0, scale, scale)
+    end
 
     if wild_mode and sym_id ~= "wild" then
       love.graphics.setColor(P.violet)

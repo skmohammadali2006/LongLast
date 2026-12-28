@@ -1,11 +1,12 @@
 -- FATEFORGE — Main LÖVE2D 11.5 Entry Point (Desktop + Native Android Touch & Back Button)
--- Crisp 960x540 virtual canvas scaled cleanly to any window or Android phone screen.
+-- Fullscreen Edge-to-Edge Renderer: zero black pillar bars on 20:9 / ultrawide / tablet screens!
+-- Safe 960x540 layout stays crisp and centered while backgrounds & frames fill 100% of physical display.
 local app = require("src.screens.app")
 
 local VW, VH = 960, 540
-local canvas = nil
 local scale = 1
 local offset_x, offset_y = 0, 0
+local full_x, full_y, full_w, full_h = 0, 0, VW, VH
 local last_vx, last_vy = 480, 270
 
 local function recalc_viewport()
@@ -13,6 +14,10 @@ local function recalc_viewport()
   scale = math.min(ww / VW, wh / VH)
   offset_x = math.floor((ww - VW * scale) / 2)
   offset_y = math.floor((wh - VH * scale) / 2)
+  full_x = -offset_x / math.max(0.001, scale)
+  full_y = -offset_y / math.max(0.001, scale)
+  full_w = ww / math.max(0.001, scale)
+  full_h = wh / math.max(0.001, scale)
 end
 
 local function to_virtual(x, y)
@@ -25,8 +30,9 @@ function love.load()
   love.graphics.setDefaultFilter("linear", "linear")
   local font = love.graphics.newFont(12)
   love.graphics.setFont(font)
-  canvas = love.graphics.newCanvas(VW, VH)
-  canvas:setFilter("linear", "linear")
+  if love.window and love.window.setFullscreen then
+    pcall(love.window.setFullscreen, true, "desktop")
+  end
   recalc_viewport()
   app.init()
 end
@@ -44,14 +50,12 @@ function love.draw()
   if love.mouse and love.mouse.getPosition then
     mx, my = to_virtual(love.mouse.getPosition())
   end
-  love.graphics.setCanvas(canvas)
-  love.graphics.clear(0.10, 0.08, 0.12, 1)
-  app.draw(mx, my)
-  love.graphics.setCanvas()
-
-  love.graphics.clear(0.06, 0.05, 0.08, 1)
-  love.graphics.setColor(1, 1, 1, 1)
-  love.graphics.draw(canvas, offset_x, offset_y, 0, scale, scale)
+  love.graphics.clear(0.08, 0.11, 0.18, 1)
+  love.graphics.push()
+  love.graphics.translate(offset_x, offset_y)
+  love.graphics.scale(scale, scale)
+  app.draw(mx, my, full_x, full_y, full_w, full_h)
+  love.graphics.pop()
 end
 
 function love.mousepressed(x, y, button)

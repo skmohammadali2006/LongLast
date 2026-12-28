@@ -51,11 +51,26 @@ local SPRITE_FILES = {
   ember_mender     = "assets/sunweaver.jpg",
   mimic            = "assets/ironclad.jpg",
   shard_mimic      = "assets/ironclad.jpg",
-  gatebreaker      = "assets/ironclad.jpg",
-  mirror_queen     = "assets/sunweaver.jpg",
-  ash_colossus     = "assets/orc.jpg",
-  time_warden      = "assets/arcanist.jpg",
-  reel_eater       = "assets/warg.jpg",
+  alchemist        = "assets/alchemist.jpg",
+  mire_apothecar   = "assets/alchemist.jpg",
+  ember_chemist    = "assets/alchemist.jpg",
+  sentinel         = "assets/sentinel.jpg",
+  bastion_titan    = "assets/sentinel.jpg",
+  spellbreaker     = "assets/sentinel.jpg",
+  knight           = "assets/knight.jpg",
+  dragon_rider     = "assets/knight.jpg",
+  sky_champion     = "assets/knight.jpg",
+  bombardier       = "assets/bombardier.jpg",
+  siege_master     = "assets/bombardier.jpg",
+  flare_gunner     = "assets/bombardier.jpg",
+  treasure         = "assets/coin.jpg",
+  coin             = "assets/coin.jpg",
+  wild             = "assets/wild.jpg",
+  gatebreaker      = "assets/gatebreaker.jpg",
+  mirror_queen     = "assets/mirror_queen.jpg",
+  ash_colossus     = "assets/gatebreaker.jpg",
+  time_warden      = "assets/time_warden.jpg",
+  reel_eater       = "assets/reel_eater.jpg",
 }
 
 local ENEMY_TINTS = {
@@ -158,10 +173,12 @@ function M.draw_longlast_logo(x, y, w, time, style)
   end
   local baseline_y = y + max_base
 
-  -- Warm yellow-orange pulsing halo behind wordmark
+  -- Ultra-subtle ambient sunlight glow behind wordmark (no hard oval sticker!)
   love.graphics.setBlendMode("add")
-  love.graphics.setColor(1.0, 0.72, 0.16, (is_splash and 0.18 or 0.24) * pulse)
-  love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.60, max_base * 0.62)
+  love.graphics.setColor(1.0, 0.72, 0.22, 0.055 * pulse)
+  love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.56, max_base * 0.56)
+  love.graphics.setColor(1.0, 0.80, 0.30, 0.045 * pulse)
+  love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.40, max_base * 0.40)
   love.graphics.setBlendMode("alpha")
 
   local function draw_pass(ox, oy, r, g, b, a)

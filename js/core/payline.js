@@ -6,7 +6,7 @@
  *  - 3x Forge Coin (with Wild substitution) = Treasure Jackpot
  *  - 2-of-a-kind fragments (units / treasure) so near-misses always grant value
  */
-import { PAYLINES, SYMBOLS } from '../data/content.js?v=43';
+import { PAYLINES, SYMBOLS } from '../data/content.js?v=44';
 
 export function evaluateGrid(grid, paylines = PAYLINES, symbols = SYMBOLS) {
   if (!Array.isArray(grid) || grid.length !== 9) {
