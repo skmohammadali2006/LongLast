@@ -1,11 +1,11 @@
 /**
- * FateForce — Game Info, Privacy Policy, Terms & Conditions, Contact & Bug Report.
+ * LongLast — Game Info, Privacy Policy, Terms & Conditions, Contact & Bug Report.
  * Clean, honest offline-first disclosures ready for mobile (Android/iOS) & web release.
  * Update SUPPORT_EMAIL before publishing to Google Play / Apple App Store.
  */
 
 export const GAME_VERSION = 'In Development';
-export const SUPPORT_EMAIL = 'support@fateforge-game.example';
+export const SUPPORT_EMAIL = 'support@longlast-game.example';
 export const REPORT_KEY = 'fateforge_bug_reports_v1';
 
 export const LEGAL_TABS = [
@@ -19,7 +19,7 @@ export const LEGAL_TABS = [
 export function getLegalHtml(tabId, context = {}) {
   if (tabId === 'about') {
     return `
-      <h3>FateForce</h3>
+      <h3>LongLast</h3>
       <p>An original single-player &amp; local 2-player roguelite <b>3×3 slot-based tactical auto-battler defense</b> game crafted for mobile (Android &amp; iOS) and desktop.</p>
       <ul>
         <li><b>Genre:</b> Slot-Draft Tactical Auto-Battler / Roguelite Defense</li>
@@ -28,7 +28,7 @@ export function getLegalHtml(tabId, context = {}) {
         <li><b>Platforms:</b> HTML5/PWA (Android &amp; iOS ready via Capacitor) &amp; LÖVE2D 11.5 (Lua)</li>
         <li><b>Monetization:</b> 100% Free-to-Play offline. Zero ads, zero real-money gambling, zero pay-to-win. Store items use earned in-game Embers (◆).</li>
       </ul>
-      <p class="legal-note">FateForce is an original clean-room project created independently. All game systems, text, artwork, and synthesized audio are built specifically for FateForce.</p>
+      <p class="legal-note">LongLast is an original clean-room project created independently. All game systems, text, artwork, and synthesized audio are built specifically for LongLast.</p>
     `;
   }
 
@@ -36,11 +36,11 @@ export function getLegalHtml(tabId, context = {}) {
     return `
       <h3>Privacy Policy</h3>
       <p class="legal-meta">Effective Date: December 28, 2026</p>
-      <p>FateForce respects your privacy and is designed to work <b>completely offline</b>.</p>
+      <p>LongLast respects your privacy and is designed to work <b>completely offline</b>.</p>
       <h4>1. Information We Store</h4>
       <p>All game progress, settings, achievements, cosmetic unlocks, and optional local profiles are saved exclusively on your device using browser/app local storage (<code>localStorage</code>).</p>
       <h4>2. Local Accounts &amp; Passcodes</h4>
-      <p>If you create an offline profile inside FateForce, your passcode is converted into a salted hash on your device before saving. No username, password, email, or personal data is sent to any external server.</p>
+      <p>If you create an offline profile inside LongLast, your passcode is converted into a salted hash on your device before saving. No username, password, email, or personal data is sent to any external server.</p>
       <h4>3. Zero Tracking &amp; Zero Ads</h4>
       <ul>
         <li>No advertising SDKs or personalized ad profiling.</li>
@@ -59,7 +59,7 @@ export function getLegalHtml(tabId, context = {}) {
       <h3>Terms &amp; Conditions</h3>
       <p class="legal-meta">Last Updated: December 28, 2026</p>
       <h4>1. License to Play</h4>
-      <p>You are granted a personal, non-exclusive license to play FateForce on supported mobile and desktop devices for entertainment purposes.</p>
+      <p>You are granted a personal, non-exclusive license to play LongLast on supported mobile and desktop devices for entertainment purposes.</p>
       <h4>2. Virtual Currency &amp; No Gambling</h4>
       <p>Gold, Essence, Shards, and Embers (◆) are fictional in-game items earned purely through gameplay. They have <b>zero real-world monetary value</b>, cannot be redeemed for cash, and cannot be bought with real currency. The 3×3 relic reel is a fantasy tactical draft mechanic, not real-money gambling.</p>
       <h4>3. Offline Saves</h4>
@@ -67,7 +67,7 @@ export function getLegalHtml(tabId, context = {}) {
       <h4>4. Fair Play &amp; Content</h4>
       <p>Do not redistribute the game commercially or claim its artwork/code as your own without written permission.</p>
       <h4>5. Disclaimer</h4>
-      <p>FateForce is provided &ldquo;as is&rdquo; without warranty of uninterrupted availability. Future updates may rebalance units, odds, modes, or visuals.</p>
+      <p>LongLast is provided &ldquo;as is&rdquo; without warranty of uninterrupted availability. Future updates may rebalance units, odds, modes, or visuals.</p>
     `;
   }
 

@@ -1,6 +1,6 @@
 {
-  "name": "FateForce",
-  "short_name": "FateForce",
+  "name": "LongLast",
+  "short_name": "LongLast",
   "description": "Original roguelite 3x3 slot-based tactical auto-battler defense game.",
   "start_url": "./index.html",
   "display": "standalone",

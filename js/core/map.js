@@ -1,7 +1,7 @@
 /**
  * FATEFORGE — Branching World Map, Unit Bonding & Fate Debt Pacts.
  */
-import { BONDS, RIVALS } from '../data/content.js?v=42';
+import { BONDS, RIVALS } from '../data/content.js?v=43';
 
 export const DEBT_PACTS = [
   { id: 'debt_gold', name: 'Gilded Loan', desc: '+50 Gold immediately. Adds +20% Fate Debt.', gold: 50, debt: 0.2 },

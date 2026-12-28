@@ -82,6 +82,7 @@ local ENEMY_TINTS = {
 
 local logo_fonts = nil
 local play_font = nil
+local sub_font = nil
 local heading_font = nil
 
 function M.get_enemy_tint(id)
@@ -107,6 +108,7 @@ local function ensure_fonts()
     center = load_font_safe("assets/fonts/PirataOne-Regular.ttf", 80),
   }
   play_font    = load_font_safe("assets/fonts/Cinzel-Black.ttf", 26)
+  sub_font     = load_font_safe("assets/fonts/Cinzel-Black.ttf", 12)
   heading_font = load_font_safe("assets/fonts/Cinzel-Bold.ttf", 17)
 end
 
@@ -115,16 +117,20 @@ function M.get_play_font()
   return play_font
 end
 
+function M.get_sub_font()
+  ensure_fonts()
+  return sub_font
+end
+
 function M.get_heading_font()
   ensure_fonts()
   return heading_font
 end
 
--- Exact SLOTBOUND-style carved serif FateForce wordmark:
---   F (1.24x)  ATE (1.0x)  F (1.56x, tallest!)  ORC (1.0x)  E (1.24x, matches 1st F!)
---   style = "splash" -> Gradient Black with subtle silver rim & glow
---   style = "title"  -> Luminous carved ivory-to-gold with animated pulsing shimmer
-function M.draw_fateforce_logo(x, y, w, time, style)
+-- Anime + Slotbound Hybrid LongLast wordmark:
+--   L (1.38x PirataOne)  ONG (0.96x ReggaeOne)  L (1.72x PirataOne tallest!)  AS (0.96x ReggaeOne)  T (1.38x PirataOne)
+--   Yellow-Orange mixed vertical gradient with crisp dark outline & warm pulsing glow!
+function M.draw_longlast_logo(x, y, w, time, style)
   ensure_fonts()
   local is_splash = (style == "splash" or style == true)
   local prev = love.graphics.getFont and love.graphics.getFont() or nil
@@ -132,11 +138,11 @@ function M.draw_fateforce_logo(x, y, w, time, style)
   local cx = x + w / 2
 
   local segs = {
-    { text = "F",   font = logo_fonts.flank  },
-    { text = "ATE", font = logo_fonts.mid    },
-    { text = "F",   font = logo_fonts.center },
-    { text = "ORC", font = logo_fonts.mid    },
-    { text = "E",   font = logo_fonts.flank  },
+    { text = "L",   font = logo_fonts.flank  },
+    { text = "ONG", font = logo_fonts.mid    },
+    { text = "L",   font = logo_fonts.center },
+    { text = "AS",  font = logo_fonts.mid    },
+    { text = "T",   font = logo_fonts.flank  },
   }
 
   local gap = 2
@@ -152,10 +158,10 @@ function M.draw_fateforce_logo(x, y, w, time, style)
   end
   local baseline_y = y + max_base
 
-  -- Subtle pulsing glow halo behind wordmark (clean soft rim — ZERO text-shadow ghosting!)
+  -- Warm yellow-orange pulsing halo behind wordmark
   love.graphics.setBlendMode("add")
-  love.graphics.setColor(0.96, 0.94, 0.88, (is_splash and 0.16 or 0.22) * pulse)
-  love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.58, max_base * 0.58)
+  love.graphics.setColor(1.0, 0.72, 0.16, (is_splash and 0.18 or 0.24) * pulse)
+  love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.60, max_base * 0.62)
   love.graphics.setBlendMode("alpha")
 
   local function draw_pass(ox, oy, r, g, b, a)
@@ -168,17 +174,36 @@ function M.draw_fateforce_logo(x, y, w, time, style)
     end
   end
 
-  -- Exact FULL BLACK carved FateForce wordmark on BOTH Splash & Title screens!
-  -- Crisp subtle light edge halo ensures razor legibility over sky/cover art with ZERO overlap!
-  draw_pass(0, 2, 0.0, 0.0, 0.0, is_splash and 0.28 or 0.42)
-  draw_pass(0, -1, 1.0, 1.0, 1.0, is_splash and 0.44 or 0.54)
-  draw_pass(-0.8, 0, 1.0, 1.0, 1.0, is_splash and 0.24 or 0.30)
-  draw_pass(0.8, 0, 1.0, 1.0, 1.0, is_splash and 0.24 or 0.30)
-  draw_pass(0, 0, 0.0, 0.0, 0.0, 1.0)
+  -- 1. Crisp forged dark blade outline + deep drop shadow
+  draw_pass(0, 4, 0.08, 0.04, 0.02, 0.88)
+  draw_pass(-1.4, 0, 0.08, 0.05, 0.03, 0.94)
+  draw_pass(1.4, 0, 0.08, 0.05, 0.03, 0.94)
+  draw_pass(0, -1.4, 0.08, 0.05, 0.03, 0.92)
+  draw_pass(0, 1.4, 0.08, 0.05, 0.03, 0.92)
 
-  -- Ornate flanking dark divider rule beneath wordmark
+  -- 2. Smooth 6-band vertical Yellow -> Amber -> Fiery Orange gradient inside glyphs!
+  local top_y = baseline_y - max_base
+  local stops = {
+    { 1.00, 0.96, 0.62 },
+    { 1.00, 0.88, 0.30 },
+    { 1.00, 0.72, 0.18 },
+    { 0.98, 0.54, 0.12 },
+    { 0.91, 0.35, 0.05 },
+    { 0.72, 0.22, 0.04 },
+  }
+  local bands = #stops
+  local bh = math.max(1, math.ceil((max_base + 14) / bands))
+  local has_scissor = love.graphics.setScissor ~= nil
+  for bi, col in ipairs(stops) do
+    local sy = math.floor(top_y - 2 + (bi - 1) * bh)
+    if has_scissor then love.graphics.setScissor(x, sy, w, bh + 1) end
+    draw_pass(0, 0, col[1], col[2], col[3], 1.0)
+  end
+  if has_scissor then love.graphics.setScissor() end
+
+  -- Ornate flanking gold-orange divider rule beneath wordmark
   local ry = baseline_y + 10
-  love.graphics.setColor(is_splash and 0.12 or 0.84, is_splash and 0.12 or 0.68, is_splash and 0.14 or 0.30, 0.88)
+  love.graphics.setColor(0.98, 0.68, 0.16, 0.92)
   love.graphics.setLineWidth(2)
   love.graphics.line(cx - total_w * 0.48, ry, cx - 18, ry)
   love.graphics.line(cx + 18, ry, cx + total_w * 0.48, ry)
@@ -186,6 +211,7 @@ function M.draw_fateforce_logo(x, y, w, time, style)
 
   if prev and love.graphics.setFont then love.graphics.setFont(prev) end
 end
+M.draw_fateforce_logo = M.draw_longlast_logo
 
 -- Crisp vector Settings gear icon (used on Title & HUD — icon only, no "Settings" text!)
 function M.draw_gear_icon(cx, cy, r, col)

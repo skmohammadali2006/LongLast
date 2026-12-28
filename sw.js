@@ -1,4 +1,4 @@
-const CACHE = 'fateforce-v42';
+const CACHE = 'longlast-v43';
 const ASSETS = [
   './index.html',
   './css/styles.css',

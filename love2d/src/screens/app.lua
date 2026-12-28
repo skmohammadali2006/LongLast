@@ -1,4 +1,4 @@
--- FateForce LÖVE2D Complete Screen Router & Immediate-Mode Tabletop UI
+-- LongLast LÖVE2D Complete Screen Router & Immediate-Mode Tabletop UI
 local P = require("src.gfx.palette")
 local ui_w = require("src.gfx.ui_widgets")
 local sprites = require("src.gfx.sprites")
@@ -1174,7 +1174,7 @@ local function draw_modal()
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 40, 96, 28, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "legal" then
-    draw_modal_title("FateForce  ·  INFO & LEGAL", mx, my + 8, mw)
+    draw_modal_title("LongLast  ·  INFO & LEGAL", mx, my + 8, mw)
     for i, t in ipairs(legal_data.TABS) do
       ui_w.button(ctx.ui, "lgt_" .. t.id, mx + 24 + (i - 1) * 118, my + 38, 112, 26, t.label, { active = ctx.legalTab == t.id, style = "parch", onClick = function() ctx.legalTab = t.id; set_text_focus(nil) end })
     end
@@ -1225,10 +1225,16 @@ function M.draw(mx, my)
     local cov = hd.get_cover()
     if cov then hd.draw_cover(cov, 0, 0, VW, VH, 0.88); hd.draw_cover_fx(ctx.bv.time, 0, 0, VW, VH)
     else love.graphics.setColor(P.parchLight); love.graphics.rectangle("fill", 0, 0, VW, VH) end
-    -- Warm parchment-mist scrim so Gradient Black FateForce pops with crystal contrast!
-    love.graphics.setColor(0.95, 0.91, 0.80, 0.56); love.graphics.rectangle("fill", 0, 0, VW, VH)
-    hd.draw_fateforce_logo(0, 140, VW, ctx.bv.time, "splash")
-    love.graphics.setColor(0.10, 0.09, 0.11, 0.95); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 246, VW, "center")
+    -- Warm dusk scrim so Yellow-Orange LongLast pops cleanly!
+    love.graphics.setColor(0.06, 0.05, 0.08, 0.42); love.graphics.rectangle("fill", 0, 0, VW, VH)
+    hd.draw_longlast_logo(0, 140, VW, ctx.bv.time, "splash")
+    do
+      local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
+      local sf = hd.get_sub_font()
+      if sf and love.graphics.setFont then love.graphics.setFont(sf) end
+      love.graphics.setColor(1.0, 0.90, 0.56, 0.96); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 246, VW, "center")
+      if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
+    end
     ui_w.rect_bevel(VW / 2 - 140, 276, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
     love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 278, 276 * (1 - math.max(0, ctx.splashTimer)), 10)
     love.graphics.setColor(0.08, 0.07, 0.09, 0.95); love.graphics.printf("TAP TO START", 0, 304, VW, "center")
@@ -1286,10 +1292,18 @@ function M.draw(mx, my)
       hd.draw_gear_icon(VW - 30, 27, 8, { 0.96, 0.93, 0.86, 1 })
       ui_w.hitbox(ctx.ui, "t_set", VW - 46, 12, 32, 30, function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end)
 
-      -- Title Emblem (exact carved F-ATE-F-ORC-E wordmark — FULL BLACK!)
-      hd.draw_fateforce_logo(0, 74, VW, ctx.bv.time, "title")
-      ui_w.rect_bevel(VW / 2 - 148, 174, 296, 24, { 0.05, 0.07, 0.12, 0.84 }, th.accent, P.plumDark, th.accent)
-      love.graphics.setColor(1.0, 0.90, 0.48); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", VW / 2 - 148, 179, 296, "center")
+      -- Title Emblem (Anime + Slotbound hybrid L-ONG-L-AS-T — Yellow-Orange gradient!)
+      hd.draw_longlast_logo(0, 74, VW, ctx.bv.time, "title")
+      ui_w.rect_bevel(VW / 2 - 166, 174, 332, 26, { 0.05, 0.07, 0.12, 0.84 }, th.accent, P.plumDark, th.accent)
+      do
+        local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
+        local sf = hd.get_sub_font()
+        if sf and love.graphics.setFont then love.graphics.setFont(sf) end
+        love.graphics.setColor(1.0, 0.90, 0.48)
+        local sy_off = sf and sf.getHeight and math.floor((26 - sf:getHeight()) / 2) or 6
+        love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", VW / 2 - 166, 174 + sy_off, 332, "center")
+        if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
+      end
 
       -- Main PLAY button (bold larger Cinzel PLAY text — ZERO change to button dimensions/radius!)
       ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 300, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
