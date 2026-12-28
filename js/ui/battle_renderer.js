@@ -4,10 +4,10 @@
  * warm cream clouds, bold ink-outlined sprites with rarity glow, Boss HP bar,
  * golden summon light beam, and crisp icy ridge for Frostveil Citadel).
  */
-import { getSprite, getHdSprite, initHdSprites } from './sprites.js?v=37';
-import { getUnitColor } from '../core/units.js?v=37';
-import { ENEMIES, BOSSES } from '../data/content.js?v=37';
-import { computeActiveBonds } from '../core/map.js?v=37';
+import { getSprite, getHdSprite, initHdSprites } from './sprites.js?v=38';
+import { getUnitColor } from '../core/units.js?v=38';
+import { ENEMIES, BOSSES } from '../data/content.js?v=38';
+import { computeActiveBonds } from '../core/map.js?v=38';
 
 // Module-level shared backdrop cache so ALL 4 studio biome JPGs preload once & swap instantaneously!
 const SHARED_BG_URLS = {
@@ -1296,8 +1296,16 @@ export class BattleRenderer {
     const drawH = Math.round(sp.height * scale);
     const bob = Math.round(Math.sin(this.time * 4.4 + bobPhase) * 2);
 
-    // Glowing dual-tone aura ring beneath allied units (custom colors for Hero Forge creations!)
-    if (!isEnemy && !isBoss) {
+    // Glowing threat/enemy ring OR custom dual-tone allied aura ring
+    if (isEnemy || isBoss) {
+      ctx.save();
+      ctx.strokeStyle = isBoss ? 'rgba(255, 72, 72, 0.92)' : 'rgba(244, 63, 94, 0.68)';
+      ctx.lineWidth = isBoss ? 3.5 : 2.2;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(drawCx), Math.round(cy + drawH * 0.34), Math.round(drawW * (isBoss ? 0.56 : 0.44)), isBoss ? 8 : 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (!isEnemy && !isBoss) {
       if (customColors && customColors.length >= 2) {
         const g = ctx.createLinearGradient(cx - drawW * 0.45, cy, cx + drawW * 0.45, cy);
         g.addColorStop(0, customColors[0]);
@@ -1343,6 +1351,23 @@ export class BattleRenderer {
     // Prefer razor-sharp auto-cropped 320px chroma-keyed studio sprite when loaded!
     const hd = !flash ? getHdSprite(spriteId, flipX && isEnemy ? false : flipX) : null;
     ctx.save();
+    if (isEnemy && hd) {
+      // Menacing crisp silhouette contrast filter so every opponent is distinct & crystal clear!
+      const filterMap = {
+        cinder_bolt:  'hue-rotate(-140deg) saturate(1.4) contrast(1.08)',
+        null_hexer:   'hue-rotate(55deg) saturate(1.45) brightness(0.92)',
+        shade_blade:  'hue-rotate(120deg) saturate(1.25) brightness(0.82) contrast(1.15)',
+        ember_mender: 'hue-rotate(-40deg) saturate(1.5) brightness(0.96)',
+        rift_caller:  'hue-rotate(175deg) saturate(1.55) brightness(0.92)',
+        shard_mimic:  'hue-rotate(135deg) saturate(1.3) brightness(0.88)',
+        gatebreaker:  'hue-rotate(-25deg) saturate(1.6) brightness(0.95) contrast(1.18)',
+        mirror_queen: 'hue-rotate(155deg) saturate(1.4) brightness(1.08)',
+        ash_colossus: 'hue-rotate(-30deg) saturate(1.65) brightness(0.92) contrast(1.18)',
+        time_warden:  'hue-rotate(165deg) saturate(1.5) brightness(1.04)',
+        reel_eater:   'hue-rotate(-45deg) saturate(1.75) brightness(0.82) contrast(1.25)',
+      };
+      if (filterMap[spriteId]) ctx.filter = filterMap[spriteId];
+    }
     if (emotePose) {
       ctx.globalAlpha = emotePose.alpha;
       ctx.translate(Math.round(drawCx), Math.round(drawCy + bob));

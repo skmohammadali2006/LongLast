@@ -1,6 +1,6 @@
 {
-  "name": "FATEFORGE",
-  "short_name": "FATEFORGE",
+  "name": "FateForce",
+  "short_name": "FateForce",
   "description": "Original roguelite 3x3 slot-based tactical auto-battler defense game.",
   "start_url": "./index.html",
   "display": "standalone",

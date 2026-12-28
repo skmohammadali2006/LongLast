@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Bulletproof Game Controller (Zero Dead Buttons, Zero Duplicate Loops).
+ * FateForce — Bulletproof Game Controller (Zero Dead Buttons, Zero Duplicate Loops).
  * Fixes:
  *  - Generation-guarded single RAF loop (rafGen)
  *  - ResizeObserver + hitTestClient() exact mapping at every viewport size
@@ -11,48 +11,48 @@
 import {
   BIOMES, COMMANDERS, UNITS, EVOLUTIONS, BOSSES, RIVALS,
   SYMBOLS, CORES, RELICS, EQUIPMENT, WAVES, SYNERGIES, DESTINY_MODS, IMPRINTS, TRAITS, ELEMENTS,
-} from '../data/content.js?v=37';
-import { RngService } from '../core/rng.js?v=37';
-import { validateContent } from '../core/registry.js?v=37';
+} from '../data/content.js?v=38';
+import { RngService } from '../core/rng.js?v=38';
+import { validateContent } from '../core/registry.js?v=38';
 import {
   createSlotState, getProbabilityTable, toggleLock, clearLocks,
   convertCellToWild, spinMachine, rerollColumn, nudgeColumn, rotate2x2, FORTUNE_THRESHOLD,
-} from '../core/slot_engine.js?v=37';
-import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js?v=37';
-import { drawShopScene } from './art_views.js?v=37';
-import { evaluateGrid } from '../core/payline.js?v=37';
+} from '../core/slot_engine.js?v=38';
+import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js?v=38';
+import { drawShopScene } from './art_views.js?v=38';
+import { evaluateGrid } from '../core/payline.js?v=38';
 import {
   createUnit, computeEffectiveStats, previewAbsorb, applyAbsorb, rollTrait,
   evolveUnit, getUnitAbility, getUnitColor, syncUidCounter,
-} from '../core/units.js?v=37';
-import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js?v=37';
-import { generateRewardChoices } from '../core/rewards.js?v=37';
-import { generateShopOffers } from '../core/shop.js?v=37';
-import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js?v=37';
-import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js?v=37';
-import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js?v=37';
+} from '../core/units.js?v=38';
+import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js?v=38';
+import { generateRewardChoices } from '../core/rewards.js?v=38';
+import { generateShopOffers } from '../core/shop.js?v=38';
+import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js?v=38';
+import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js?v=38';
+import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js?v=38';
 import {
   getActiveAccount, saveAccount, signUp, signIn, signOutToGuest,
   grantXp, xpForNextLevel, buyStoreItem, STORE_ITEMS,
   AVATAR_CHOICES, listAccounts, switchAccount, renameAccount,
   updateAccountProfile, changeAccountPassword,
   loadBattleReports, saveBattleReport, clearBattleReports,
-} from '../core/accounts.js?v=37';
-import { audio } from '../core/audio.js?v=37';
-import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js?v=37';
-import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js?v=37';
+} from '../core/accounts.js?v=38';
+import { audio } from '../core/audio.js?v=38';
+import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js?v=38';
+import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js?v=38';
 import {
   CUSTOM_CLASSES, CUSTOM_ELEMENTS, CUSTOM_TRAITS, CUSTOM_COLORS, CUSTOM_CRESTS, MAX_STAT_POINTS,
   loadCustomHeroes, saveCustomHero, deleteCustomHero, buildCustomUnit,
-} from '../core/custom_heroes.js?v=37';
+} from '../core/custom_heroes.js?v=38';
 import {
   ARENA_ORDER, ARENA_MAPS, NODE_STYLE, mapNodeSvg, getNextArenaBiome,
   createArenaMapProgress, getMapNode, markMapNodeCleared, isArenaCleared, buildMapNodeWave,
-} from '../data/arena_maps.js?v=37';
-import { getSpriteDataUrl } from './sprites.js?v=37';
-import { BattleRenderer } from './battle_renderer.js?v=37';
-import { SlotRenderer } from './slot_renderer.js?v=37';
-import { CoverFx } from './cover_fx.js?v=37';
+} from '../data/arena_maps.js?v=38';
+import { getSpriteDataUrl } from './sprites.js?v=38';
+import { BattleRenderer } from './battle_renderer.js?v=38';
+import { SlotRenderer } from './slot_renderer.js?v=38';
+import { CoverFx } from './cover_fx.js?v=38';
 
 const root = document.getElementById('app');
 
@@ -1581,7 +1581,7 @@ function render() {
       <div class="splash-screen" id="splashSkip">
         <img class="splash-bg" src="assets/cover_art.jpg" alt="" />
         <div class="splash-inner">
-          <div class="splash-logo">FATEFORGE</div>
+          <div class="splash-logo">FateForce</div>
           <div class="splash-bar"><div class="splash-fill"></div></div>
           <div style="font-size:11px;color:#fff4c2;letter-spacing:3px;text-shadow:0 2px 4px #000;">TAP TO START</div>
         </div>
@@ -1606,7 +1606,7 @@ function render() {
     audio.setTrack('menu');
     root.innerHTML = `
       <div class="title-screen">
-        <img class="title-cover-img" src="assets/cover_art.jpg" alt="FATEFORGE Cover Art" />
+        <img class="title-cover-img" src="assets/cover_art.jpg" alt="FateForce Cover Art" />
         <canvas id="coverFxCanvas" class="title-cover-fx"></canvas>
         <div class="title-vignette"></div>
         <div class="title-top-bar">
@@ -1618,7 +1618,7 @@ function render() {
         </div>
         <div class="title-overlay">
           <div class="title-emblem">
-            <h1 class="title-logo">FATEFORGE</h1>
+            <h1 class="title-logo">FateForce</h1>
             <div class="title-sub">SLOT · TACTICS · CONQUER</div>
           </div>
           <div class="hero-menu-stack">
@@ -3018,7 +3018,7 @@ function renderModal() {
     const ctxInfo = { wave: state?.wave, mode: state?.mode || menuMode, screen };
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="legal-modal">
       <div class="legal-head">
-        <h2 style="margin:0;border:none;color:#f6cf5e;font-size:16px;">FATEFORGE · Info &amp; Legal</h2>
+        <h2 style="margin:0;border:none;color:#f6cf5e;font-size:16px;">FateForce · Info &amp; Legal</h2>
         <button id="mClose" class="btn-xs btn-parch">Close</button>
       </div>
       <div class="legal-tabs">
@@ -3041,7 +3041,7 @@ function renderModal() {
       copyDiagBtn.onclick = () => {
         const desc = host.querySelector('#repDesc')?.value?.trim() || '(no description)';
         const cat = host.querySelector('#repCat')?.value || 'bug';
-        const txt = `[FATEFORGE] [${cat}] Wave:${ctxInfo.wave || 'Menu'} Mode:${ctxInfo.mode} Screen:${ctxInfo.screen} — ${desc}`;
+        const txt = `[FateForce] [${cat}] Wave:${ctxInfo.wave || 'Menu'} Mode:${ctxInfo.mode} Screen:${ctxInfo.screen} — ${desc}`;
         try { navigator.clipboard?.writeText(txt); } catch { /* ignore */ }
         showToast('Diagnostics copied!');
       };

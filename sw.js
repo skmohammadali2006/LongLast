@@ -1,8 +1,10 @@
-const CACHE = 'fateforge-v37';
+const CACHE = 'fateforce-v38';
 const ASSETS = [
   './index.html',
   './css/styles.css',
   './manifest.json',
+  './assets/fonts/CinzelDecorative-Black.ttf',
+  './assets/fonts/CinzelDecorative-Bold.ttf',
   './js/ui/cover_fx.js',
   './js/core/custom_heroes.js',
   './js/data/arena_maps.js',

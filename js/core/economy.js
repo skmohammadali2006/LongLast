@@ -1,7 +1,7 @@
 /**
  * FATEFORGE — Economy Manager (Gold, Rerolls, Shards, Wild Tokens, Overclock Debt).
  */
-import { COMMANDER } from '../data/content.js?v=37';
+import { COMMANDER } from '../data/content.js?v=38';
 
 export function createEconomy() {
   return {

@@ -3,8 +3,8 @@
  * Supports: Symbol Lock (up to 2 cells), Column Reroll, Overclock,
  * Fortune Charge (transparent bonus spin), Wild Conversion, and Probability Lens.
  */
-import { SYMBOLS } from '../data/content.js?v=37';
-import { evaluateGrid } from './payline.js?v=37';
+import { SYMBOLS } from '../data/content.js?v=38';
+import { evaluateGrid } from './payline.js?v=38';
 
 export const MAX_LOCKS = 2;
 export const FORTUNE_THRESHOLD = 100;

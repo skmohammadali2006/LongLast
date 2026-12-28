@@ -2,40 +2,40 @@
 local M = {}
 
 M.WAVES = {
-  { wave = 1,  name = "First Spark",       biome = "ancient_forest", scale = 0.95, goldReward = 34, rerollReward = 1, spawns = {
+  { wave = 1,  name = "First Spark",       biome = "ancient_forest", scale = 1.24, goldReward = 34, rerollReward = 1, spawns = {
     { id = "swarmer", row = 0, col = 4 }, { id = "swarmer", row = 1, col = 4 }, { id = "swarmer", row = 2, col = 4 },
   }},
-  { wave = 2,  name = "Forest Prowlers",   biome = "ancient_forest", scale = 1.15, goldReward = 40, rerollReward = 1, spawns = {
+  { wave = 2,  name = "Forest Prowlers",   biome = "ancient_forest", scale = 1.52, goldReward = 40, rerollReward = 1, spawns = {
     { id = "swarmer", row = 0, col = 4 }, { id = "shieldbearer", row = 1, col = 4 }, { id = "archer", row = 2, col = 4 }, { id = "swarmer", row = 1, col = 3 },
   }},
-  { wave = 3,  name = "Gatebreaker Vanguard", biome = "ancient_forest", scale = 1.38, goldReward = 55, rerollReward = 1, isJudgment = true, isBoss = true, spawns = {
+  { wave = 3,  name = "Gatebreaker Vanguard", biome = "ancient_forest", scale = 1.90, goldReward = 55, rerollReward = 1, isJudgment = true, isBoss = true, spawns = {
     { id = "gatebreaker", row = 1, col = 4, isBoss = true }, { id = "swarmer", row = 0, col = 4 }, { id = "archer", row = 2, col = 4 },
   }},
-  { wave = 4,  name = "Glacial Outpost",   biome = "frozen_kingdom", scale = 1.55, goldReward = 44, rerollReward = 1, spawns = {
+  { wave = 4,  name = "Glacial Outpost",   biome = "frozen_kingdom", scale = 2.22, goldReward = 44, rerollReward = 1, spawns = {
     { id = "shieldbearer", row = 0, col = 4 }, { id = "shieldbearer", row = 2, col = 4 }, { id = "healer", row = 1, col = 4 }, { id = "archer", row = 0, col = 3 },
   }},
-  { wave = 5,  name = "Shadow Skirmish",   biome = "frozen_kingdom", scale = 1.75, goldReward = 48, rerollReward = 1, spawns = {
+  { wave = 5,  name = "Shadow Skirmish",   biome = "frozen_kingdom", scale = 2.55, goldReward = 48, rerollReward = 1, spawns = {
     { id = "assassin", row = 0, col = 4 }, { id = "assassin", row = 2, col = 4 }, { id = "disruptor", row = 1, col = 4 }, { id = "swarmer", row = 1, col = 3 },
   }},
-  { wave = 6,  name = "Mirror Sovereign",  biome = "frozen_kingdom", scale = 1.92, goldReward = 68, rerollReward = 2, isBoss = true, spawns = {
+  { wave = 6,  name = "Mirror Sovereign",  biome = "frozen_kingdom", scale = 2.85, goldReward = 68, rerollReward = 2, isBoss = true, spawns = {
     { id = "mirror_queen", row = 1, col = 4, isBoss = true }, { id = "healer", row = 0, col = 4 }, { id = "shieldbearer", row = 2, col = 4 },
   }},
-  { wave = 7,  name = "Cinder Rift",       biome = "volcanic_lands", scale = 2.15, goldReward = 52, rerollReward = 1, spawns = {
+  { wave = 7,  name = "Cinder Rift",       biome = "volcanic_lands", scale = 3.18, goldReward = 52, rerollReward = 1, spawns = {
     { id = "summoner", row = 0, col = 4 }, { id = "mimic", row = 1, col = 4 }, { id = "archer", row = 2, col = 4 }, { id = "shieldbearer", row = 1, col = 3 },
   }},
-  { wave = 8,  name = "Scorch Legion",     biome = "volcanic_lands", scale = 2.38, goldReward = 56, rerollReward = 1, spawns = {
+  { wave = 8,  name = "Scorch Legion",     biome = "volcanic_lands", scale = 3.55, goldReward = 56, rerollReward = 1, spawns = {
     { id = "assassin", row = 0, col = 4 }, { id = "disruptor", row = 2, col = 4 }, { id = "healer", row = 1, col = 4 }, { id = "shieldbearer", row = 0, col = 3 }, { id = "swarmer", row = 2, col = 3 },
   }},
-  { wave = 9,  name = "Ash Colossus",      biome = "volcanic_lands", scale = 2.55, goldReward = 78, rerollReward = 2, isBoss = true, spawns = {
+  { wave = 9,  name = "Ash Colossus",      biome = "volcanic_lands", scale = 3.95, goldReward = 78, rerollReward = 2, isBoss = true, spawns = {
     { id = "ash_colossus", row = 1, col = 4, isBoss = true }, { id = "summoner", row = 0, col = 4 }, { id = "archer", row = 2, col = 4 },
   }},
-  { wave = 10, name = "Chrono Spire",      biome = "void_realm", scale = 2.80, goldReward = 64, rerollReward = 1, spawns = {
+  { wave = 10, name = "Chrono Spire",      biome = "void_realm", scale = 4.30, goldReward = 64, rerollReward = 1, spawns = {
     { id = "time_warden", row = 1, col = 4, isBoss = true }, { id = "disruptor", row = 0, col = 4 }, { id = "mimic", row = 2, col = 4 },
   }},
-  { wave = 11, name = "Void Choir",        biome = "void_realm", scale = 3.05, goldReward = 70, rerollReward = 2, spawns = {
+  { wave = 11, name = "Void Choir",        biome = "void_realm", scale = 4.70, goldReward = 70, rerollReward = 2, spawns = {
     { id = "summoner", row = 0, col = 4 }, { id = "healer", row = 2, col = 4 }, { id = "assassin", row = 1, col = 3 }, { id = "shieldbearer", row = 0, col = 3 }, { id = "mimic", row = 2, col = 3 },
   }},
-  { wave = 12, name = "The Reel Eater",    biome = "void_realm", scale = 3.30, goldReward = 120, rerollReward = 2, isJudgment = true, isBoss = true, spawns = {
+  { wave = 12, name = "The Reel Eater",    biome = "void_realm", scale = 5.20, goldReward = 120, rerollReward = 2, isJudgment = true, isBoss = true, spawns = {
     { id = "reel_eater", row = 1, col = 4, isBoss = true }, { id = "disruptor", row = 0, col = 4 }, { id = "healer", row = 2, col = 4 },
   }},
 }

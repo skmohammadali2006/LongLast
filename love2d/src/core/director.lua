@@ -13,7 +13,7 @@ function M.get_wave_def(wave_num, mode)
     local biome_ids = { "ancient_forest", "frozen_kingdom", "volcanic_lands", "void_realm", "void_realm" }
     return {
       wave = idx, name = content.BOSSES[bid].name, biome = biome_ids[idx],
-      scale = 1.10 + (idx - 1) * 0.45, goldReward = 65 + idx * 12, rerollReward = 2,
+      scale = 1.45 + (idx - 1) * 0.62, goldReward = 65 + idx * 12, rerollReward = 2,
       isBoss = true, isJudgment = idx == #BOSS_ORDER,
       spawns = {
         { id = bid, row = 1, col = 4, isBoss = true },
@@ -36,9 +36,10 @@ function M.get_wave_def(wave_num, mode)
     { id = "archer", row = 0, col = 3 },
     { id = "disruptor", row = 2, col = 3 },
   }
+  local base_top = meta.WAVES[#meta.WAVES].scale
   return {
     wave = wave_num, name = "Endless Wave " .. wave_num, biome = biome,
-    scale = 3.55 + extra * 0.34, goldReward = 64 + extra * 6, rerollReward = 2,
+    scale = tonumber(string.format("%.2f", base_top * (1.16 ^ extra))), goldReward = 64 + extra * 6, rerollReward = 2,
     isBoss = is_boss, isJudgment = false, spawns = spawns,
   }
 end

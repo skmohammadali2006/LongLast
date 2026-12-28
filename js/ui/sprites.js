@@ -785,8 +785,20 @@ const HD_ASSETS = {
   warg: 'assets/warg.jpg',
   fang_stalker: 'assets/warg.jpg',
   alpha_dire: 'assets/warg.jpg',
+  // Every single enemy archetype & ALL 5 bosses rendered crisp at HD 320px!
   obsidian_guard: 'assets/orc.jpg',
   ash_crawler: 'assets/orc.jpg',
+  cinder_bolt: 'assets/skirmisher.jpg',
+  null_hexer: 'assets/arcanist.jpg',
+  shade_blade: 'assets/warg.jpg',
+  ember_mender: 'assets/sunweaver.jpg',
+  rift_caller: 'assets/arcanist.jpg',
+  shard_mimic: 'assets/ironclad.jpg',
+  gatebreaker: 'assets/ironclad.jpg',
+  mirror_queen: 'assets/sunweaver.jpg',
+  ash_colossus: 'assets/orc.jpg',
+  time_warden: 'assets/arcanist.jpg',
+  reel_eater: 'assets/warg.jpg',
 };
 
 let hdInitStarted = false;

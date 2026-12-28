@@ -4,8 +4,8 @@
  * steel/ruby pull lever, 3 integrated column nudge arrows beneath the reels,
  * and golden win flash!
  */
-import { getSprite } from './sprites.js?v=37';
-import { PAYLINES, SYMBOLS } from '../data/content.js?v=37';
+import { getSprite } from './sprites.js?v=38';
+import { PAYLINES, SYMBOLS } from '../data/content.js?v=38';
 
 const ALL_SYM_IDS = Object.keys(SYMBOLS);
 

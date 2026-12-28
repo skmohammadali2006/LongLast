@@ -1,6 +1,6 @@
 {
   "appId": "com.fateforge.game",
-  "appName": "FATEFORGE",
+  "appName": "FateForce",
   "webDir": ".",
   "bundledWebRuntime": false,
   "server": {

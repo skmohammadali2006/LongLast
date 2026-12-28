@@ -6,7 +6,7 @@ M.ARENA_ORDER = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_king
 M.MAPS = {
   ancient_forest = {
     id = "ancient_forest", name = "Sunlit Glade", short = "Glade", accent = { 0.29, 0.87, 0.50 },
-    rule = "+10% Heal Potency", startWave = 1, baseScale = 0.92, bossId = "gatebreaker",
+    rule = "+10% Heal Potency", startWave = 1, baseScale = 1.15, bossId = "gatebreaker",
     enemies = { "swarmer", "shieldbearer", "archer" },
     nodes = {
       { id = "g1",  x = 50, y = 88, type = "battle",   name = "Oak Crossing",     next = { "g2", "g3" }, reward = "+40g" },
@@ -23,7 +23,7 @@ M.MAPS = {
   },
   void_realm = {
     id = "void_realm", name = "Deep Cavern", short = "Cavern", accent = { 0.22, 0.74, 0.97 },
-    rule = "+10% MAG & Spirit", startWave = 4, baseScale = 1.28, bossId = "mirror_queen",
+    rule = "+10% MAG & Spirit", startWave = 4, baseScale = 1.60, bossId = "mirror_queen",
     enemies = { "swarmer", "disruptor", "assassin", "shieldbearer" },
     nodes = {
       { id = "c1",  x = 50, y = 88, type = "battle",   name = "Sunken Stairs",    next = { "c2", "c3" }, reward = "+50g" },
@@ -40,7 +40,7 @@ M.MAPS = {
   },
   volcanic_lands = {
     id = "volcanic_lands", name = "Redrock Canyon", short = "Canyon", accent = { 0.98, 0.57, 0.24 },
-    rule = "Enhanced Burn DoT", startWave = 7, baseScale = 1.68, bossId = "ash_colossus",
+    rule = "Enhanced Burn DoT", startWave = 7, baseScale = 2.10, bossId = "ash_colossus",
     enemies = { "shieldbearer", "archer", "healer", "mimic" },
     nodes = {
       { id = "r1",  x = 50, y = 88, type = "battle",   name = "Dust Trail",       next = { "r2", "r3" }, reward = "+60g" },
@@ -57,7 +57,7 @@ M.MAPS = {
   },
   frozen_kingdom = {
     id = "frozen_kingdom", name = "Frostveil Citadel", short = "Frostveil", accent = { 0.49, 0.83, 0.99 },
-    rule = "Enemy Chill -10% SPD", startWave = 10, baseScale = 2.05, bossId = "time_warden",
+    rule = "Enemy Chill -10% SPD", startWave = 10, baseScale = 2.65, bossId = "time_warden",
     enemies = { "shieldbearer", "summoner", "disruptor", "assassin" },
     nodes = {
       { id = "f1",  x = 50, y = 88, type = "battle",   name = "Snowline Gate",    next = { "f2", "f3" }, reward = "+70g" },

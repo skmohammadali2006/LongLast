@@ -917,7 +917,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 38,
     rerollReward: 1,
-    scale: 1.05,
+    scale: 1.24,
     spawns: [
       { id: 'ash_crawler', row: 0, col: 4 },
       { id: 'ash_crawler', row: 2, col: 4 },
@@ -932,7 +932,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 46,
     rerollReward: 1,
-    scale: 1.32,
+    scale: 1.52,
     spawns: [
       { id: 'obsidian_guard', row: 1, col: 4 },
       { id: 'ash_crawler', row: 0, col: 4 },
@@ -948,7 +948,7 @@ export const WAVES = [
     isJudgment: true,
     goldReward: 56,
     rerollReward: 1,
-    scale: 1.68,
+    scale: 1.9,
     spawns: [
       { id: 'obsidian_guard', row: 0, col: 4 },
       { id: 'obsidian_guard', row: 2, col: 4 },
@@ -965,7 +965,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 60,
     rerollReward: 1,
-    scale: 1.9,
+    scale: 2.22,
     spawns: [
       { id: 'obsidian_guard', row: 1, col: 4 },
       { id: 'ash_crawler', row: 0, col: 4 },
@@ -982,7 +982,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 66,
     rerollReward: 1,
-    scale: 2.15,
+    scale: 2.55,
     spawns: [
       { id: 'obsidian_guard', row: 0, col: 4 },
       { id: 'obsidian_guard', row: 2, col: 4 },
@@ -1000,7 +1000,7 @@ export const WAVES = [
     isBoss: true,
     goldReward: 95,
     rerollReward: 2,
-    scale: 2.15,
+    scale: 2.85,
     spawns: [
       { id: 'gatebreaker', row: 1, col: 4, isBoss: true },
       { id: 'cinder_bolt', row: 0, col: 4 },
@@ -1015,7 +1015,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 72,
     rerollReward: 1,
-    scale: 2.48,
+    scale: 3.18,
     spawns: [
       { id: 'obsidian_guard', row: 1, col: 4 },
       { id: 'ash_crawler', row: 0, col: 4 },
@@ -1033,7 +1033,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 76,
     rerollReward: 1,
-    scale: 2.75,
+    scale: 3.55,
     spawns: [
       { id: 'obsidian_guard', row: 0, col: 4 },
       { id: 'obsidian_guard', row: 2, col: 4 },
@@ -1050,7 +1050,7 @@ export const WAVES = [
     isJudgment: true,
     goldReward: 84,
     rerollReward: 2,
-    scale: 3.05,
+    scale: 3.95,
     spawns: [
       { id: 'obsidian_guard', row: 0, col: 4 },
       { id: 'obsidian_guard', row: 1, col: 4 },
@@ -1068,7 +1068,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 88,
     rerollReward: 1,
-    scale: 3.25,
+    scale: 4.3,
     spawns: [
       { id: 'obsidian_guard', row: 0, col: 4 },
       { id: 'obsidian_guard', row: 2, col: 4 },
@@ -1086,7 +1086,7 @@ export const WAVES = [
     isJudgment: false,
     goldReward: 96,
     rerollReward: 2,
-    scale: 3.55,
+    scale: 4.7,
     spawns: [
       { id: 'obsidian_guard', row: 0, col: 4 },
       { id: 'obsidian_guard', row: 1, col: 4 },
@@ -1105,7 +1105,7 @@ export const WAVES = [
     isBoss: true,
     goldReward: 180,
     rerollReward: 2,
-    scale: 3.25,
+    scale: 5.2,
     spawns: [
       { id: 'reel_eater', row: 1, col: 4, isBoss: true },
       { id: 'obsidian_guard', row: 0, col: 4 },

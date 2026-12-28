@@ -39,7 +39,122 @@ local SPRITE_FILES = {
   swarmer          = "assets/orc.jpg",
   shieldbearer     = "assets/orc.jpg",
   ash_crawler      = "assets/orc.jpg",
+  archer           = "assets/skirmisher.jpg",
+  cinder_bolt      = "assets/skirmisher.jpg",
+  disruptor        = "assets/arcanist.jpg",
+  null_hexer       = "assets/arcanist.jpg",
+  summoner         = "assets/arcanist.jpg",
+  rift_caller      = "assets/arcanist.jpg",
+  assassin         = "assets/warg.jpg",
+  shade_blade      = "assets/warg.jpg",
+  healer           = "assets/sunweaver.jpg",
+  ember_mender     = "assets/sunweaver.jpg",
+  mimic            = "assets/ironclad.jpg",
+  shard_mimic      = "assets/ironclad.jpg",
+  gatebreaker      = "assets/ironclad.jpg",
+  mirror_queen     = "assets/sunweaver.jpg",
+  ash_colossus     = "assets/orc.jpg",
+  time_warden      = "assets/arcanist.jpg",
+  reel_eater       = "assets/warg.jpg",
 }
+
+local ENEMY_TINTS = {
+  swarmer        = { 1.00, 0.86, 0.86 },
+  shieldbearer   = { 0.92, 0.82, 0.88 },
+  archer         = { 1.00, 0.68, 0.64 },
+  cinder_bolt    = { 1.00, 0.68, 0.64 },
+  disruptor      = { 0.82, 0.64, 1.00 },
+  null_hexer     = { 0.82, 0.64, 1.00 },
+  summoner       = { 0.72, 0.56, 1.00 },
+  rift_caller    = { 0.72, 0.56, 1.00 },
+  assassin       = { 0.70, 0.58, 0.86 },
+  shade_blade    = { 0.70, 0.58, 0.86 },
+  healer         = { 1.00, 0.82, 0.60 },
+  ember_mender   = { 1.00, 0.82, 0.60 },
+  mimic          = { 0.86, 0.68, 0.98 },
+  shard_mimic    = { 0.86, 0.68, 0.98 },
+  gatebreaker    = { 1.00, 0.54, 0.44 },
+  mirror_queen   = { 0.66, 0.94, 1.00 },
+  ash_colossus   = { 1.00, 0.58, 0.32 },
+  time_warden    = { 0.60, 0.90, 1.00 },
+  reel_eater     = { 1.00, 0.42, 0.58 },
+}
+
+local logo_font_lg = nil
+local logo_font_md = nil
+local heading_font = nil
+
+function M.get_enemy_tint(id)
+  return ENEMY_TINTS[id] or { 1, 0.92, 0.92 }
+end
+
+local function load_font_safe(path, size)
+  if type(love) ~= "table" or not love.graphics or not love.graphics.newFont then return nil end
+  if love.filesystem and love.filesystem.getInfo and love.filesystem.getInfo(path) then
+    local ok, f = pcall(love.graphics.newFont, path, size)
+    if ok and f then return f end
+  end
+  local ok2, f2 = pcall(love.graphics.newFont, size)
+  return ok2 and f2 or nil
+end
+
+function M.get_logo_font(large)
+  if not logo_font_lg then
+    logo_font_lg = load_font_safe("assets/fonts/CinzelDecorative-Black.ttf", 66)
+    logo_font_md = load_font_safe("assets/fonts/CinzelDecorative-Bold.ttf", 52)
+    heading_font = load_font_safe("assets/fonts/CinzelDecorative-Bold.ttf", 18)
+  end
+  return large and logo_font_lg or logo_font_md
+end
+
+function M.get_heading_font()
+  if not heading_font then M.get_logo_font(true) end
+  return heading_font
+end
+
+-- AAA Metallic Gold 3D Beveled "FateForce" Wordmark with Ember Halo & Filigree Rules!
+function M.draw_fateforce_logo(x, y, w, time, large)
+  local prev = love.graphics.getFont and love.graphics.getFont() or nil
+  local f = M.get_logo_font(large)
+  if f and love.graphics.setFont then love.graphics.setFont(f) end
+  local pulse = 0.72 + 0.28 * math.sin((time or 0) * 3.0)
+  local text = "FateForce"
+  local cx = x + w / 2
+
+  -- Soft glowing ember aura behind wordmark
+  love.graphics.setBlendMode("add")
+  love.graphics.setColor(0.98, 0.64, 0.12, 0.22 * pulse)
+  love.graphics.ellipse("fill", cx, y + (large and 38 or 30), large and 230 or 190, large and 46 or 38)
+  love.graphics.setColor(1.0, 0.88, 0.38, 0.16 * pulse)
+  love.graphics.ellipse("fill", cx, y + (large and 36 or 28), large and 165 or 135, large and 28 or 24)
+  love.graphics.setBlendMode("alpha")
+
+  -- Deep forged-iron drop shadow & outline
+  love.graphics.setColor(0.05, 0.04, 0.08, 0.95)
+  love.graphics.printf(text, x, y + 7, w, "center")
+  love.graphics.printf(text, x - 3, y + 2, w, "center")
+  love.graphics.printf(text, x + 3, y + 2, w, "center")
+  love.graphics.printf(text, x, y - 2, w, "center")
+  -- Warm bronze bevel
+  love.graphics.setColor(0.58, 0.28, 0.04, 1)
+  love.graphics.printf(text, x, y + 4, w, "center")
+  -- Radiant amber body
+  love.graphics.setColor(0.98, 0.68, 0.14, 1)
+  love.graphics.printf(text, x, y + 1.5, w, "center")
+  -- Luminous gold-ivory top highlight
+  love.graphics.setColor(1.0, 0.96, 0.72, 1)
+  love.graphics.printf(text, x, y, w, "center")
+
+  -- Twin ornate golden sword-rule filigree dividers beneath wordmark
+  local ry = y + (large and 78 or 62)
+  love.graphics.setColor(0.96, 0.76, 0.24, 0.88)
+  love.graphics.setLineWidth(2)
+  love.graphics.line(cx - 190, ry, cx - 22, ry)
+  love.graphics.line(cx + 22, ry, cx + 190, ry)
+  love.graphics.polygon("fill", cx, ry - 5, cx + 8, ry, cx, ry + 5, cx - 8, ry)
+
+  if prev and love.graphics.setFont then love.graphics.setFont(prev) end
+end
 
 M.AVATAR_FILES = {
   vanguard   = "assets/vanguard.jpg",

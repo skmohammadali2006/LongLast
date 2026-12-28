@@ -406,8 +406,12 @@ function M.draw(bv, ui, x, y, w, h, opts)
     local bob = math.sin(bv.time * 4.5 + cx * 0.05) * 2
     local em = get_emote_for(bv, uid)
     local edx, edy, erot, esx, esy = get_emote_pose(em)
-    -- Glowing aura ring (custom color for Hero Forge creations!)
-    if not is_enemy and not is_boss then
+    -- Glowing threat aura ring on enemies/bosses OR custom dual-tone aura ring on allies!
+    if is_enemy or is_boss then
+      love.graphics.setColor(is_boss and 1.0 or 0.96, is_boss and 0.28 or 0.30, is_boss and 0.28 or 0.38, is_boss and 0.92 or 0.70)
+      love.graphics.setLineWidth(is_boss and 3 or 2)
+      love.graphics.ellipse("line", cx + edx, cy + dh * 0.34, dw * (is_boss and 0.56 or 0.44), is_boss and 8 or 5)
+    else
       local acol = custom_col or (evo_ready and P.gold or P.sky)
       love.graphics.setColor(acol[1], acol[2], acol[3], 0.72)
       love.graphics.setLineWidth(2)
@@ -427,7 +431,12 @@ function M.draw(bv, ui, x, y, w, h, opts)
     love.graphics.translate(cx + edx, cy + edy + bob)
     if erot ~= 0 then love.graphics.rotate(erot) end
     love.graphics.scale(esx, esy)
-    love.graphics.setColor(1, 1, 1, 1)
+    if is_enemy then
+      local t = hd.get_enemy_tint(id)
+      love.graphics.setColor(t[1], t[2], t[3], 1)
+    else
+      love.graphics.setColor(1, 1, 1, 1)
+    end
     if hd_sp then
       local target_sz = is_boss and (scale * 26) or (scale * 22)
       local s_fit = target_sz / math.max(hd_sp.w, hd_sp.h)

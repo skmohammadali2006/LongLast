@@ -1,4 +1,4 @@
--- FATEFORGE LÖVE2D — Info, Privacy Policy, Terms & Conditions, Contact & Bug Reports
+-- FateForce LÖVE2D — Info, Privacy Policy, Terms & Conditions, Contact & Bug Reports
 local M = {}
 
 M.TABS = {
@@ -11,7 +11,7 @@ M.TABS = {
 
 M.TEXT = {
   about = {
-    "FATEFORGE — Original Slot-Based Tactical Auto-Battler",
+    "FateForce — Original Slot-Based Tactical Auto-Battler",
     "Modes: Solo Campaign, Infinite Mode, 2P Duel, Boss Rush, Daily & Lab.",
     "Features: 3x3 Slot Draft, 10 Animated Emotes, 4 Painted Biomes,",
     "4x10 Branching World Maps, Hero Forge, 12-Node Skill Tree & Store.",
@@ -33,7 +33,7 @@ M.TEXT = {
   },
   contact = {
     "Contact Us",
-    "Support Email: support@fateforge-game.example",
+    "Support Email: support@fateforce-game.example",
     "(Replace placeholder email before Play Store / App Store release.)",
     "Include: Device/OS, Mode, Wave & description of the issue.",
   },

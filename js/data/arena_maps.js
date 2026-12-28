@@ -3,7 +3,7 @@
  * Every arena guarantees its own biome theme, exact Boss, curved SVG routes,
  * crisp inline SVG node icons, short mobile-safe labels, and real working rewards.
  */
-import { BOSSES } from './content.js?v=37';
+import { BOSSES } from './content.js?v=38';
 
 export const ARENA_ORDER = ['ashen_sanctum', 'deep_cavern', 'redrock_canyon', 'frostveil_citadel'];
 
@@ -16,7 +16,7 @@ export const ARENA_MAPS = {
     accent: '#4ade80',
     rule: '+10% Heal Potency',
     startWave: 1,
-    baseScale: 0.92,
+    baseScale: 1.15,
     enemies: ['ash_crawler', 'obsidian_guard', 'cinder_bolt'],
     bossId: 'gatebreaker',
     nodes: [
@@ -40,7 +40,7 @@ export const ARENA_MAPS = {
     accent: '#38bdf8',
     rule: '+10% MAG & Spirit',
     startWave: 4,
-    baseScale: 1.28,
+    baseScale: 1.60,
     enemies: ['ash_crawler', 'null_hexer', 'shade_blade', 'obsidian_guard'],
     bossId: 'mirror_queen',
     nodes: [
@@ -64,7 +64,7 @@ export const ARENA_MAPS = {
     accent: '#fb923c',
     rule: 'Enhanced Burn DoT',
     startWave: 7,
-    baseScale: 1.68,
+    baseScale: 2.10,
     enemies: ['obsidian_guard', 'cinder_bolt', 'ember_mender', 'shard_mimic'],
     bossId: 'ash_colossus',
     nodes: [
@@ -88,7 +88,7 @@ export const ARENA_MAPS = {
     accent: '#7dd3fc',
     rule: 'Enemy Chill -10% SPD',
     startWave: 10,
-    baseScale: 2.05,
+    baseScale: 2.65,
     enemies: ['obsidian_guard', 'rift_caller', 'null_hexer', 'shade_blade'],
     bossId: 'time_warden',
     nodes: [

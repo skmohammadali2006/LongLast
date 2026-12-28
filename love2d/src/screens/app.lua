@@ -1,4 +1,4 @@
--- FATEFORGE LÖVE2D Complete Screen Router & Immediate-Mode Tabletop UI
+-- FateForce LÖVE2D Complete Screen Router & Immediate-Mode Tabletop UI
 local P = require("src.gfx.palette")
 local ui_w = require("src.gfx.ui_widgets")
 local sprites = require("src.gfx.sprites")
@@ -1132,7 +1132,7 @@ local function draw_modal()
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 40, 96, 28, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "legal" then
-    love.graphics.printf("FATEFORGE · INFO & LEGAL", mx, my + 12, mw, "center")
+    love.graphics.printf("FateForce · INFO & LEGAL", mx, my + 12, mw, "center")
     for i, t in ipairs(legal_data.TABS) do
       ui_w.button(ctx.ui, "lgt_" .. t.id, mx + 24 + (i - 1) * 118, my + 38, 112, 26, t.label, { active = ctx.legalTab == t.id, style = "parch", onClick = function() ctx.legalTab = t.id; set_text_focus(nil) end })
     end
@@ -1184,7 +1184,7 @@ function M.draw(mx, my)
     if cov then hd.draw_cover(cov, 0, 0, VW, VH, 0.92); hd.draw_cover_fx(ctx.bv.time, 0, 0, VW, VH)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", 0, 0, VW, VH) end
     love.graphics.setColor(0, 0, 0, 0.35); love.graphics.rectangle("fill", 0, 0, VW, VH)
-    love.graphics.setColor(P.goldLight); love.graphics.printf("FATEFORGE", 0, 195, VW, "center")
+    hd.draw_fateforce_logo(0, 128, VW, ctx.bv.time, true)
     love.graphics.setColor(P.parch); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 228, VW, "center")
     ui_w.rect_bevel(VW / 2 - 140, 272, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
     love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 274, 276 * (1 - math.max(0, ctx.splashTimer)), 10)
@@ -1226,9 +1226,8 @@ function M.draw(mx, my)
       ui_w.button(ctx.ui, "t_set", VW - 134, 12, 120, 30, "Settings", { style = "plum", onClick = function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end })
 
       -- Title Emblem
-      love.graphics.setColor(0, 0, 0, 0.65); love.graphics.printf("FATEFORGE", 2, 148, VW, "center")
-      love.graphics.setColor(1.0, 0.88, 0.44); love.graphics.printf("FATEFORGE", 0, 146, VW, "center")
-      love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 174, VW, "center")
+      hd.draw_fateforce_logo(0, 96, VW, ctx.bv.time, false)
+      love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 168, VW, "center")
 
       -- Main PLAY button + 4-button dock matching HTML preview
       ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 294, 280, 50, "PLAY", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })

@@ -1,10 +1,10 @@
--- FATEFORGE - LÖVE2D 11.x Configuration
+-- FateForce - LÖVE2D 11.x Configuration
 function love.conf(t)
   t.identity = "fateforge_love2d"
   t.version = "11.5"
   t.console = false
 
-  t.window.title = "FATEFORGE"
+  t.window.title = "FateForce"
   t.window.width = 1280
   t.window.height = 720
   t.window.minwidth = 640
