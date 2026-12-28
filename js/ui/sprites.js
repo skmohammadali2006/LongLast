@@ -891,25 +891,34 @@ export function initHdSprites() {
   if (hdInitStarted || typeof Image === 'undefined') return;
   hdInitStarted = true;
   const uniqueUrls = [...new Set(Object.values(HD_ASSETS))];
-  for (const url of uniqueUrls) {
-    const img = new Image();
-    img.onload = () => {
-      for (const [id, u] of Object.entries(HD_ASSETS)) {
-        if (u !== url) continue;
+  const urlToIds = new Map();
+  for (const [id, u] of Object.entries(HD_ASSETS)) {
+    if (!urlToIds.has(u)) urlToIds.set(u, []);
+    urlToIds.get(u).push(id);
+  }
+  uniqueUrls.forEach((url, idx) => {
+    setTimeout(() => {
+      const img = new Image();
+      img.onload = () => {
         try {
-          hdSpriteCache.set(`${id}_0`, chromaKeyToCanvas(img, false, 320));
-          hdSpriteCache.set(`${id}_1`, chromaKeyToCanvas(img, true, 320));
-          hdDataUrlCache.delete(id);
-          spriteCache.delete(`${id}_0_0_`);
-          spriteCache.delete(`${id}_1_0_`);
-          for (const cb of hdListeners) {
-            try { cb(id); } catch { /* ignore */ }
+          // Key each unique studio JPG EXACTLY ONCE (not per alias!) so WebView stays silky-smooth!
+          const cv0 = chromaKeyToCanvas(img, false, 240);
+          const cv1 = chromaKeyToCanvas(img, true, 240);
+          for (const id of (urlToIds.get(url) || [])) {
+            hdSpriteCache.set(`${id}_0`, cv0);
+            hdSpriteCache.set(`${id}_1`, cv1);
+            hdDataUrlCache.delete(id);
+            spriteCache.delete(`${id}_0_0_`);
+            spriteCache.delete(`${id}_1_0_`);
+            for (const cb of hdListeners) {
+              try { cb(id); } catch { /* ignore */ }
+            }
           }
         } catch { /* fallback to procedural matrix */ }
-      }
-    };
-    img.src = url;
-  }
+      };
+      img.src = url;
+    }, 30 + idx * 25);
+  });
 }
 
 export function getHdSprite(id, flipX = false) {

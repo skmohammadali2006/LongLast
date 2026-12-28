@@ -725,7 +725,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .title-screen {
   position: relative;
   width: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
+  height: 100vh;
   height: 100dvh;
   border: 2px solid #d4a64a;
   overflow: hidden;

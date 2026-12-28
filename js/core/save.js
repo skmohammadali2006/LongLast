@@ -2,7 +2,7 @@
  * FATEFORGE — Versioned Save Manager with safe backup & validation.
  * Works in browser localStorage and falls back gracefully in Node.js tests.
  */
-import { SCHEMA_VERSION } from '../data/content.js?v=44';
+import { SCHEMA_VERSION } from '../data/content.js?v=45';
 
 const SAVE_KEY = 'fateforge_save_v2';
 const BACKUP_KEY = 'fateforge_save_v2_backup';

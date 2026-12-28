@@ -1,4 +1,4 @@
-const CACHE = 'longlast-v44';
+const CACHE = 'longlast-v45';
 const ASSETS = [
   './index.html',
   './css/styles.css',
@@ -58,7 +58,11 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.allSettled(ASSETS.map((u) => c.add(u))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
