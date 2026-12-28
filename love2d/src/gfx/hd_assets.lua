@@ -106,7 +106,7 @@ local function ensure_fonts()
     center = load_font_safe("assets/fonts/Cinzel-Black.ttf", 74),
   }
   play_font    = load_font_safe("assets/fonts/Cinzel-Black.ttf", 26)
-  heading_font = load_font_safe("assets/fonts/Cinzel-Bold.ttf", 18)
+  heading_font = load_font_safe("assets/fonts/Cinzel-Bold.ttf", 17)
 end
 
 function M.get_play_font()
@@ -151,14 +151,14 @@ function M.draw_fateforce_logo(x, y, w, time, style)
   end
   local baseline_y = y + max_base
 
-  -- Subtle pulsing glow halo behind wordmark
+  -- Subtle pulsing glow halo behind wordmark (clean soft rim — ZERO text-shadow ghosting!)
   love.graphics.setBlendMode("add")
   if is_splash then
-    love.graphics.setColor(0.96, 0.84, 0.48, 0.14 * pulse)
-    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.62, max_base * 0.65)
+    love.graphics.setColor(0.88, 0.91, 0.96, 0.14 * pulse)
+    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.58, max_base * 0.58)
   else
-    love.graphics.setColor(0.98, 0.72, 0.18, 0.22 * pulse)
-    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.62, max_base * 0.65)
+    love.graphics.setColor(0.86, 0.90, 0.96, 0.18 * pulse)
+    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.60, max_base * 0.62)
   end
   love.graphics.setBlendMode("alpha")
 
@@ -172,30 +172,43 @@ function M.draw_fateforce_logo(x, y, w, time, style)
     end
   end
 
-  if is_splash then
-    -- Soft light rim + deep shadow + stacked Gradient Black carved letters!
-    draw_pass(0, 4, 0.0, 0.0, 0.0, 0.45)
-    draw_pass(-1.5, -1, 0.92, 0.90, 0.84, 0.42)
-    draw_pass(1.5, 1, 0.0, 0.0, 0.0, 0.92)
-    -- Vertical gradient-black illusion via crisp stacked bevel bands
-    draw_pass(0, 2.5, 0.00, 0.00, 0.00, 1.0)
-    draw_pass(0, 1.2, 0.07, 0.08, 0.11, 1.0)
-    draw_pass(0, 0.0, 0.22, 0.25, 0.30, 1.0)
-    draw_pass(0, -0.6, 0.36, 0.39, 0.45, 0.72)
-  else
-    -- Deep forged-iron outline + warm bronze bevel + luminous carved ivory-gold face!
-    draw_pass(0, 5, 0.05, 0.04, 0.08, 0.95)
-    draw_pass(-2, 0, 0.05, 0.04, 0.08, 0.90)
-    draw_pass(2, 0, 0.05, 0.04, 0.08, 0.90)
-    draw_pass(0, -2, 0.05, 0.04, 0.08, 0.85)
-    draw_pass(0, 2.5, 0.56, 0.40, 0.14, 1.0)
-    draw_pass(0, 1.0, 0.86, 0.74, 0.46, 1.0)
-    draw_pass(0, 0.0, 1.00, 0.97, 0.86, 1.0)
-  end
+  -- Exact Grey-Black metallic gradient wordmark on BOTH Splash & Title screens!
+  -- Uses vertical scissor gradient bands so each glyph smoothly transitions Grey -> Charcoal -> Jet Black
+  -- with ZERO offset double-text ghosting!
+  local top_y = baseline_y - max_base
+  -- 1. Single crisp soft drop shadow & subtle light upper rim
+  draw_pass(0, 3, 0.0, 0.0, 0.0, is_splash and 0.42 or 0.72)
+  draw_pass(0, -1, 0.95, 0.97, 1.0, is_splash and 0.34 or 0.48)
 
-  -- Ornate flanking golden divider rule beneath wordmark
+  -- 2. Smooth 6-band vertical Grey-Black gradient inside exact glyph bounds
+  local stops = is_splash and {
+    { 0.72, 0.75, 0.80 },
+    { 0.56, 0.60, 0.66 },
+    { 0.36, 0.39, 0.45 },
+    { 0.18, 0.20, 0.25 },
+    { 0.08, 0.09, 0.12 },
+    { 0.02, 0.02, 0.03 },
+  } or {
+    { 0.85, 0.87, 0.91 },
+    { 0.64, 0.68, 0.74 },
+    { 0.42, 0.46, 0.53 },
+    { 0.22, 0.25, 0.31 },
+    { 0.09, 0.10, 0.14 },
+    { 0.02, 0.02, 0.03 },
+  }
+  local bands = #stops
+  local bh = math.max(1, math.ceil((max_base + 4) / bands))
+  local has_scissor = love.graphics.setScissor ~= nil
+  for bi, col in ipairs(stops) do
+    local sy = math.floor(top_y - 1 + (bi - 1) * bh)
+    if has_scissor then love.graphics.setScissor(x, sy, w, bh + 1) end
+    draw_pass(0, 0, col[1], col[2], col[3], 1.0)
+  end
+  if has_scissor then love.graphics.setScissor() end
+
+  -- Ornate flanking subtle metallic-gold divider rule beneath wordmark
   local ry = baseline_y + 10
-  love.graphics.setColor(is_splash and 0.14 or 0.94, is_splash and 0.14 or 0.76, is_splash and 0.16 or 0.30, 0.85)
+  love.graphics.setColor(is_splash and 0.18 or 0.84, is_splash and 0.19 or 0.68, is_splash and 0.22 or 0.30, 0.88)
   love.graphics.setLineWidth(2)
   love.graphics.line(cx - total_w * 0.48, ry, cx - 18, ry)
   love.graphics.line(cx + 18, ry, cx + total_w * 0.48, ry)

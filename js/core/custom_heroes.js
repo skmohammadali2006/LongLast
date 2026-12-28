@@ -3,7 +3,7 @@
  * Lets players design, customize, color, name, allocate balanced stat points, save,
  * and deploy their own original champions directly into battle!
  */
-import { createUnit } from './units.js?v=39';
+import { createUnit } from './units.js?v=40';
 
 const STORAGE_KEY = 'fateforge_custom_heroes_v1';
 

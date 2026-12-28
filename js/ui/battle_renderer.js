@@ -4,10 +4,10 @@
  * warm cream clouds, bold ink-outlined sprites with rarity glow, Boss HP bar,
  * golden summon light beam, and crisp icy ridge for Frostveil Citadel).
  */
-import { getSprite, getHdSprite, initHdSprites } from './sprites.js?v=39';
-import { getUnitColor } from '../core/units.js?v=39';
-import { ENEMIES, BOSSES } from '../data/content.js?v=39';
-import { computeActiveBonds } from '../core/map.js?v=39';
+import { getSprite, getHdSprite, initHdSprites } from './sprites.js?v=40';
+import { getUnitColor } from '../core/units.js?v=40';
+import { ENEMIES, BOSSES } from '../data/content.js?v=40';
+import { computeActiveBonds } from '../core/map.js?v=40';
 
 // Module-level shared backdrop cache so ALL 4 studio biome JPGs preload once & swap instantaneously!
 const SHARED_BG_URLS = {

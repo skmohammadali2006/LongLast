@@ -765,6 +765,12 @@ const RAW_ICONS = {
 
 const spriteCache = new Map();
 const hdSpriteCache = new Map();
+const hdDataUrlCache = new Map();
+const hdListeners = [];
+
+export function onHdSpritesReady(cb) {
+  if (typeof cb === 'function') hdListeners.push(cb);
+}
 
 // Studio pixel-art assets loaded & chroma-keyed (magenta #FF00FF -> transparent alpha!) cleanly in-browser
 const HD_ASSETS = {
@@ -877,8 +883,12 @@ export function initHdSprites() {
         try {
           hdSpriteCache.set(`${id}_0`, chromaKeyToCanvas(img, false, 320));
           hdSpriteCache.set(`${id}_1`, chromaKeyToCanvas(img, true, 320));
+          hdDataUrlCache.delete(id);
           spriteCache.delete(`${id}_0_0_`);
           spriteCache.delete(`${id}_1_0_`);
+          for (const cb of hdListeners) {
+            try { cb(id); } catch { /* ignore */ }
+          }
         } catch { /* fallback to procedural matrix */ }
       }
     };
@@ -888,6 +898,27 @@ export function initHdSprites() {
 
 export function getHdSprite(id, flipX = false) {
   return hdSpriteCache.get(`${id}_${flipX ? 1 : 0}`) || null;
+}
+
+/** Transparent chroma-keyed HD portrait data URL (never shows raw magenta JPG!). */
+export function getHdSpriteDataUrl(id, fallbackScale = 3) {
+  if (hdDataUrlCache.has(id)) return hdDataUrlCache.get(id);
+  const cv = hdSpriteCache.get(`${id}_0`);
+  if (cv && typeof cv.toDataURL === 'function') {
+    try {
+      const out = document.createElement('canvas');
+      out.width = 96;
+      out.height = 96;
+      const ctx = out.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(cv, 0, 0, 96, 96);
+      const url = out.toDataURL('image/png');
+      hdDataUrlCache.set(id, url);
+      return url;
+    } catch { /* ignore */ }
+  }
+  return getSpriteDataUrl(id, fallbackScale);
 }
 
 const BOSS_PALETTE_SWAPS = {

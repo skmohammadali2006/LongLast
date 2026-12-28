@@ -11,48 +11,59 @@
 import {
   BIOMES, COMMANDERS, UNITS, EVOLUTIONS, BOSSES, RIVALS,
   SYMBOLS, CORES, RELICS, EQUIPMENT, WAVES, SYNERGIES, DESTINY_MODS, IMPRINTS, TRAITS, ELEMENTS,
-} from '../data/content.js?v=39';
-import { RngService } from '../core/rng.js?v=39';
-import { validateContent } from '../core/registry.js?v=39';
+} from '../data/content.js?v=40';
+import { RngService } from '../core/rng.js?v=40';
+import { validateContent } from '../core/registry.js?v=40';
 import {
   createSlotState, getProbabilityTable, toggleLock, clearLocks,
   convertCellToWild, spinMachine, rerollColumn, nudgeColumn, rotate2x2, FORTUNE_THRESHOLD,
-} from '../core/slot_engine.js?v=39';
-import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js?v=39';
-import { drawShopScene } from './art_views.js?v=39';
-import { evaluateGrid } from '../core/payline.js?v=39';
+} from '../core/slot_engine.js?v=40';
+import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js?v=40';
+import { drawShopScene } from './art_views.js?v=40';
+import { evaluateGrid } from '../core/payline.js?v=40';
 import {
   createUnit, computeEffectiveStats, previewAbsorb, applyAbsorb, rollTrait,
   evolveUnit, getUnitAbility, getUnitColor, syncUidCounter,
-} from '../core/units.js?v=39';
-import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js?v=39';
-import { generateRewardChoices } from '../core/rewards.js?v=39';
-import { generateShopOffers } from '../core/shop.js?v=39';
-import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js?v=39';
-import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js?v=39';
-import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js?v=39';
+} from '../core/units.js?v=40';
+import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js?v=40';
+import { generateRewardChoices } from '../core/rewards.js?v=40';
+import { generateShopOffers } from '../core/shop.js?v=40';
+import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js?v=40';
+import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js?v=40';
+import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js?v=40';
 import {
   getActiveAccount, saveAccount, signUp, signIn, signOutToGuest,
   grantXp, xpForNextLevel, buyStoreItem, STORE_ITEMS,
   AVATAR_CHOICES, listAccounts, switchAccount, renameAccount,
   updateAccountProfile, changeAccountPassword,
   loadBattleReports, saveBattleReport, clearBattleReports,
-} from '../core/accounts.js?v=39';
-import { audio } from '../core/audio.js?v=39';
-import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js?v=39';
-import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js?v=39';
+} from '../core/accounts.js?v=40';
+import { audio } from '../core/audio.js?v=40';
+import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js?v=40';
+import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js?v=40';
 import {
   CUSTOM_CLASSES, CUSTOM_ELEMENTS, CUSTOM_TRAITS, CUSTOM_COLORS, CUSTOM_CRESTS, MAX_STAT_POINTS,
   loadCustomHeroes, saveCustomHero, deleteCustomHero, buildCustomUnit,
-} from '../core/custom_heroes.js?v=39';
+} from '../core/custom_heroes.js?v=40';
 import {
   ARENA_ORDER, ARENA_MAPS, NODE_STYLE, mapNodeSvg, getNextArenaBiome,
   createArenaMapProgress, getMapNode, markMapNodeCleared, isArenaCleared, buildMapNodeWave,
-} from '../data/arena_maps.js?v=39';
-import { getSpriteDataUrl } from './sprites.js?v=39';
-import { BattleRenderer } from './battle_renderer.js?v=39';
-import { SlotRenderer } from './slot_renderer.js?v=39';
-import { CoverFx } from './cover_fx.js?v=39';
+} from '../data/arena_maps.js?v=40';
+import { getSpriteDataUrl, getHdSpriteDataUrl, initHdSprites, onHdSpritesReady } from './sprites.js?v=40';
+import { BattleRenderer } from './battle_renderer.js?v=40';
+import { SlotRenderer } from './slot_renderer.js?v=40';
+import { CoverFx } from './cover_fx.js?v=40';
+
+// Begin chroma-keying HD hero/enemy portraits immediately on boot so Title/Account/Store never show magenta JPGs!
+initHdSprites();
+onHdSpritesReady((id) => {
+  if (typeof document === 'undefined') return;
+  const fresh = getHdSpriteDataUrl(id);
+  document.querySelectorAll(`[data-hd-portrait="${id}"]`).forEach((img) => {
+    img.src = fresh;
+  });
+});
+const hdImgAttr = (id) => `src="${getHdSpriteDataUrl(id)}" data-hd-portrait="${id}"`;
 
 const root = document.getElementById('app');
 
@@ -1610,7 +1621,7 @@ function render() {
         <canvas id="coverFxCanvas" class="title-cover-fx"></canvas>
         <div class="title-vignette"></div>
         <div class="title-top-bar">
-          <button id="btnAccount" class="title-chip-btn"><img class="acc-chip-avatar" src="${(AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).img}" alt="" />${account.isGuest ? 'Account' : account.username}</button>
+          <button id="btnAccount" class="title-chip-btn"><img class="acc-chip-avatar" ${hdImgAttr((AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).id)} alt="" />${account.isGuest ? 'Account' : account.username}</button>
           <div style="display:flex;gap:5px;align-items:center;">
             <span class="badge" style="color:#f6cf5e;background:rgba(12,18,30,0.82);border-color:#d4a64a;">${meta.embers || 0}◆</span>
             <button id="btnSettings" class="title-chip-btn">⚙ Settings</button>
@@ -2445,7 +2456,7 @@ function renderModal() {
     if (accountTab === 'profile') {
       bodyHtml = `
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-          <img src="${curAvatar.img}" style="width:52px;height:52px;object-fit:cover;border:3px solid #f6cf5e;" />
+          <img ${hdImgAttr(curAvatar.id)} style="width:52px;height:52px;object-fit:contain;background:#141c2e;padding:2px;border:3px solid #f6cf5e;" />
           <div style="flex:1;min-width:0;">
             <div style="font-size:15px;font-weight:900;color:#f6cf5e;">${account.username} <span class="muted" style="font-size:10px;">${account.isGuest ? '(Guest)' : `Lv.${account.level}`}</span></div>
             <div class="muted" style="font-size:10px;">${account.bio || 'Forge Challenger'} · Embers: <b>${account.embers || 0}◆</b></div>
@@ -2460,7 +2471,7 @@ function renderModal() {
         </div>
         <div class="form-field">
           <label>Avatar Portrait</label>
-          <div class="acc-avatar-grid">${AVATAR_CHOICES.map((av) => `<button class="acc-avatar-btn ${account.avatar === av.id ? 'active' : ''}" data-pick-av="${av.id}" title="${av.label}"><img src="${av.img}" alt="${av.label}" /></button>`).join('')}</div>
+          <div class="acc-avatar-grid">${AVATAR_CHOICES.map((av) => `<button class="acc-avatar-btn ${account.avatar === av.id ? 'active' : ''}" data-pick-av="${av.id}" title="${av.label}"><img ${hdImgAttr(av.id)} alt="${av.label}" style="object-fit:contain;background:#141c2e;" /></button>`).join('')}</div>
         </div>
         <div class="form-field">
           <label>Change Username</label>
@@ -2732,17 +2743,6 @@ function renderModal() {
     const heroes = STORE_ITEMS.filter((x) => x.type === 'character');
     const emotes = STORE_ITEMS.filter((x) => x.type === 'emote');
     const themes = STORE_ITEMS.filter((x) => x.type === 'theme');
-    const portraitFor = (spr) => ({
-      vanguard: 'assets/vanguard.jpg',
-      ironclad: 'assets/ironclad.jpg',
-      skirmisher: 'assets/skirmisher.jpg',
-      venom_stalker: 'assets/skirmisher.jpg',
-      arcanist: 'assets/arcanist.jpg',
-      sunweaver: 'assets/sunweaver.jpg',
-      alpha_dire: 'assets/warg.jpg',
-      obsidian_guard: 'assets/orc.jpg',
-      rift_berserker: 'assets/vanguard.jpg',
-    }[spr] || getSpriteDataUrl(spr, 3));
     const canDeploy = Boolean(state && screen === 'prep');
     const deployedList = state?.deployedStoreHeroes || [];
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:680px;">
@@ -2752,9 +2752,8 @@ function renderModal() {
       <div class="choice-grid">${heroes.map((item) => {
         const owned = account.ownedItems?.includes(item.id);
         const deployed = deployedList.includes(item.id);
-        const imgSrc = portraitFor(item.sprite);
         return `<div class="choice-card" data-store="${item.id}" style="align-items:center;text-align:center;${owned ? 'border-color:#4eb860;' : ''}">
-          <img src="${imgSrc}" style="width:64px;height:64px;object-fit:contain;border:2px solid #1e181b;border-radius:4px;background:#222d44;padding:2px;" />
+          <img ${hdImgAttr(item.sprite)} style="width:64px;height:64px;object-fit:contain;border:2px solid #1e181b;border-radius:4px;background:#222d44;padding:2px;" />
           <div class="choice-name">${item.name}</div>
           <div class="choice-desc">${item.desc}</div>
           ${owned && canDeploy && !deployed && item.unitId
@@ -2818,10 +2817,6 @@ function renderModal() {
     const st = heroDraft.stats;
     const used = st.hp + st.atk + st.arm + st.spd;
     const left = MAX_STAT_POINTS - used;
-    const portraitFor = (spr) => ({
-      vanguard: 'assets/vanguard.jpg', ironclad: 'assets/ironclad.jpg', skirmisher: 'assets/skirmisher.jpg',
-      arcanist: 'assets/arcanist.jpg', wisp: 'assets/sunweaver.jpg', warg: 'assets/warg.jpg',
-    }[spr] || getSpriteDataUrl(spr, 3));
     const canDeploy = Boolean(state && screen === 'prep');
     const baseStats = (UNITS[heroDraft.baseId] || UNITS.vanguard).stats;
     const liveHp = Math.round(baseStats.maxHp + st.hp * 28);
@@ -2832,7 +2827,7 @@ function renderModal() {
       <h2>Hero Forge · Create Your Character</h2>
       <div class="hf-preview" style="background:linear-gradient(125deg, ${heroDraft.primary}33 0%, ${heroDraft.secondary}33 100%), #141c2e;border-color:${heroDraft.primary};">
         <div class="hf-avatar" style="border-color:${heroDraft.primary};box-shadow:0 0 0 2px ${heroDraft.secondary};">
-          <img src="${portraitFor(heroDraft.baseId)}" />
+          <img ${hdImgAttr(heroDraft.baseId)} style="object-fit:contain;background:#141c2e;" />
           <span class="hf-crest" style="color:${heroDraft.primary};">${heroDraft.crest}</span>
         </div>
         <div style="flex:1;min-width:0;">
@@ -2896,7 +2891,7 @@ function renderModal() {
         <div class="choice-grid">${saved.map((h) => `
           <div class="choice-card" style="padding:8px;border-color:${h.primary};">
             <div style="display:flex;align-items:center;gap:6px;">
-              <img src="${portraitFor(h.baseId)}" style="width:38px;height:38px;object-fit:contain;border:2px solid ${h.primary};background:#141c2e;" />
+              <img ${hdImgAttr(h.baseId)} style="width:38px;height:38px;object-fit:contain;border:2px solid ${h.primary};background:#141c2e;" />
               <div style="min-width:0;flex:1;">
                 <div class="choice-name">${h.crest} ${h.name}</div>
                 <div class="choice-desc">${h.baseId} · ${h.element || 'steel'} · ${h.trait}</div>
