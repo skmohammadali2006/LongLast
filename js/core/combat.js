@@ -5,9 +5,9 @@
  *   Cols 3..4 = Enemy approach side
  *   Fixed tick: DT = 0.05s (20 ticks/sec) for reproducible simulation & headless tests.
  */
-import { ENEMIES, BOSSES, EQUIPMENT, EVOLUTIONS, BIOMES } from '../data/content.js?v=40';
-import { computeEffectiveStats, getUnitAbility, getUnitColor } from './units.js?v=40';
-import { computeActiveBonds } from './map.js?v=40';
+import { ENEMIES, BOSSES, EQUIPMENT, EVOLUTIONS, BIOMES } from '../data/content.js?v=41';
+import { computeEffectiveStats, getUnitAbility, getUnitColor } from './units.js?v=41';
+import { computeActiveBonds } from './map.js?v=41';
 
 export const DT = 0.05;
 export const COLS = 5;

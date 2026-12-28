@@ -690,16 +690,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .splash-logo .ff-flank,
 .splash-logo .ff-mid,
 .splash-logo .ff-center {
-  background: linear-gradient(180deg, #b8c0cc 0%, #68707d 32%, #232730 68%, #050608 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 0.7px rgba(255, 255, 255, 0.36);
+  color: #000000;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-stroke: 0;
   text-shadow: none !important;
 }
 @keyframes ffSplashPulse {
-  0%, 100% { filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.25)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65)); transform: scale(1); }
-  50% { filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.42)) drop-shadow(0 8px 20px rgba(0, 0, 0, 0.85)); transform: scale(1.03); }
+  0%, 100% { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.42)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); transform: scale(1); }
+  50% { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.62)) drop-shadow(0 8px 20px rgba(0, 0, 0, 0.62)); transform: scale(1.03); }
 }
 .title-screen {
   position: relative;
@@ -769,6 +769,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   padding: 0 10px !important;
   font-size: 10px !important;
 }
+.title-icon-btn {
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
 .title-overlay {
   position: relative;
   z-index: 5;
@@ -797,16 +806,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .title-logo .ff-flank,
 .title-logo .ff-mid,
 .title-logo .ff-center {
-  background: linear-gradient(180deg, #d8dee8 0%, #8d96a6 28%, #414754 58%, #151820 82%, #040507 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 0.8px rgba(255, 255, 255, 0.44);
+  color: #000000;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-stroke: 0;
   text-shadow: none !important;
 }
 @keyframes ffTitleShimmer {
-  0%, 100% { filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.26)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.82)); transform: scale(1); }
-  50% { filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.44)) drop-shadow(0 8px 20px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 14px rgba(226, 232, 240, 0.28)); transform: scale(1.025); }
+  0%, 100% { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.42)) drop-shadow(0 5px 12px rgba(0, 0, 0, 0.48)); transform: scale(1); }
+  50% { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.62)) drop-shadow(0 7px 18px rgba(0, 0, 0, 0.68)) drop-shadow(0 0 12px rgba(255, 255, 255, 0.24)); transform: scale(1.025); }
 }
 .title-sub {
   font-size: 10.5px;

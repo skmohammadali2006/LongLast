@@ -1260,9 +1260,15 @@ function M.draw(mx, my)
       ui_w.button(ctx.ui, "res_ag", VW / 2 - 120, 276, 240, 38, "PLAY AGAIN", { style = "gold", onClick = start_new_run })
       ui_w.button(ctx.ui, "res_mn", VW / 2 - 120, 328, 240, 34, "MAIN MENU", { style = "parch", onClick = function() ctx.screen = "menu" end })
     else
-      -- Exact HTML Preview Title Screen: Top Bar (with HD Avatar!) + Centered Grey-Black Emblem + Subtitle Pill + PLAY + 4-Dock + Legal Bar
+      -- Outer gold/navy border frame matching HTML .title-screen
+      love.graphics.setColor(0.83, 0.65, 0.29, 1)
+      love.graphics.setLineWidth(3)
+      love.graphics.rectangle("line", 1.5, 1.5, VW - 3, VH - 3)
+
+      -- Exact HTML Preview Title Screen: Top Bar (HD Avatar + Embers + Gear Icon Only!) + Full Black Emblem + Subtitle Pill + PLAY + Framed 4-Dock + Sleek Legal Bar + Foot Pill
       local acc = ctx.account or accounts.get_active()
-      ui_w.button(ctx.ui, "t_acc", 14, 12, 152, 30, "", { style = "plum", onClick = function() ctx.accTab = "profile"; ctx.modal = { type = "account" }; audio.play("click") end })
+      ui_w.rect_bevel(14, 12, 152, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
+      ui_w.hitbox(ctx.ui, "t_acc", 14, 12, 152, 30, function() ctx.accTab = "profile"; ctx.modal = { type = "account" }; audio.play("click") end)
       do
         local av_sp = hd.get_avatar(acc.avatar)
         ui_w.rect_bevel(20, 17, 20, 20, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.gold)
@@ -1271,41 +1277,64 @@ function M.draw(mx, my)
           love.graphics.setColor(1, 1, 1)
           love.graphics.draw(av_sp.img, av_sp.quad, 30 - av_sp.w * af / 2, 27 - av_sp.h * af / 2, 0, af, af)
         end
-        love.graphics.setColor(P.textLight)
+        love.graphics.setColor(0.96, 0.93, 0.86, 1)
         love.graphics.printf(acc.isGuest and "Account" or acc.username, 44, 20, 118, "left")
       end
-      ui_w.rect_bevel(VW - 230, 12, 86, 30, { th.bg[1], th.bg[2], th.bg[3], 0.90 }, th.accent, P.plumDark, th.accent)
-      love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", VW - 230, 20, 86, "center")
-      ui_w.button(ctx.ui, "t_set", VW - 134, 12, 120, 30, "Settings", { style = "plum", onClick = function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end })
+      ui_w.rect_bevel(VW - 140, 12, 86, 30, { 0.05, 0.07, 0.12, 0.86 }, th.accent, P.plumDark, th.accent)
+      love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", VW - 140, 20, 86, "center")
+      ui_w.rect_bevel(VW - 46, 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
+      hd.draw_gear_icon(VW - 30, 27, 8, { 0.96, 0.93, 0.86, 1 })
+      ui_w.hitbox(ctx.ui, "t_set", VW - 46, 12, 32, 30, function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end)
 
-      -- Title Emblem (exact carved F-ATE-F-ORC-E wordmark — Grey-Black metallic gradient!)
-      hd.draw_fateforce_logo(0, 78, VW, ctx.bv.time, "title")
-      ui_w.rect_bevel(VW / 2 - 148, 176, 296, 24, { 0.05, 0.07, 0.12, 0.84 }, th.accent, P.plumDark, th.accent)
-      love.graphics.setColor(1.0, 0.90, 0.48); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", VW / 2 - 148, 181, 296, "center")
+      -- Title Emblem (exact carved F-ATE-F-ORC-E wordmark — FULL BLACK!)
+      hd.draw_fateforce_logo(0, 74, VW, ctx.bv.time, "title")
+      ui_w.rect_bevel(VW / 2 - 148, 174, 296, 24, { 0.05, 0.07, 0.12, 0.84 }, th.accent, P.plumDark, th.accent)
+      love.graphics.setColor(1.0, 0.90, 0.48); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", VW / 2 - 148, 179, 296, "center")
 
       -- Main PLAY button (bold larger Cinzel PLAY text — ZERO change to button dimensions/radius!)
-      ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 294, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
+      ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 300, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
       do
         local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
         local pf = hd.get_play_font()
         if pf and love.graphics.setFont then love.graphics.setFont(pf) end
-        love.graphics.setColor(0.12, 0.08, 0.04, 0.98)
+        love.graphics.setColor(0.10, 0.07, 0.04, 0.98)
         local py_off = pf and pf.getHeight and math.floor((50 - pf:getHeight()) / 2) - 1 or 10
-        love.graphics.printf("PLAY", VW / 2 - 140, 294 + py_off, 280, "center")
+        love.graphics.printf("PLAY", VW / 2 - 140, 300 + py_off, 280, "center")
         if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
       end
-      ui_w.button(ctx.ui, "m_up", VW / 2 - 220, 358, 104, 34, "Skill Tree", { style = "plum", onClick = function() ctx.modal = { type = "meta_tree" }; audio.play("click") end })
-      ui_w.button(ctx.ui, "m_hf", VW / 2 - 108, 358, 104, 34, "Hero Forge", { style = "plum", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
-      ui_w.button(ctx.ui, "m_cx", VW / 2 + 4,   358, 104, 34, "Collection", { style = "plum", onClick = function() ctx.modal = { type = "codex" }; audio.play("click") end })
-      ui_w.button(ctx.ui, "m_st", VW / 2 + 116, 358, 104, 34, "Store",      { style = "plum", onClick = function() ctx.modal = { type = "store" }; audio.play("click") end })
 
-      -- Legal Bar (About · Privacy · Terms · Contact · Report)
+      -- Framed 4-Dock matching HTML .hero-dock
+      ui_w.rect_bevel(VW / 2 - 230, 362, 460, 44, { 0.05, 0.07, 0.12, 0.88 }, { 0.83, 0.65, 0.29, 0.88 }, P.plumDark, { 0.83, 0.65, 0.29, 0.92 })
+      ui_w.button(ctx.ui, "m_up", VW / 2 - 220, 368, 104, 32, "SKILL TREE", { style = "plum", onClick = function() ctx.modal = { type = "meta_tree" }; audio.play("click") end })
+      ui_w.button(ctx.ui, "m_hf", VW / 2 - 108, 368, 104, 32, "HERO FORGE", { style = "plum", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
+      ui_w.button(ctx.ui, "m_cx", VW / 2 + 4,   368, 104, 32, "COLLECTION", { style = "plum", onClick = function() ctx.modal = { type = "codex" }; audio.play("click") end })
+      ui_w.button(ctx.ui, "m_st", VW / 2 + 116, 368, 104, 32, "STORE",      { style = "plum", onClick = function() ctx.modal = { type = "store" }; audio.play("click") end })
+
+      -- Sleek translucent Legal Bar matching HTML .title-legal-bar (text links with · separators)
+      love.graphics.setColor(0.04, 0.06, 0.10, 0.80)
+      love.graphics.rectangle("fill", VW / 2 - 208, 420, 416, 24)
+      love.graphics.setColor(0.83, 0.65, 0.29, 0.45)
+      love.graphics.setLineWidth(1)
+      love.graphics.rectangle("line", VW / 2 - 208, 420, 416, 24)
       local ltabs = { { "about", "About" }, { "privacy", "Privacy" }, { "terms", "Terms" }, { "contact", "Contact" }, { "report", "Report" } }
       for i, lt in ipairs(ltabs) do
-        ui_w.button(ctx.ui, "lg_" .. lt[1], VW / 2 - 205 + (i - 1) * 84, 412, 78, 22, lt[2], { style = "plum", onClick = function() ctx.legalTab = lt[1]; ctx.modal = { type = "legal" }; audio.play("click") end })
+        local lx = VW / 2 - 200 + (i - 1) * 82
+        love.graphics.setColor(0.80, 0.84, 0.90, 0.95)
+        love.graphics.printf(lt[2], lx, 425, 72, "center")
+        if i < #ltabs then
+          love.graphics.setColor(0.42, 0.47, 0.56, 0.9)
+          love.graphics.printf("·", lx + 70, 425, 14, "center")
+        end
+        ui_w.hitbox(ctx.ui, "lg_" .. lt[1], lx, 420, 74, 24, function() ctx.legalTab = lt[1]; ctx.modal = { type = "legal" }; audio.play("click") end)
       end
-      love.graphics.setColor(0.95, 0.90, 0.78, 0.92)
-      love.graphics.printf("Best W" .. (ctx.meta.bestWave or 0) .. "  ·  Wins " .. (ctx.meta.wins or 0), 0, 448, VW, "center")
+
+      -- Footer stats pill matching HTML .title-foot
+      love.graphics.setColor(0.04, 0.06, 0.10, 0.72)
+      love.graphics.rectangle("fill", VW / 2 - 96, 456, 192, 22)
+      love.graphics.setColor(0.42, 0.47, 0.56, 0.48)
+      love.graphics.rectangle("line", VW / 2 - 96, 456, 192, 22)
+      love.graphics.setColor(0.82, 0.86, 0.92, 0.96)
+      love.graphics.printf("Best W" .. (ctx.meta.bestWave or 0) .. "  ·  Wins " .. (ctx.meta.wins or 0), VW / 2 - 96, 460, 192, "center")
     end
     draw_modal()
     return
@@ -1326,13 +1355,15 @@ function M.draw(mx, my)
   ui_w.rect_bevel(8, 6, VW - 16, 30, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight)
   love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP:" .. st.lives .. "  Gold:" .. st.economy.gold .. "g  R:" .. st.economy.rerolls .. "  Wld:" .. st.economy.wildTokens .. "  " .. #st.units .. "/" .. st.armyCap .. "  M:" .. morale_pct .. "%" .. (st.fateDebt > 0 and ("  D:" .. math.floor(st.fateDebt * 100) .. "%") or ""), 16, 14)
-  ui_w.button(ctx.ui, "hud_map", VW - 318, 10, 64, 22, "Map", { style = "sky", onClick = function()
+  ui_w.button(ctx.ui, "hud_map", VW - 274, 10, 64, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
     ctx.selMapNodeId = st.arenaMap.available[1] or st.arenaMap.currentNodeId
     ctx.modal = { type = "world_map" }; audio.play("click")
   end })
-  ui_w.button(ctx.ui, "hud_spd", VW - 246, 10, 68, 22, ctx.speed .. "x Spd", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
-  ui_w.button(ctx.ui, "hud_aud", VW - 170, 10, 72, 22, "Settings", { onClick = function() ctx.accTab = "settings"; ctx.modal = { type = "account" } end })
+  ui_w.button(ctx.ui, "hud_spd", VW - 202, 10, 68, 22, ctx.speed .. "x Spd", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
+  ui_w.rect_bevel(VW - 126, 10, 28, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
+  hd.draw_gear_icon(VW - 112, 21, 6.5, P.textLight)
+  ui_w.hitbox(ctx.ui, "hud_aud", VW - 126, 10, 28, 22, function() ctx.accTab = "settings"; ctx.modal = { type = "account" } end)
   ui_w.button(ctx.ui, "hud_pau", VW - 90,  10, 72, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
 
   -- LEFT: Hanging Slot Cabinet

@@ -22,11 +22,11 @@ local function to_virtual(x, y)
 end
 
 function love.load()
-  love.graphics.setDefaultFilter("nearest", "nearest")
+  love.graphics.setDefaultFilter("linear", "linear")
   local font = love.graphics.newFont(12)
   love.graphics.setFont(font)
   canvas = love.graphics.newCanvas(VW, VH)
-  canvas:setFilter("nearest", "nearest")
+  canvas:setFilter("linear", "linear")
   recalc_viewport()
   app.init()
 end

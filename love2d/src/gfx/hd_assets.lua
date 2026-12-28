@@ -153,13 +153,8 @@ function M.draw_fateforce_logo(x, y, w, time, style)
 
   -- Subtle pulsing glow halo behind wordmark (clean soft rim — ZERO text-shadow ghosting!)
   love.graphics.setBlendMode("add")
-  if is_splash then
-    love.graphics.setColor(0.88, 0.91, 0.96, 0.14 * pulse)
-    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.58, max_base * 0.58)
-  else
-    love.graphics.setColor(0.86, 0.90, 0.96, 0.18 * pulse)
-    love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.60, max_base * 0.62)
-  end
+  love.graphics.setColor(0.96, 0.94, 0.88, (is_splash and 0.16 or 0.22) * pulse)
+  love.graphics.ellipse("fill", cx, baseline_y - max_base * 0.42, total_w * 0.58, max_base * 0.58)
   love.graphics.setBlendMode("alpha")
 
   local function draw_pass(ox, oy, r, g, b, a)
@@ -172,49 +167,44 @@ function M.draw_fateforce_logo(x, y, w, time, style)
     end
   end
 
-  -- Exact Grey-Black metallic gradient wordmark on BOTH Splash & Title screens!
-  -- Uses vertical scissor gradient bands so each glyph smoothly transitions Grey -> Charcoal -> Jet Black
-  -- with ZERO offset double-text ghosting!
-  local top_y = baseline_y - max_base
-  -- 1. Single crisp soft drop shadow & subtle light upper rim
-  draw_pass(0, 3, 0.0, 0.0, 0.0, is_splash and 0.42 or 0.72)
-  draw_pass(0, -1, 0.95, 0.97, 1.0, is_splash and 0.34 or 0.48)
+  -- Exact FULL BLACK carved FateForce wordmark on BOTH Splash & Title screens!
+  -- Crisp subtle light edge halo ensures razor legibility over sky/cover art with ZERO overlap!
+  draw_pass(0, 2, 0.0, 0.0, 0.0, is_splash and 0.28 or 0.42)
+  draw_pass(0, -1, 1.0, 1.0, 1.0, is_splash and 0.44 or 0.54)
+  draw_pass(-0.8, 0, 1.0, 1.0, 1.0, is_splash and 0.24 or 0.30)
+  draw_pass(0.8, 0, 1.0, 1.0, 1.0, is_splash and 0.24 or 0.30)
+  draw_pass(0, 0, 0.0, 0.0, 0.0, 1.0)
 
-  -- 2. Smooth 6-band vertical Grey-Black gradient inside exact glyph bounds
-  local stops = is_splash and {
-    { 0.72, 0.75, 0.80 },
-    { 0.56, 0.60, 0.66 },
-    { 0.36, 0.39, 0.45 },
-    { 0.18, 0.20, 0.25 },
-    { 0.08, 0.09, 0.12 },
-    { 0.02, 0.02, 0.03 },
-  } or {
-    { 0.85, 0.87, 0.91 },
-    { 0.64, 0.68, 0.74 },
-    { 0.42, 0.46, 0.53 },
-    { 0.22, 0.25, 0.31 },
-    { 0.09, 0.10, 0.14 },
-    { 0.02, 0.02, 0.03 },
-  }
-  local bands = #stops
-  local bh = math.max(1, math.ceil((max_base + 4) / bands))
-  local has_scissor = love.graphics.setScissor ~= nil
-  for bi, col in ipairs(stops) do
-    local sy = math.floor(top_y - 1 + (bi - 1) * bh)
-    if has_scissor then love.graphics.setScissor(x, sy, w, bh + 1) end
-    draw_pass(0, 0, col[1], col[2], col[3], 1.0)
-  end
-  if has_scissor then love.graphics.setScissor() end
-
-  -- Ornate flanking subtle metallic-gold divider rule beneath wordmark
+  -- Ornate flanking dark divider rule beneath wordmark
   local ry = baseline_y + 10
-  love.graphics.setColor(is_splash and 0.18 or 0.84, is_splash and 0.19 or 0.68, is_splash and 0.22 or 0.30, 0.88)
+  love.graphics.setColor(is_splash and 0.12 or 0.84, is_splash and 0.12 or 0.68, is_splash and 0.14 or 0.30, 0.88)
   love.graphics.setLineWidth(2)
   love.graphics.line(cx - total_w * 0.48, ry, cx - 18, ry)
   love.graphics.line(cx + 18, ry, cx + total_w * 0.48, ry)
   love.graphics.polygon("fill", cx, ry - 4, cx + 7, ry, cx, ry + 4, cx - 7, ry)
 
   if prev and love.graphics.setFont then love.graphics.setFont(prev) end
+end
+
+-- Crisp vector Settings gear icon (used on Title & HUD — icon only, no "Settings" text!)
+function M.draw_gear_icon(cx, cy, r, col)
+  local c = col or { 0.96, 0.93, 0.86, 1 }
+  love.graphics.setColor(c[1], c[2], c[3], c[4] or 1)
+  local outer = r * 0.96
+  local inner = r * 0.64
+  for i = 0, 7 do
+    local ang = (i / 8) * math.pi * 2
+    local tx = cx + math.cos(ang) * outer
+    local ty = cy + math.sin(ang) * outer
+    love.graphics.push()
+    love.graphics.translate(tx, ty)
+    love.graphics.rotate(ang)
+    love.graphics.rectangle("fill", -r * 0.22, -r * 0.20, r * 0.44, r * 0.40)
+    love.graphics.pop()
+  end
+  love.graphics.circle("fill", cx, cy, inner)
+  love.graphics.setColor(0.08, 0.11, 0.18, 1)
+  love.graphics.circle("fill", cx, cy, r * 0.30)
 end
 
 M.AVATAR_FILES = {
