@@ -33,6 +33,11 @@ end
 function M.create_combat_sim(units, wave_def, relics, rng, opts)
   opts = opts or {}
   local cores = opts.cores or {}
+  local meta_unlocks = opts.metaUnlocks or {}
+  local has_might = has_item(meta_unlocks, "combat_might")
+  local has_iron  = has_item(meta_unlocks, "combat_iron")
+  local has_crit  = has_item(meta_unlocks, "combat_crit")
+  local has_surge = has_item(meta_unlocks, "combat_surge")
   local biome_id = wave_def.biome or "ancient_forest"
   local biome = content.BIOMES[biome_id] or content.BIOMES.ancient_forest
   local destiny = opts.destinyMod
@@ -73,6 +78,19 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
       start_shield = start_shield + 60
     end
 
+    if has_might then
+      eff.attack = math.floor(eff.attack * 1.15)
+      eff.magicPower = math.floor(eff.magicPower * 1.15)
+    end
+    if has_iron then
+      eff.maxHp = math.floor(eff.maxHp * 1.15)
+      eff.armor = eff.armor + 10
+    end
+    if has_crit then
+      eff.critChance = eff.critChance + 0.10
+      eff.critDamage = eff.critDamage + 0.25
+    end
+
     local start_hp = math.min(eff.maxHp, math.max(20, u.currentHp or eff.maxHp))
     if has_item(cores, "blood_core") then start_hp = math.max(15, math.floor(start_hp * 0.92)) end
 
@@ -89,7 +107,8 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
       lifesteal = eff.lifesteal or 0, dodge = eff.dodge or 0, energyGain = eff.energyGain or 0,
       trait = u.trait, element = u.element, equipEffect = eq and eq.effect or nil,
       ability = units_mod.get_unit_ability(u),
-      energy = 0, energyMax = units_mod.get_unit_ability(u).energyCost or 100,
+      energy = has_surge and math.floor((units_mod.get_unit_ability(u).energyCost or 100) * 0.5) or 0,
+      energyMax = units_mod.get_unit_ability(u).energyCost or 100,
       cd = 0.25 + (next_uid % 3) * 0.08, alive = true, flashTimer = 0,
       unstableMult = 1.0, kills = 0, damageDealt = 0, healingDone = 0,
       statuses = { burnTimer = 0, poisonStacks = 0, chillTimer = 0, silenceTimer = 0 },

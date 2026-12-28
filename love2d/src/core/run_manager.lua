@@ -38,12 +38,12 @@ function M.new_run(opts, meta_state)
   local rsvc = rng_mod.RngService.new(seed)
 
   local eco = economy.create_economy()
-  eco.gold = cmd.startingGold + (contains(meta_state.unlocks, "start_gold") and 18 or 0)
+  eco.gold = cmd.startingGold + (contains(meta_state.unlocks, "start_gold") and 22 or 0)
   eco.essence = 2 + (contains(meta_state.unlocks, "start_essence") and 2 or 0) + (cmd.id == "shadowcaller" and 2 or 0)
   eco.nudges = 1 + (contains(meta_state.unlocks, "start_nudge") and 1 or 0) + (cmd.id == "mechanic" and 1 or 0)
-  eco.rotates = 1
+  eco.rotates = 1 + (contains(meta_state.unlocks, "start_nudge") and 1 or 0)
   eco.rerolls = cmd.startingRerolls
-  eco.wildTokens = cmd.startingWildTokens
+  eco.wildTokens = cmd.startingWildTokens + (contains(meta_state.unlocks, "unlock_frost") and 1 or 0)
   eco.spinCost = cmd.spinCost
   eco.colRerollCost = cmd.colRerollCost
 
@@ -84,7 +84,7 @@ function M.new_run(opts, meta_state)
     rngSnap = rsvc:snapshot(),
     wave = (mode == "lab") and 6 or (opts.startWave or 1),
     lives = (mode == "boss_rush") and 2 or cmd.startingLives,
-    armyCap = (mode == "lab") and 9 or cmd.armyCapBase,
+    armyCap = (mode == "lab") and 9 or (cmd.armyCapBase + (contains(meta_state.unlocks, "tactics_cap") and 1 or 0)),
     economy = eco,
     slot = slot_engine.create_slot_state(),
     units = units,
@@ -341,7 +341,7 @@ function M.roll_destiny(state)
   return { ok = true, mod = mod }
 end
 
-function M.create_combat(state)
+function M.create_combat(state, meta_state)
   local wdef = M.current_wave_def(state)
   local rsvc = rng_mod.RngService.restore(state.rngSnap)
   local sim = combat_mod.create_combat_sim(state.units, wdef, state.relics, rsvc:stream("combat"), {
@@ -351,6 +351,7 @@ function M.create_combat(state)
     order = state.order,
     destinyMod = state.destinyMod,
     gold = state.economy.gold,
+    metaUnlocks = (meta_state and meta_state.unlocks) or {},
   })
   state.rngSnap = rsvc:snapshot()
   state.economy.overclockDebt = 0
@@ -401,7 +402,8 @@ function M.finish_combat(state, meta_state, sim)
     local was_rival = state.activeRivalWave ~= nil
     state.activeRivalWave = nil
     local gilded = (state.destinyMod == "gilded") and 35 or 0
-    state.economy.gold = state.economy.gold + wdef.goldReward + gilded
+    local dividend = contains(meta_state.unlocks, "lucky_dividend") and 12 or 0
+    state.economy.gold = state.economy.gold + wdef.goldReward + gilded + dividend
     state.economy.essence = (state.economy.essence or 0) + (wdef.isBoss and 2 or 1)
     state.economy.rotates = math.max(1, state.economy.rotates or 0)
     state.economy.rerolls = state.economy.rerolls + (wdef.rerollReward or 1)

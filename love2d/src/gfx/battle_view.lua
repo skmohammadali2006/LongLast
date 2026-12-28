@@ -27,6 +27,7 @@ function M.add_emote(bv, col, row, emote_obj, owner_uid)
   bv.emotes[#bv.emotes + 1] = {
     id = id, col = col, row = row, ownerUid = owner_uid,
     label = (emote_obj and emote_obj.label) or "GG!",
+    glyph = (emote_obj and emote_obj.glyph) or "star",
     bg = (emote_obj and emote_obj.bg) or { 1.0, 0.95, 0.78 },
     border = (emote_obj and emote_obj.border) or { 0.85, 0.47, 0.02 },
     accent = (emote_obj and emote_obj.accent) or { 0.96, 0.62, 0.04 },
@@ -648,6 +649,49 @@ function M.draw(bv, ui, x, y, w, h, opts)
     love.graphics.setColor(pop.color[1], pop.color[2], pop.color[3], math.min(1, pop.life * 2))
     love.graphics.printf(pop.text, pop.x - 50, pop.y, 100, "center")
   end
+local function draw_emote_glyph(glyph, cx, cy, col, elapsed)
+  love.graphics.push()
+  love.graphics.translate(cx, cy)
+  if glyph == "star" or glyph == "ice" or glyph == "spark" then
+    love.graphics.rotate(elapsed * 2.4)
+  elseif glyph == "grin" or glyph == "skull" then
+    love.graphics.rotate(math.sin(elapsed * 12) * 0.2)
+  elseif glyph == "sword" then
+    love.graphics.rotate(-0.3 + math.sin(elapsed * 14) * 0.25)
+  end
+  love.graphics.setColor(col[1], col[2], col[3], 1)
+  love.graphics.setLineWidth(1.6)
+  if glyph == "star" then
+    love.graphics.polygon("fill", 0,-6, 2,-2, 6,-1.5, 3,1.5, 4,5.5, 0,3.5, -4,5.5, -3,1.5, -6,-1.5, -2,-2)
+  elseif glyph == "sword" then
+    love.graphics.line(-5, 5, 5, -5)
+    love.graphics.line(-4, 1, -1, 4)
+  elseif glyph == "shield" then
+    love.graphics.polygon("fill", 0,-6, 5,-3.5, 4.5,1.5, 0,6, -4.5,1.5, -5,-3.5)
+  elseif glyph == "spark" then
+    love.graphics.polygon("fill", 0,-6, 1.8,-1.8, 6,0, 1.8,1.8, 0,6, -1.8,1.8, -6,0, -1.8,-1.8)
+  elseif glyph == "crown" then
+    love.graphics.polygon("fill", -5,4, -6,-3, -2.5,0, 0,-5, 2.5,0, 6,-3, 5,4)
+  elseif glyph == "grin" then
+    love.graphics.circle("fill", 0, 0, 5.5)
+    love.graphics.setColor(0.08, 0.06, 0.08, 1)
+    love.graphics.circle("fill", -2, -1.5, 1); love.graphics.circle("fill", 2, -1.5, 1)
+    love.graphics.line(-2.5, 2, 0, 3.2, 2.5, 2)
+  elseif glyph == "burst" then
+    love.graphics.polygon("fill", 0,-6.5, 2,-2.2, 6.2,-2.8, 2.8,0.8, 5.5,5, 0,2.6, -5.5,5, -2.8,0.8, -6.2,-2.8, -2,-2.2)
+  elseif glyph == "gem" then
+    love.graphics.polygon("fill", 0,-6, 5,-1, 0,6, -5,-1)
+  elseif glyph == "ice" then
+    love.graphics.line(0,-6, 0,6); love.graphics.line(-6,0, 6,0); love.graphics.line(-4,-4, 4,4); love.graphics.line(4,-4, -4,4)
+  elseif glyph == "skull" then
+    love.graphics.circle("fill", 0, -1, 4.5)
+    love.graphics.rectangle("fill", -2.8, 2, 5.6, 3.2)
+    love.graphics.setColor(0.08, 0.06, 0.08, 1)
+    love.graphics.circle("fill", -1.6, -1, 1.2); love.graphics.circle("fill", 1.6, -1, 1.2)
+  end
+  love.graphics.pop()
+end
+
   for _, em in ipairs(bv.emotes) do
     local ex, ey = em.col, em.row
     if em.ownerUid and opts.combatSim then
@@ -656,20 +700,20 @@ function M.draw(bv, ui, x, y, w, h, opts)
       for _, u in ipairs(opts.units) do if u.uid == em.ownerUid then ex, ey = u.col, u.row end end
     end
     local px, py = cell_center(ex, ey)
-    local bx = math.max(x + 36, math.min(x + w - 36, px))
-    local by = math.max(y + 24, py - 56 + math.sin(bv.time * 7) * 2)
-    local bw, bh = math.max(52, #em.label * 7 + 18), 22
+    local bx = math.max(x + 40, math.min(x + w - 40, px))
+    local by = math.max(y + 26, py - 58 + math.sin(bv.time * 7) * 2)
+    local bw, bh = math.max(64, #em.label * 7.5 + 30), 24
     local alpha = em.life < 0.35 and math.max(0, em.life / 0.35) or 1
+    local elapsed = math.max(0, em.maxLife - em.life)
     love.graphics.setColor(0.08, 0.06, 0.08, alpha)
     love.graphics.rectangle("fill", bx - bw / 2 - 2, by - bh / 2 - 2, bw + 4, bh + 4)
     love.graphics.setColor(em.border[1], em.border[2], em.border[3], alpha)
     love.graphics.rectangle("fill", bx - bw / 2 - 1, by - bh / 2 - 1, bw + 2, bh + 2)
     love.graphics.setColor(em.bg[1], em.bg[2], em.bg[3], alpha)
     love.graphics.rectangle("fill", bx - bw / 2 + 1, by - bh / 2 + 1, bw - 2, bh - 2)
-    love.graphics.setColor(em.accent[1], em.accent[2], em.accent[3], alpha)
-    love.graphics.circle("fill", bx - bw / 2 + 9, by, 4)
+    draw_emote_glyph(em.glyph or "star", bx - bw / 2 + 12, by, em.accent, elapsed)
     love.graphics.setColor(0.08, 0.06, 0.08, alpha)
-    love.graphics.printf(em.label, bx - bw / 2 + 10, by - 6, bw - 12, "center")
+    love.graphics.printf(em.label, bx - bw / 2 + 20, by - 6, bw - 22, "center")
   end
 
   love.graphics.setScissor()

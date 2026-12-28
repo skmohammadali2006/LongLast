@@ -152,6 +152,28 @@ function M.rename(acc, new_name)
   return true, acc
 end
 
+function M.update_profile(acc, patch)
+  if not acc then return false, "No account" end
+  if patch.avatar then acc.avatar = patch.avatar end
+  if patch.bio then acc.bio = tostring(patch.bio):sub(1, 48) end
+  if patch.activeCustomHeroId ~= nil then acc.activeCustomHeroId = patch.activeCustomHeroId end
+  M.save(acc)
+  return true, acc
+end
+
+function M.change_password(acc, cur_pw, new_pw)
+  if not acc or acc.isGuest then return false, "Create an account first" end
+  if acc.passHash ~= hash_secret(cur_pw) then return false, "Wrong current password" end
+  if #tostring(new_pw or "") < 3 then return false, "New password min 3 chars" end
+  acc.passHash = hash_secret(new_pw)
+  M.save(acc)
+  return true
+end
+
+function M.sign_out()
+  return M.switch("guest")
+end
+
 function M.owns(acc, item_id)
   for _, id in ipairs(acc.ownedItems or {}) do if id == item_id then return true end end
   return false
