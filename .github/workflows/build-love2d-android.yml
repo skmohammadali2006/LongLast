@@ -70,6 +70,7 @@ jobs:
           bundle-id: "com.longlast.love2d"
           resource-path: "android-res"
           love-ref: "11.5a"
+          love-patch: ".github/love-android-landscape.patch"
           love-package: "game.love"
           needs-microphone: "false"
           product-name: "longlast-love2d"

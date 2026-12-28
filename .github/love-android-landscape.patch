@@ -1,0 +1,12 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -31,7 +31,7 @@
+         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+         android:label="${NAME}"
+         android:launchMode="singleInstance"
+-        android:screenOrientation="${ORIENTATION}"
++        android:screenOrientation="sensorLandscape"
+         android:resizeableActivity="false"
+         android:theme="@android:style/Theme.NoTitleBar.Fullscreen" >
+       <intent-filter>

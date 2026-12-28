@@ -198,6 +198,22 @@ function M.draw_longlast_logo(x, y, w, time, style)
   draw_pass(0, -1.4, 0.08, 0.05, 0.03, 0.92)
   draw_pass(0, 1.4, 0.08, 0.05, 0.03, 0.92)
 
+  -- Helper: convert virtual/world rect into raw screen pixels for LÖVE2D setScissor()!
+  local function scissor_world(sx, sy, sw, sh)
+    if not love.graphics.setScissor then return end
+    if love.graphics.transformPoint then
+      local x1, y1 = love.graphics.transformPoint(sx, sy)
+      local x2, y2 = love.graphics.transformPoint(sx + sw, sy + sh)
+      local rx = math.floor(math.min(x1, x2))
+      local ry = math.floor(math.min(y1, y2))
+      local rw = math.max(1, math.ceil(math.abs(x2 - x1)))
+      local rh = math.max(1, math.ceil(math.abs(y2 - y1)))
+      love.graphics.setScissor(rx, ry, rw, rh)
+    else
+      love.graphics.setScissor(sx, sy, sw, sh)
+    end
+  end
+
   -- 2. Smooth 6-band vertical Yellow -> Amber -> Fiery Orange gradient inside glyphs!
   local top_y = baseline_y - max_base
   local stops = {
@@ -213,7 +229,7 @@ function M.draw_longlast_logo(x, y, w, time, style)
   local has_scissor = love.graphics.setScissor ~= nil
   for bi, col in ipairs(stops) do
     local sy = math.floor(top_y - 2 + (bi - 1) * bh)
-    if has_scissor then love.graphics.setScissor(x, sy, w, bh + 1) end
+    if has_scissor then scissor_world(x, sy, w, bh + 1) end
     draw_pass(0, 0, col[1], col[2], col[3], 1.0)
   end
   if has_scissor then love.graphics.setScissor() end
@@ -354,17 +370,30 @@ function M.get_avatar(id)
   return v ~= false and v or nil
 end
 
--- Draws an image scaled cleanly to cover (fill without stretching) the target rect
+-- Draws an image scaled cleanly to cover (fill without stretching) the target rect.
+-- Converts world rect to screen pixels via transformPoint so scaled fullscreen NEVER mis-clips!
 function M.draw_cover(img, x, y, w, h, alpha)
   if not img or not has_love_gfx() then return false end
   local iw, ih = img:getDimensions()
   local sc = math.max(w / iw, h / ih)
   local dw, dh = iw * sc, ih * sc
   love.graphics.push()
-  love.graphics.setScissor(x, y, w, h)
+  if love.graphics.setScissor then
+    if love.graphics.transformPoint then
+      local x1, y1 = love.graphics.transformPoint(x, y)
+      local x2, y2 = love.graphics.transformPoint(x + w, y + h)
+      local rx = math.floor(math.min(x1, x2))
+      local ry = math.floor(math.min(y1, y2))
+      local rw = math.max(1, math.ceil(math.abs(x2 - x1)))
+      local rh = math.max(1, math.ceil(math.abs(y2 - y1)))
+      love.graphics.setScissor(rx, ry, rw, rh)
+    else
+      love.graphics.setScissor(x, y, w, h)
+    end
+  end
   love.graphics.setColor(1, 1, 1, alpha or 1)
   love.graphics.draw(img, x + (w - dw) / 2, y + (h - dh) / 2, 0, sc, sc)
-  love.graphics.setScissor()
+  if love.graphics.setScissor then love.graphics.setScissor() end
   love.graphics.pop()
   return true
 end

@@ -655,51 +655,128 @@ local function draw_modal(fx, fy, fw, fh)
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "codex" then
-    love.graphics.printf("COLLECTION & SYNERGY BOOK", mx, my + 12, mw, "center")
+    local disc_u = ctx.meta.discoveredUnits or {}
+    local disc_b = ctx.meta.discoveredBosses or {}
+    local b_list = { "gatebreaker", "reel_eater", "ash_colossus", "mirror_queen", "time_warden" }
+    local total_items = #content.UNIT_ORDER + #b_list + 10
+    local found_total = 0
+    for _, uid in ipairs(content.UNIT_ORDER) do if has(disc_u, uid) then found_total = found_total + 1 end end
+    for _, bid in ipairs(b_list) do if has(disc_b, bid) then found_total = found_total + 1 end end
+    local col_pct = math.min(100, math.floor((found_total / math.max(1, total_items)) * 100 + 0.5))
+
+    draw_modal_title("COLLECTION  ·  " .. found_total .. "/" .. total_items .. " (" .. col_pct .. "%)", mx, my + 8, mw)
     local tabs = { { "units", "Units" }, { "bosses", "Bosses" }, { "cores", "Cores" }, { "synergies", "Synergies" }, { "trophies", "Trophies" } }
     for i, t in ipairs(tabs) do
-      ui_w.button(ctx.ui, "ct_" .. t[1], mx + 24 + (i - 1) * 116, my + 38, 108, 24, t[2], { active = ctx.codexTab == t[1], style = "parch", onClick = function() ctx.codexTab = t[1]; audio.play("click") end })
+      ui_w.button(ctx.ui, "ct_" .. t[1], mx + 24 + (i - 1) * 119, my + 36, 112, 24, t[2], { active = ctx.codexTab == t[1], style = "parch", onClick = function() ctx.codexTab = t[1]; ctx.codexSel = nil; audio.play("click") end })
     end
-    ui_w.rect_bevel(mx + 24, my + 70, mw - 48, 264, { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
-    love.graphics.setColor(P.ink)
+    -- Progress bar matching HTML Collection modal
+    ui_w.rect_bevel(mx + 24, my + 65, mw - 48, 8, { 0.12, 0.14, 0.20, 1 }, P.plumDark, P.plumDark, P.plumDark)
+    love.graphics.setColor(0.30, 0.80, 0.45, 1)
+    love.graphics.rectangle("fill", mx + 25, my + 66, (mw - 50) * (col_pct / 100), 6)
+
+    -- Open two-page spellbook layout
+    local lp_x, lp_y, lp_w, lp_h = mx + 24, my + 80, 344, 258
+    local rp_x, rp_y, rp_w, rp_h = mx + 378, my + 80, 238, 258
+    ui_w.rect_bevel(lp_x, lp_y, lp_w, lp_h, { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
+    ui_w.rect_bevel(rp_x, rp_y, rp_w, rp_h, { 0.94, 0.90, 0.78, 1 }, P.parchLight, P.parchShade, P.plumDark)
+
+    local function draw_hd_or_px(id, cx, cy, fit, alpha, tint)
+      local sp = hd.get_sprite(id)
+      local r, g, b = tint and tint[1] or 1, tint and tint[2] or 1, tint and tint[3] or 1
+      if sp then
+        local sf = fit / math.max(sp.w, sp.h)
+        love.graphics.setColor(r, g, b, alpha or 1)
+        love.graphics.draw(sp.img, sp.quad, cx - sp.w * sf / 2, cy - sp.h * sf / 2, 0, sf, sf)
+      else
+        local psp = sprites.get(id)
+        local sf = fit / math.max(psp:getWidth(), psp:getHeight())
+        love.graphics.setColor(r, g, b, alpha or 1)
+        love.graphics.draw(psp, cx - psp:getWidth() * sf / 2, cy - psp:getHeight() * sf / 2, 0, sf, sf)
+      end
+    end
+
     if ctx.codexTab == "units" then
-      local found = 0
+      local sel_id = (ctx.codexSel and content.UNITS[ctx.codexSel]) and ctx.codexSel or content.UNIT_ORDER[1]
+      ctx.codexSel = sel_id
+      local cell_w, cell_h = 62, 114
       for i, uid in ipairs(content.UNIT_ORDER) do
         local u = content.UNITS[uid]
-        local disc = has(ctx.meta.discoveredUnits, uid)
-        if disc then found = found + 1 end
-        local rx, ry = mx + 36 + ((i - 1) % 2) * 290, my + 82 + math.floor((i - 1) / 2) * 48
-        if disc then
-          love.graphics.setColor(1, 1, 1); love.graphics.draw(sprites.get(uid), rx, ry, 0, 2.4, 2.4)
-          love.graphics.setColor(P.ink); love.graphics.print(u.name .. " (" .. u.role .. ")", rx + 36, ry + 2)
-          love.graphics.setColor(P.inkSoft); love.graphics.print(u.ability.name, rx + 36, ry + 18)
-        else
-          love.graphics.setColor(0.18, 0.14, 0.18, 0.85); love.graphics.draw(sprites.get(uid), rx, ry, 0, 2.4, 2.4)
-          love.graphics.setColor(P.inkSoft); love.graphics.print("??? (" .. u.role .. ")", rx + 36, ry + 2)
-          love.graphics.print("Summon in battle to discover", rx + 36, ry + 18)
+        local disc = has(disc_u, uid)
+        local col_i, row_i = (i - 1) % 5, math.floor((i - 1) / 5)
+        local gx, gy = lp_x + 10 + col_i * (cell_w + 4), lp_y + 12 + row_i * (cell_h + 6)
+        local active = (uid == sel_id)
+        ui_w.rect_bevel(gx, gy, cell_w, cell_h, active and { 1.0, 0.94, 0.68, 1 } or { 0.14, 0.18, 0.28, 1 }, active and P.gold or (disc and { 0.30, 0.85, 0.48, 1 } or P.plumDark), P.plumDark, active and P.gold or P.plumDark)
+        draw_hd_or_px(uid, gx + cell_w / 2, gy + 44, 52, disc and 1 or 0.72, disc and { 1, 1, 1 } or { 0.16, 0.18, 0.24 })
+        love.graphics.setColor(active and P.ink or { 0.94, 0.92, 0.86, 1 })
+        love.graphics.printf(u.name:sub(1, 9), gx + 2, gy + 84, cell_w - 4, "center")
+        love.graphics.setColor(disc and { 0.22, 0.78, 0.40, 1 } or P.textDim)
+        love.graphics.printf(disc and "FOUND" or "LOCK", gx + 2, gy + 98, cell_w - 4, "center")
+        local pick = uid
+        ui_w.hitbox(ctx.ui, "cxu_" .. uid, gx, gy, cell_w, cell_h, function() ctx.codexSel = pick; audio.play("click") end)
+      end
+      -- Right detail inspector page
+      local su = content.UNITS[sel_id]
+      local sdisc = has(disc_u, sel_id)
+      ui_w.rect_bevel(rp_x + 12, rp_y + 12, 62, 62, { 0.10, 0.14, 0.22, 1 }, sdisc and { 0.30, 0.85, 0.48, 1 } or P.gold, P.plumDark, P.plumDark)
+      draw_hd_or_px(sel_id, rp_x + 43, rp_y + 43, 54, sdisc and 1 or 0.85, sdisc and { 1, 1, 1 } or { 0.22, 0.25, 0.32 })
+      love.graphics.setColor(P.ink); love.graphics.print(su.name, rp_x + 82, rp_y + 18)
+      love.graphics.setColor(P.inkSoft); love.graphics.print(string.upper(su.role) .. "  ·  " .. string.upper(su.family), rp_x + 82, rp_y + 38)
+      love.graphics.setColor(sdisc and { 0.14, 0.56, 0.28, 1 } or P.inkSoft); love.graphics.print(sdisc and "Discovered" or "Undiscovered", rp_x + 82, rp_y + 56)
+      local stt = su.stats
+      love.graphics.setColor(P.ink)
+      love.graphics.print("HP " .. stt.maxHp .. "   ATK " .. stt.attack .. "   ARM " .. stt.armor, rp_x + 12, rp_y + 88)
+      love.graphics.print("SPD " .. string.format("%.2f", stt.attackSpeed) .. "   RNG " .. string.format("%.1f", stt.range), rp_x + 12, rp_y + 106)
+      love.graphics.setColor(P.crimson); love.graphics.print(su.ability.name, rp_x + 12, rp_y + 132)
+      love.graphics.setColor(P.inkSoft); love.graphics.printf(su.ability.desc, rp_x + 12, rp_y + 150, rp_w - 24, "left")
+      love.graphics.setColor(P.ink); love.graphics.print("Evolutions:", rp_x + 12, rp_y + 196)
+      for ei, eid in ipairs(su.evolutions or {}) do
+        local ev = content.EVOLUTIONS[eid]
+        if ev then
+          love.graphics.setColor(P.inkSoft); love.graphics.print("- " .. ev.name .. " (" .. ev.branch .. ")", rp_x + 12, rp_y + 214 + (ei - 1) * 16)
         end
       end
-      love.graphics.setColor(P.inkSoft); love.graphics.print("Discovered: " .. found .. "/" .. #content.UNIT_ORDER, mx + 24, my + mh - 40)
     elseif ctx.codexTab == "bosses" then
-      local b_list = { "gatebreaker", "reel_eater", "ash_colossus", "mirror_queen", "time_warden" }
+      local sel_id = (ctx.codexSel and content.BOSSES[ctx.codexSel]) and ctx.codexSel or b_list[1]
+      ctx.codexSel = sel_id
       for i, bid in ipairs(b_list) do
         local b = content.BOSSES[bid]
-        local ry = my + 82 + (i - 1) * 48
-        love.graphics.setColor(1, 1, 1); love.graphics.draw(sprites.get(bid), mx + 36, ry, 0, 2.4, 2.4)
-        love.graphics.setColor(P.ink); love.graphics.print(b.name, mx + 76, ry + 2)
-        love.graphics.setColor(P.inkSoft); love.graphics.print(b.desc, mx + 76, ry + 18)
+        local disc = has(disc_b, bid)
+        local col_i, row_i = (i - 1) % 3, math.floor((i - 1) / 3)
+        local gx, gy = lp_x + 14 + col_i * 108, lp_y + 14 + row_i * 116
+        local active = (bid == sel_id)
+        ui_w.rect_bevel(gx, gy, 100, 108, active and { 1.0, 0.94, 0.68, 1 } or { 0.14, 0.16, 0.24, 1 }, active and P.gold or (disc and { 0.30, 0.85, 0.48, 1 } or P.crimson), P.plumDark, active and P.gold or P.plumDark)
+        draw_hd_or_px(bid, gx + 50, gy + 44, 62, 1, disc and { 1, 1, 1 } or { 0.82, 0.82, 0.88 })
+        love.graphics.setColor(active and P.ink or { 0.96, 0.92, 0.84, 1 })
+        love.graphics.printf(b.name:gsub("^THE ", ""):sub(1, 12), gx + 2, gy + 84, 96, "center")
+        local pick = bid
+        ui_w.hitbox(ctx.ui, "cxb_" .. bid, gx, gy, 100, 108, function() ctx.codexSel = pick; audio.play("click") end)
       end
+      local sb = content.BOSSES[sel_id]
+      ui_w.rect_bevel(rp_x + 12, rp_y + 12, 68, 68, { 0.10, 0.10, 0.16, 1 }, P.crimson, P.plumDark, P.plumDark)
+      draw_hd_or_px(sel_id, rp_x + 46, rp_y + 46, 60, 1, { 1, 1, 1 })
+      love.graphics.setColor(P.ink); love.graphics.printf(sb.name, rp_x + 86, rp_y + 18, rp_w - 96, "left")
+      love.graphics.setColor(P.inkSoft); love.graphics.printf(sb.title or "Boss", rp_x + 86, rp_y + 44, rp_w - 96, "left")
+      love.graphics.setColor(P.crimson); love.graphics.print("HP " .. sb.stats.maxHp .. "  ·  ATK " .. sb.stats.attack, rp_x + 12, rp_y + 96)
+      love.graphics.setColor(P.inkSoft); love.graphics.printf(sb.desc or "", rp_x + 12, rp_y + 124, rp_w - 24, "left")
     elseif ctx.codexTab == "cores" then
       local idx = 0
       for _, c in pairs(items.CORES) do
-        local rx, ry = mx + 36 + (idx % 2) * 290, my + 82 + math.floor(idx / 2) * 48
-        love.graphics.setColor(c.color); love.graphics.rectangle("fill", rx, ry + 4, 10, 10)
-        love.graphics.setColor(P.ink); love.graphics.print(c.name, rx + 16, ry)
-        love.graphics.setColor(P.inkSoft); love.graphics.printf(c.desc, rx + 16, ry + 15, 256, "left")
+        local rx, ry = lp_x + 10, lp_y + 10 + idx * 24
+        if ry < lp_y + lp_h - 18 then
+          love.graphics.setColor(c.color); love.graphics.rectangle("fill", rx, ry + 3, 10, 10)
+          love.graphics.setColor(P.ink); love.graphics.print(c.name, rx + 16, ry)
+        end
         idx = idx + 1
       end
+      love.graphics.setColor(P.ink); love.graphics.print("Relics & Gear:", rp_x + 12, rp_y + 10)
+      local ri = 0
+      for _, r in pairs(items.RELICS) do
+        local ry = rp_y + 30 + ri * 18
+        if ry < rp_y + rp_h - 14 then love.graphics.setColor(P.inkSoft); love.graphics.print("- " .. r.name, rp_x + 12, ry) end
+        ri = ri + 1
+      end
     elseif ctx.codexTab == "synergies" then
-      local per_page = 10
+      local per_page = 6
       local max_page = math.max(1, math.ceil(#meta_data.SYNERGIES / per_page))
       local pg = math.min(max_page, math.max(1, ctx.synPage or 1))
       local start_i = (pg - 1) * per_page + 1
@@ -707,20 +784,30 @@ local function draw_modal(fx, fy, fw, fh)
       local slot = 0
       for i = start_i, end_i do
         local s = meta_data.SYNERGIES[i]
-        local rx, ry = mx + 36 + (slot % 2) * 290, my + 82 + math.floor(slot / 2) * 48
-        love.graphics.setColor(P.ink); love.graphics.print(s.name, rx, ry)
-        love.graphics.setColor(P.inkSoft); love.graphics.printf(s.tags, rx, ry + 15, 270, "left")
+        local ry = lp_y + 12 + slot * 38
+        love.graphics.setColor(P.ink); love.graphics.print(s.name, lp_x + 12, ry)
+        love.graphics.setColor(P.inkSoft); love.graphics.printf(s.tags, lp_x + 12, ry + 15, lp_w - 24, "left")
         slot = slot + 1
       end
+      love.graphics.setColor(P.ink); love.graphics.print("Synergy Guide", rp_x + 12, rp_y + 14)
+      love.graphics.setColor(P.inkSoft); love.graphics.printf("Combine matching Cores, Traits, Relics & Heroes to unleash unstoppable combo builds.", rp_x + 12, rp_y + 42, rp_w - 24, "left")
       ui_w.button(ctx.ui, "syn_prev", mx + 24, my + mh - 44, 86, 28, "< Prev", { style = "parch", disabled = pg <= 1, onClick = function() ctx.synPage = pg - 1 end })
       love.graphics.setColor(P.ink); love.graphics.printf("Page " .. pg .. "/" .. max_page, mx + 114, my + mh - 36, 90, "center")
       ui_w.button(ctx.ui, "syn_next", mx + 208, my + mh - 44, 86, 28, "Next >", { style = "parch", disabled = pg >= max_page, onClick = function() ctx.synPage = pg + 1 end })
     else
-      for i, a in ipairs(meta_data.ACHIEVEMENTS) do
-        local rx, ry = mx + 36 + ((i - 1) % 2) * 290, my + 82 + math.floor((i - 1) / 2) * 48
+      for i = 1, math.min(5, #meta_data.ACHIEVEMENTS) do
+        local a = meta_data.ACHIEVEMENTS[i]
         local own = has(ctx.meta.achievements, a.id)
-        love.graphics.setColor(own and P.jade or P.inkSoft); love.graphics.print((own and "[★] " or "[ ] ") .. a.name, rx, ry)
-        love.graphics.setColor(P.inkSoft); love.graphics.print(a.desc, rx, ry + 15)
+        local ry = lp_y + 12 + (i - 1) * 46
+        love.graphics.setColor(own and P.jade or P.inkSoft); love.graphics.print((own and "[*] " or "[ ] ") .. a.name, lp_x + 12, ry)
+        love.graphics.setColor(P.inkSoft); love.graphics.print(a.desc, lp_x + 12, ry + 16)
+      end
+      for i = 6, #meta_data.ACHIEVEMENTS do
+        local a = meta_data.ACHIEVEMENTS[i]
+        local own = has(ctx.meta.achievements, a.id)
+        local ry = rp_y + 12 + (i - 6) * 46
+        love.graphics.setColor(own and P.jade or P.inkSoft); love.graphics.print((own and "[*] " or "[ ] ") .. a.name, rp_x + 12, ry)
+        love.graphics.setColor(P.inkSoft); love.graphics.printf(a.desc, rp_x + 12, ry + 16, rp_w - 24, "left")
       end
     end
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
@@ -755,38 +842,94 @@ local function draw_modal(fx, fy, fw, fh)
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "meta_tree" then
-    draw_modal_title("SKILL TREE  ·  " .. (ctx.meta.embers or 0) .. " EMBERS", mx, my + 8, mw)
-    -- Branch lines connecting prerequisites
+    -- Dark-navy & gold framed Skill Tree matching HTML .skill-tree-modal!
+    ui_w.rect_bevel(mx, my, mw, mh, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.gold)
+    local unlocked = ctx.meta.unlocks or {}
     local by_id = {}
     for _, u in ipairs(meta_data.META_UPGRADES) do by_id[u.id] = u end
+    local sel_id = (ctx.selMetaNode and by_id[ctx.selMetaNode]) and ctx.selMetaNode or meta_data.META_UPGRADES[1].id
+    ctx.selMetaNode = sel_id
+    local cur = by_id[sel_id]
+    local bcol = { economy = { 0.96, 0.81, 0.37 }, combat = { 0.98, 0.44, 0.52 }, tactics = { 0.22, 0.74, 0.97 } }
+
+    -- Header + Branch Legend
+    local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
+    local hf = hd.get_heading_font()
+    if hf and love.graphics.setFont then love.graphics.setFont(hf) end
+    love.graphics.setColor(P.goldLight)
+    love.graphics.print("SKILL TREE  ·  " .. #unlocked .. "/" .. #meta_data.META_UPGRADES, mx + 20, my + 12)
+    if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
+    love.graphics.setColor(0.49, 0.83, 0.99); love.graphics.printf("Embers: " .. (ctx.meta.embers or 0), mx + mw - 180, my + 16, 160, "right")
+    love.graphics.setColor(bcol.economy); love.graphics.print("* Economy", mx + 22, my + 38)
+    love.graphics.setColor(bcol.combat);  love.graphics.print("* Combat",  mx + 114, my + 38)
+    love.graphics.setColor(bcol.tactics); love.graphics.print("* Tactics", mx + 196, my + 38)
+
+    -- Left Node Graph Canvas
+    local cx0, cy0, cw0, ch0 = mx + 18, my + 58, 396, 266
+    ui_w.rect_bevel(cx0, cy0, cw0, ch0, { 0.05, 0.07, 0.13, 1 }, { 0.20, 0.27, 0.40, 1 }, P.plumDark, { 0.20, 0.27, 0.40, 1 })
     love.graphics.setLineWidth(3)
     for _, u in ipairs(meta_data.META_UPGRADES) do
       if u.req and by_id[u.req] then
         local p = by_id[u.req]
-        local x1, y1 = mx + 24 + ((p.x / 100) * (mw - 48)), my + 48 + ((p.y / 100) * (mh - 110))
-        local x2, y2 = mx + 24 + ((u.x / 100) * (mw - 48)), my + 48 + ((u.y / 100) * (mh - 110))
-        love.graphics.setColor(has(ctx.meta.unlocks, p.id) and P.gold or P.plumDark)
+        local x1, y1 = cx0 + (p.x / 100) * cw0, cy0 + (p.y / 100) * ch0
+        local x2, y2 = cx0 + (u.x / 100) * cw0, cy0 + (u.y / 100) * ch0
+        local learned = has(unlocked, u.id)
+        local avail = has(unlocked, p.id)
+        love.graphics.setColor(learned and { 0.29, 0.87, 0.50, 1 } or avail and bcol[u.branch] or { 0.28, 0.34, 0.44, 0.85 })
         love.graphics.line(x1, y1, x2, y2)
       end
     end
     for _, u in ipairs(meta_data.META_UPGRADES) do
-      local own = has(ctx.meta.unlocks, u.id)
-      local can_buy = (not u.req or has(ctx.meta.unlocks, u.req)) and not own
-      local nx = mx + 24 + ((u.x / 100) * (mw - 48)) - 58
-      local ny = my + 48 + ((u.y / 100) * (mh - 110)) - 22
-      local col = u.branch == "economy" and { 0.96, 0.81, 0.37 } or u.branch == "combat" and { 0.94, 0.34, 0.34 } or { 0.22, 0.74, 0.97 }
-      ui_w.rect_bevel(nx, ny, 116, 44, own and { 0.78, 0.94, 0.80, 1 } or { 0.96, 0.93, 0.84, 1 }, col, P.parchShade, P.plumDark)
-      love.graphics.setColor(P.ink); love.graphics.printf(u.name, nx + 2, ny + 4, 112, "center")
-      ui_w.button(ctx.ui, "mu_" .. u.id, nx + 12, ny + 22, 92, 18, own and "OWNED" or (u.cost .. "◆"), {
-        style = own and "parch" or (can_buy and "gold" or "plum"), disabled = not can_buy or (ctx.meta.embers or 0) < u.cost,
-        onClick = function()
-          ctx.meta.embers = ctx.meta.embers - u.cost
-          ctx.meta.unlocks[#ctx.meta.unlocks + 1] = u.id
-          save.save_meta(ctx.meta); audio.play("evolve"); notify("Unlocked " .. u.name .. "!")
-        end,
-      })
+      local own = has(unlocked, u.id)
+      local ok_req = (not u.req) or has(unlocked, u.req)
+      local is_sel = (u.id == sel_id)
+      local nx = cx0 + (u.x / 100) * cw0
+      local ny = cy0 + (u.y / 100) * ch0
+      local ring = own and { 0.29, 0.87, 0.50, 1 } or (ok_req and bcol[u.branch] or { 0.32, 0.37, 0.46, 1 })
+      if is_sel then
+        love.graphics.setColor(1.0, 0.94, 0.58, 0.95)
+        love.graphics.circle("line", nx, ny, 23)
+      end
+      love.graphics.setColor(own and { 0.11, 0.30, 0.20, 1 } or ok_req and { 0.12, 0.17, 0.28, 1 } or { 0.08, 0.10, 0.16, 1 })
+      love.graphics.circle("fill", nx, ny, 19)
+      love.graphics.setColor(ring); love.graphics.setLineWidth(is_sel and 3 or 2); love.graphics.circle("line", nx, ny, 19)
+      -- Crisp branch tag initial + cost underneath
+      love.graphics.setColor(own and { 0.55, 0.96, 0.68, 1 } or ring)
+      love.graphics.printf(u.name:sub(1, 2):upper(), nx - 16, ny - 6, 32, "center")
+      love.graphics.setColor(0.88, 0.91, 0.96, 0.95)
+      love.graphics.printf(own and "ON" or tostring(u.cost), nx - 20, ny + 21, 40, "center")
+      local pick = u.id
+      ui_w.hitbox(ctx.ui, "skn_" .. u.id, nx - 22, ny - 22, 44, 48, function() ctx.selMetaNode = pick; audio.play("click") end)
     end
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 40, 96, 28, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
+
+    -- Right Inspector Card
+    local ix, iy, iw, ih = mx + 424, my + 58, 198, 266
+    ui_w.rect_bevel(ix, iy, iw, ih, { 0.09, 0.13, 0.22, 1 }, bcol[cur.branch] or P.gold, P.plumDark, bcol[cur.branch] or P.gold)
+    local cur_own = has(unlocked, cur.id)
+    local cur_req = (not cur.req) or has(unlocked, cur.req)
+    love.graphics.setColor(bcol[cur.branch]); love.graphics.print(string.upper(cur.branch) .. " BRANCH", ix + 12, iy + 14)
+    love.graphics.setColor(1.0, 0.96, 0.80); love.graphics.printf(cur.name, ix + 12, iy + 36, iw - 24, "left")
+    love.graphics.setColor(cur_own and { 0.29, 0.87, 0.50 } or cur_req and P.goldLight or P.textDim)
+    love.graphics.print(cur_own and "LEARNED (ACTIVE)" or cur_req and "AVAILABLE" or ("REQ: " .. (by_id[cur.req] and by_id[cur.req].name or "")), ix + 12, iy + 60)
+    love.graphics.setColor(0.88, 0.91, 0.96)
+    love.graphics.printf(cur.desc or "", ix + 12, iy + 92, iw - 24, "left")
+    ui_w.rect_bevel(ix + 12, iy + 168, iw - 24, 30, { 0.14, 0.20, 0.34, 1 }, bcol[cur.branch], P.plumDark, P.plumDark)
+    love.graphics.setColor(P.goldLight); love.graphics.printf("Cost: " .. cur.cost .. " Embers", ix + 12, iy + 177, iw - 24, "center")
+    ui_w.button(ctx.ui, "sk_buy", ix + 12, iy + ih - 44, iw - 24, 32, cur_own and "ACTIVE" or ("UNLOCK · " .. cur.cost .. " Emb"), {
+      style = cur_own and "parch" or (cur_req and "gold" or "plum"),
+      disabled = cur_own or not cur_req or (ctx.meta.embers or 0) < cur.cost,
+      onClick = function()
+        ctx.meta.embers = ctx.meta.embers - cur.cost
+        ctx.meta.unlocks[#ctx.meta.unlocks + 1] = cur.id
+        save.save_meta(ctx.meta); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
+      end,
+    })
+
+    -- Bottom Legend & Close bar
+    love.graphics.setColor(0.45, 0.50, 0.60); love.graphics.print("[ ] Locked", mx + 22, my + mh - 36)
+    love.graphics.setColor(P.goldLight);       love.graphics.print("[*] Available", mx + 108, my + mh - 36)
+    love.graphics.setColor(0.29, 0.87, 0.50);  love.graphics.print("[+] Learned  ·  Active: " .. #unlocked, mx + 214, my + mh - 36)
+    ui_w.button(ctx.ui, "m_close", mx + mw - 116, my + mh - 42, 98, 28, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "settings" then
     local st = audio.get_state()
@@ -1040,13 +1183,13 @@ local function draw_modal(fx, fy, fw, fh)
           love.graphics.draw(sp.img, sp.quad, bx + 26 - sp.w * s_fit / 2, by + 25 - sp.h * s_fit / 2, 0, s_fit, s_fit)
         end
         love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 48, by + 6)
-        love.graphics.setColor(P.inkSoft); love.graphics.print(it.desc:sub(1, 26), bx + 48, by + 26)
+        love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 26), bx + 48, by + 26)
       else
         love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 8, by + 6)
-        love.graphics.setColor(P.inkSoft); love.graphics.print(it.desc:sub(1, 34), bx + 8, by + 26)
+        love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 34), bx + 8, by + 26)
       end
       local can_dep = owned and it.type == "character" and ctx.state and ctx.screen == "prep" and not has(ctx.state.deployedStoreHeroes, it.id)
-      local lbl = can_dep and "DEPLOY" or (owned and (it.type == "theme" and (acc.equippedTheme == it.id and "ACTIVE" or "EQUIP") or "OWNED") or (it.cost .. "◆"))
+      local lbl = can_dep and "DEPLOY" or (owned and (it.type == "theme" and (acc.equippedTheme == it.id and "ACTIVE" or "EQUIP") or "OWNED") or (tostring(it.cost) .. " Emb"))
       ui_w.button(ctx.ui, "sb_" .. it.id, bx + 206, by + 10, 76, 30, lbl, { style = can_dep and "crimson" or (owned and "sky" or "gold"), onClick = function()
         if can_dep then
           if #ctx.state.units >= ctx.state.armyCap then notify("Army cap reached!"); return end
@@ -1072,43 +1215,61 @@ local function draw_modal(fx, fy, fw, fh)
     local used = (stp.hp or 0) + (stp.atk or 0) + (stp.arm or 0) + (stp.spd or 0)
     local left = custom_heroes.MAX_POINTS - used
     draw_modal_title("HERO FORGE  ·  PTS " .. left, mx, my + 8, mw)
-    ui_w.button(ctx.ui, "hf_name", mx + 24, my + 40, 260, 28, (ctx.inputs.heroName or "") .. (ctx.textFocus == "heroName" and "_" or ""), { active = ctx.textFocus == "heroName", style = "parch", onClick = function() set_text_focus("heroName") end })
+    -- Live HD Character Preview Card matching HTML Hero Forge!
+    local pcol = custom_heroes.COLORS[d.primaryIdx] or P.gold
+    local scol = custom_heroes.COLORS[d.secondaryIdx] or P.sky
+    local preview = custom_heroes.build_unit({ name = ctx.inputs.heroName, baseId = d.baseId, element = d.element, trait = d.trait, stats = stp }, 1, 1)
+    local peff = units_mod.compute_effective_stats(preview, {})
+    ui_w.rect_bevel(mx + 24, my + 34, mw - 48, 66, { 0.08, 0.11, 0.18, 1 }, pcol, scol, pcol)
+    ui_w.rect_bevel(mx + 34, my + 41, 52, 52, { 0.05, 0.07, 0.12, 1 }, pcol, scol, pcol)
+    local hsp = hd.get_sprite(d.baseId)
+    if hsp then
+      local sf = 48 / math.max(hsp.w, hsp.h)
+      love.graphics.setColor(1, 1, 1)
+      love.graphics.draw(hsp.img, hsp.quad, mx + 60 - hsp.w * sf / 2, my + 67 - hsp.h * sf / 2, 0, sf, sf)
+    else
+      local psp = sprites.get(d.baseId)
+      local sf = 44 / math.max(psp:getWidth(), psp:getHeight())
+      love.graphics.setColor(1, 1, 1)
+      love.graphics.draw(psp, mx + 60 - psp:getWidth() * sf / 2, my + 67 - psp:getHeight() * sf / 2, 0, sf, sf)
+    end
+    love.graphics.setColor(pcol); love.graphics.print(d.crest or "*", mx + 76, my + 42)
+    love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.print((ctx.inputs.heroName ~= "" and ctx.inputs.heroName or "Unnamed Hero"), mx + 98, my + 41)
+    love.graphics.setColor(0.80, 0.85, 0.92); love.graphics.print(d.baseId .. "  ·  " .. (d.element ~= "" and d.element or "steel") .. "  ·  " .. d.trait, mx + 98, my + 59)
+    love.graphics.setColor(P.goldLight); love.graphics.print("HP " .. peff.maxHp .. "  ATK " .. peff.attack .. "  ARM " .. peff.armor .. "  SPD " .. string.format("%.2f", peff.attackSpeed), mx + 98, my + 77)
+
+    ui_w.button(ctx.ui, "hf_name", mx + 24, my + 108, 220, 26, (ctx.inputs.heroName or "") .. (ctx.textFocus == "heroName" and "_" or ""), { active = ctx.textFocus == "heroName", style = "parch", onClick = function() set_text_focus("heroName") end })
     for i, c in ipairs(custom_heroes.CLASSES) do
-      ui_w.button(ctx.ui, "hf_c_" .. c, mx + 24 + (i - 1) * 98, my + 78, 92, 26, c:sub(1, 8), { active = d.baseId == c, style = "parch", onClick = function() d.baseId = c; audio.play("click") end })
+      ui_w.button(ctx.ui, "hf_c_" .. c, mx + 24 + (i - 1) * 99, my + 140, 95, 24, c, { active = d.baseId == c, style = "parch", onClick = function() d.baseId = c; audio.play("click") end })
     end
     for i, e in ipairs(custom_heroes.ELEMENTS) do
-      ui_w.button(ctx.ui, "hf_e_" .. i, mx + 24 + (i - 1) * 148, my + 114, 140, 24, e == "" and "Steel" or e, { active = d.element == e, style = "parch", onClick = function() d.element = e; audio.play("click") end })
+      ui_w.button(ctx.ui, "hf_e_" .. i, mx + 24 + (i - 1) * 149, my + 170, 143, 22, e == "" and "Steel" or e, { active = d.element == e, style = "parch", onClick = function() d.element = e; audio.play("click") end })
     end
     local keys = { { "hp", "HP" }, { "atk", "ATK" }, { "arm", "ARM" }, { "spd", "SPD" } }
     for i, sk in ipairs(keys) do
-      local sy = my + 150 + (i - 1) * 32
-      love.graphics.setColor(P.ink); love.graphics.print(sk[2] .. ": " .. tostring(stp[sk[1]] or 0), mx + 24, sy + 6)
-      ui_w.button(ctx.ui, "hf_d_" .. sk[1], mx + 120, sy, 32, 24, "-", { style = "parch", onClick = function() if (stp[sk[1]] or 0) > 0 then stp[sk[1]] = stp[sk[1]] - 1 end end })
-      ui_w.button(ctx.ui, "hf_i_" .. sk[1], mx + 160, sy, 32, 24, "+", { style = "gold", onClick = function() if left > 0 then stp[sk[1]] = (stp[sk[1]] or 0) + 1 end end })
+      local sy = my + 200 + (i - 1) * 32
+      love.graphics.setColor(P.ink); love.graphics.print(sk[2] .. ": " .. tostring(stp[sk[1]] or 0), mx + 24, sy + 5)
+      ui_w.button(ctx.ui, "hf_d_" .. sk[1], mx + 106, sy, 32, 24, "-", { style = "parch", onClick = function() if (stp[sk[1]] or 0) > 0 then stp[sk[1]] = stp[sk[1]] - 1 end end })
+      ui_w.button(ctx.ui, "hf_i_" .. sk[1], mx + 146, sy, 32, 24, "+", { style = "gold", onClick = function() if left > 0 then stp[sk[1]] = (stp[sk[1]] or 0) + 1 end end })
     end
     -- Trait, Dual-Aura Color & Crest Pickers!
-    love.graphics.setColor(P.ink); love.graphics.print("Trait:", mx + 230, my + 148)
+    love.graphics.setColor(P.ink); love.graphics.print("Trait:", mx + 206, my + 204)
     for i, tr in ipairs(custom_heroes.TRAITS) do
-      ui_w.button(ctx.ui, "hf_t_" .. tr, mx + 276 + ((i - 1) % 3) * 108, my + 144 + math.floor((i - 1) / 3) * 24, 102, 20, tr:sub(1, 9), { active = d.trait == tr, style = "parch", onClick = function() d.trait = tr end })
+      ui_w.button(ctx.ui, "hf_t_" .. tr, mx + 250 + ((i - 1) % 3) * 124, my + 200 + math.floor((i - 1) / 3) * 26, 118, 22, tr, { active = d.trait == tr, style = "parch", onClick = function() d.trait = tr end })
     end
-    love.graphics.setColor(P.ink); love.graphics.print("Colors:", mx + 230, my + 220)
+    love.graphics.setColor(P.ink); love.graphics.print("Colors:", mx + 206, my + 266)
     for i, col in ipairs(custom_heroes.COLORS) do
-      local cx_b = mx + 286 + (i - 1) * 34
+      local cx_b = mx + 264 + (i - 1) * 34
       love.graphics.setColor(col)
-      love.graphics.rectangle("fill", cx_b, my + 216, 26, 18)
+      love.graphics.rectangle("fill", cx_b, my + 262, 26, 18)
       love.graphics.setColor(d.primaryIdx == i and P.gold or P.plumDark)
-      love.graphics.setLineWidth(d.primaryIdx == i and 3 or 1); love.graphics.rectangle("line", cx_b, my + 216, 26, 18)
-      ui_w.hitbox(ctx.ui, "hf_p_" .. i, cx_b, my + 216, 26, 18, function() d.secondaryIdx = d.primaryIdx; d.primaryIdx = i end)
+      love.graphics.setLineWidth(d.primaryIdx == i and 3 or 1); love.graphics.rectangle("line", cx_b, my + 262, 26, 18)
+      ui_w.hitbox(ctx.ui, "hf_p_" .. i, cx_b, my + 262, 26, 18, function() d.secondaryIdx = d.primaryIdx; d.primaryIdx = i end)
     end
-    love.graphics.setColor(P.ink); love.graphics.print("Crest:", mx + 230, my + 248)
+    love.graphics.setColor(P.ink); love.graphics.print("Crest:", mx + 206, my + 294)
     for i, cr in ipairs(custom_heroes.CRESTS) do
-      ui_w.button(ctx.ui, "hf_cr_" .. i, mx + 286 + (i - 1) * 44, my + 244, 38, 22, cr, { active = d.crest == cr, style = "parch", onClick = function() d.crest = cr end })
+      ui_w.button(ctx.ui, "hf_cr_" .. i, mx + 264 + (i - 1) * 44, my + 290, 38, 22, cr, { active = d.crest == cr, style = "parch", onClick = function() d.crest = cr end })
     end
-    -- Live stat preview
-    local preview = custom_heroes.build_unit({ name = ctx.inputs.heroName, baseId = d.baseId, element = d.element, trait = d.trait, stats = stp }, 1, 1)
-    local peff = units_mod.compute_effective_stats(preview, {})
-    love.graphics.setColor(P.ink)
-    love.graphics.print("LIVE: HP " .. peff.maxHp .. "  ATK " .. peff.attack .. "  ARM " .. peff.armor .. "  SPD " .. string.format("%.2f", peff.attackSpeed), mx + 230, my + 278)
     ui_w.button(ctx.ui, "hf_save", mx + 24, my + mh - 44, 150, 32, "Save Champion", { style = "gold", onClick = function()
       local ok, res = custom_heroes.save({ id = d.id, name = ctx.inputs.heroName, baseId = d.baseId, element = d.element, trait = d.trait, primaryIdx = d.primaryIdx, secondaryIdx = d.secondaryIdx, crest = d.crest, stats = stp })
       if ok then

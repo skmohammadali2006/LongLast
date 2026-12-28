@@ -19,14 +19,14 @@ M.ITEMS = {
   { id = "emote_cold",  type = "emote", label = "COLD!", name = "COLD! Emote", cost = 35, desc = "Frosty precision shiver." },
   { id = "emote_rip",   type = "emote", label = "RIP!",  name = "RIP! Emote",  cost = 40, desc = "Spectral skull collapse." },
   -- 8 Smooth Dual-Combined Adaptive UI Themes
-  { id = "theme_plum",     type = "theme", name = "Navy & Brass",         cost = 0,  bg = { 0.11, 0.15, 0.25 }, hi = { 0.22, 0.29, 0.44 }, dark = { 0.05, 0.08, 0.14 }, accent = { 0.83, 0.65, 0.29 } },
-  { id = "theme_obsidian", type = "theme", name = "Obsidian & Gold",      cost = 40, bg = { 0.09, 0.10, 0.14 }, hi = { 0.19, 0.20, 0.27 }, dark = { 0.04, 0.04, 0.07 }, accent = { 0.94, 0.71, 0.16 } },
-  { id = "theme_frost",    type = "theme", name = "Glacier & Aurora",     cost = 55, bg = { 0.09, 0.19, 0.28 }, hi = { 0.16, 0.34, 0.46 }, dark = { 0.05, 0.10, 0.16 }, accent = { 0.22, 0.85, 0.96 } },
-  { id = "theme_crimson",  type = "theme", name = "Crimson & Rose-Gold",  cost = 65, bg = { 0.23, 0.09, 0.14 }, hi = { 0.36, 0.16, 0.22 }, dark = { 0.12, 0.04, 0.07 }, accent = { 0.96, 0.64, 0.38 } },
-  { id = "theme_emerald",  type = "theme", name = "Emerald & Jade",       cost = 65, bg = { 0.07, 0.20, 0.16 }, hi = { 0.13, 0.33, 0.26 }, dark = { 0.04, 0.11, 0.09 }, accent = { 0.32, 0.89, 0.64 } },
-  { id = "theme_amethyst", type = "theme", name = "Amethyst & Astral",    cost = 75, bg = { 0.16, 0.09, 0.28 }, hi = { 0.28, 0.18, 0.45 }, dark = { 0.09, 0.04, 0.16 }, accent = { 0.75, 0.52, 0.99 } },
-  { id = "theme_sunset",   type = "theme", name = "Dusk & Amber Sky",     cost = 80, bg = { 0.17, 0.14, 0.30 }, hi = { 0.30, 0.22, 0.44 }, dark = { 0.09, 0.07, 0.17 }, accent = { 0.98, 0.57, 0.24 } },
-  { id = "theme_ivory",    type = "theme", name = "Alabaster & Sapphire", cost = 85, bg = { 0.88, 0.85, 0.77 }, hi = { 0.96, 0.94, 0.88 }, dark = { 0.48, 0.44, 0.36 }, accent = { 0.15, 0.39, 0.92 }, light = true },
+  { id = "theme_plum",     type = "theme", name = "Navy & Brass",         cost = 0,  desc = "Classic slate-navy & aged brass.",   bg = { 0.11, 0.15, 0.25 }, hi = { 0.22, 0.29, 0.44 }, dark = { 0.05, 0.08, 0.14 }, accent = { 0.83, 0.65, 0.29 } },
+  { id = "theme_obsidian", type = "theme", name = "Obsidian & Gold",      cost = 40, desc = "Velvet charcoal & molten gold.",     bg = { 0.09, 0.10, 0.14 }, hi = { 0.19, 0.20, 0.27 }, dark = { 0.04, 0.04, 0.07 }, accent = { 0.94, 0.71, 0.16 } },
+  { id = "theme_frost",    type = "theme", name = "Glacier & Aurora",     cost = 55, desc = "Cool glacier slate & aurora cyan.",  bg = { 0.09, 0.19, 0.28 }, hi = { 0.16, 0.34, 0.46 }, dark = { 0.05, 0.10, 0.16 }, accent = { 0.22, 0.85, 0.96 } },
+  { id = "theme_crimson",  type = "theme", name = "Crimson & Rose-Gold",  cost = 65, desc = "Deep wine-iron & forged rose-gold.", bg = { 0.23, 0.09, 0.14 }, hi = { 0.36, 0.16, 0.22 }, dark = { 0.12, 0.04, 0.07 }, accent = { 0.96, 0.64, 0.38 } },
+  { id = "theme_emerald",  type = "theme", name = "Emerald & Jade",       cost = 65, desc = "Rich forest canopy & sunlit jade.",  bg = { 0.07, 0.20, 0.16 }, hi = { 0.13, 0.33, 0.26 }, dark = { 0.04, 0.11, 0.09 }, accent = { 0.32, 0.89, 0.64 } },
+  { id = "theme_amethyst", type = "theme", name = "Amethyst & Astral",    cost = 75, desc = "Midnight plum & violet-sky sheen.",  bg = { 0.16, 0.09, 0.28 }, hi = { 0.28, 0.18, 0.45 }, dark = { 0.09, 0.04, 0.16 }, accent = { 0.75, 0.52, 0.99 } },
+  { id = "theme_sunset",   type = "theme", name = "Dusk & Amber Sky",     cost = 80, desc = "Twilight indigo & warm coral-gold.", bg = { 0.17, 0.14, 0.30 }, hi = { 0.30, 0.22, 0.44 }, dark = { 0.09, 0.07, 0.17 }, accent = { 0.98, 0.57, 0.24 } },
+  { id = "theme_ivory",    type = "theme", name = "Alabaster & Sapphire", cost = 85, desc = "Daylight ivory & royal sapphire.",   bg = { 0.88, 0.85, 0.77 }, hi = { 0.96, 0.94, 0.88 }, dark = { 0.48, 0.44, 0.36 }, accent = { 0.15, 0.39, 0.92 }, light = true },
 }
 
 M.FREE_EMOTES = { "emote_gg", "emote_charge", "emote_hold", "emote_nice" }
