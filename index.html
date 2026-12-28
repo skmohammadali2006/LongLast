@@ -13,14 +13,19 @@
   <link rel="apple-touch-icon" href="icons/app_icon.jpg" />
   <link rel="icon" type="image/jpeg" href="icons/app_icon.jpg" />
   <title>LongLast — Slot-Based Tactical Auto-Battler</title>
-  <link rel="stylesheet" href="css/styles.css?v=45" />
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <div id="app"></div>
-  <script type="module" src="js/ui/app.js?v=45"></script>
+  <script type="module" src="js/ui/app.js"></script>
   <script>
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister());
+      }).catch(() => {});
+    }
+    if (window.caches && caches.keys) {
+      caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
     }
   </script>
 </body>

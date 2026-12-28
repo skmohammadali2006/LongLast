@@ -1,7 +1,7 @@
 /**
  * FATEFORGE — Content Registry & Startup Data Validator.
  */
-import * as Content from '../data/content.js?v=45';
+import * as Content from '../data/content.js';
 
 export function validateContent(content = Content) {
   const errors = [];

@@ -11,48 +11,48 @@
 import {
   BIOMES, COMMANDERS, UNITS, EVOLUTIONS, BOSSES, RIVALS,
   SYMBOLS, CORES, RELICS, EQUIPMENT, WAVES, SYNERGIES, DESTINY_MODS, IMPRINTS, TRAITS, ELEMENTS,
-} from '../data/content.js?v=45';
-import { RngService } from '../core/rng.js?v=45';
-import { validateContent } from '../core/registry.js?v=45';
+} from '../data/content.js';
+import { RngService } from '../core/rng.js';
+import { validateContent } from '../core/registry.js';
 import {
   createSlotState, getProbabilityTable, toggleLock, clearLocks,
   convertCellToWild, spinMachine, rerollColumn, nudgeColumn, rotate2x2, FORTUNE_THRESHOLD,
-} from '../core/slot_engine.js?v=45';
-import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js?v=45';
-import { drawShopScene } from './art_views.js?v=45';
-import { evaluateGrid } from '../core/payline.js?v=45';
+} from '../core/slot_engine.js';
+import { ACHIEVEMENTS, evaluateAchievements } from '../core/achievements.js';
+import { drawShopScene } from './art_views.js';
+import { evaluateGrid } from '../core/payline.js';
 import {
   createUnit, computeEffectiveStats, previewAbsorb, applyAbsorb, rollTrait,
   evolveUnit, getUnitAbility, getUnitColor, syncUidCounter,
-} from '../core/units.js?v=45';
-import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js?v=45';
-import { generateRewardChoices } from '../core/rewards.js?v=45';
-import { generateShopOffers } from '../core/shop.js?v=45';
-import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js?v=45';
-import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js?v=45';
-import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js?v=45';
+} from '../core/units.js';
+import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js';
+import { generateRewardChoices } from '../core/rewards.js';
+import { generateShopOffers } from '../core/shop.js';
+import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js';
+import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js';
+import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js';
 import {
   getActiveAccount, saveAccount, signUp, signIn, signOutToGuest,
   grantXp, xpForNextLevel, buyStoreItem, STORE_ITEMS,
   AVATAR_CHOICES, listAccounts, switchAccount, renameAccount,
   updateAccountProfile, changeAccountPassword,
   loadBattleReports, saveBattleReport, clearBattleReports,
-} from '../core/accounts.js?v=45';
-import { audio } from '../core/audio.js?v=45';
-import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js?v=45';
-import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js?v=45';
+} from '../core/accounts.js';
+import { audio } from '../core/audio.js';
+import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js';
+import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js';
 import {
   CUSTOM_CLASSES, CUSTOM_ELEMENTS, CUSTOM_TRAITS, CUSTOM_COLORS, CUSTOM_CRESTS, MAX_STAT_POINTS,
   loadCustomHeroes, saveCustomHero, deleteCustomHero, buildCustomUnit,
-} from '../core/custom_heroes.js?v=45';
+} from '../core/custom_heroes.js';
 import {
   ARENA_ORDER, ARENA_MAPS, NODE_STYLE, mapNodeSvg, getNextArenaBiome,
   createArenaMapProgress, getMapNode, markMapNodeCleared, isArenaCleared, buildMapNodeWave,
-} from '../data/arena_maps.js?v=45';
-import { getSpriteDataUrl, getHdSpriteDataUrl, initHdSprites, onHdSpritesReady } from './sprites.js?v=45';
-import { BattleRenderer } from './battle_renderer.js?v=45';
-import { SlotRenderer } from './slot_renderer.js?v=45';
-import { CoverFx } from './cover_fx.js?v=45';
+} from '../data/arena_maps.js';
+import { getSpriteDataUrl, getHdSpriteDataUrl, initHdSprites, onHdSpritesReady } from './sprites.js';
+import { BattleRenderer } from './battle_renderer.js';
+import { SlotRenderer } from './slot_renderer.js';
+import { CoverFx } from './cover_fx.js';
 
 // Begin chroma-keying HD hero/enemy portraits immediately on boot so Title/Account/Store never show magenta JPGs!
 initHdSprites();

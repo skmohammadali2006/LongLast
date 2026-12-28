@@ -1,7 +1,7 @@
 /**
  * FATEFORGE — Between-Wave Forge Shop & Deferrable Contracts.
  */
-import { CORES, RELICS, EQUIPMENT, UNITS } from '../data/content.js?v=45';
+import { CORES, RELICS, EQUIPMENT, UNITS } from '../data/content.js';
 
 export function generateShopOffers(state, rng, opts = {}) {
   const { extraSlot = false, discountMult = 1.0 } = opts;
