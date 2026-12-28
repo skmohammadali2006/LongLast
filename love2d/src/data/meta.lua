@@ -127,12 +127,21 @@ M.ACHIEVEMENTS = {
 }
 
 M.META_UPGRADES = {
-  { id = "start_gold",    name = "Merchant Pouch",  cost = 25, desc = "+18 starting Gold on new runs." },
-  { id = "start_essence", name = "Essence Cache",   cost = 30, desc = "+2 starting Essence on new runs." },
-  { id = "start_nudge",   name = "Master Crank",    cost = 35, desc = "+1 starting Nudge charge." },
-  { id = "shop_slot",     name = "Extra Stall",     cost = 40, desc = "Forge Shop stocks +1 extra offer." },
-  { id = "shop_discount", name = "Guild Discount",  cost = 45, desc = "15% off Forge Shop prices." },
-  { id = "unlock_frost",  name = "Frost Key",       cost = 50, desc = "Start campaigns from Frozen Kingdom (W4)." },
+  -- Economy Branch (Gold)
+  { id = "start_gold",      branch = "economy", req = nil,             x = 12, y = 50, name = "Guild Purse",      cost = 25, desc = "+22 starting Gold." },
+  { id = "start_essence",   branch = "economy", req = "start_gold",    x = 37, y = 20, name = "Aether Flask",     cost = 35, desc = "+2 starting Essence." },
+  { id = "shop_slot",       branch = "economy", req = "start_essence", x = 63, y = 20, name = "Extra Stall",      cost = 45, desc = "+1 Forge Shop slot." },
+  { id = "lucky_dividend",  branch = "economy", req = "shop_slot",     x = 88, y = 20, name = "War Dividend",     cost = 55, desc = "+12g after each win." },
+  -- Combat Branch (Crimson)
+  { id = "combat_might",    branch = "combat",  req = "start_gold",    x = 37, y = 50, name = "Forged Blades",    cost = 30, desc = "+15% ATK & MAG." },
+  { id = "combat_iron",     branch = "combat",  req = "combat_might",  x = 63, y = 44, name = "Tempered Mail",    cost = 40, desc = "+15% HP & +10 ARM." },
+  { id = "combat_crit",     branch = "combat",  req = "combat_might",  x = 63, y = 62, name = "Keen Edge",        cost = 50, desc = "+10% Crit & +25% DMG." },
+  { id = "combat_surge",    branch = "combat",  req = "combat_iron",   x = 88, y = 50, name = "Forge Conduit",    cost = 60, desc = "50% start Surge." },
+  -- Tactics Branch (Cyan)
+  { id = "start_nudge",     branch = "tactics", req = "start_gold",    x = 37, y = 80, name = "Brass Nudge",      cost = 30, desc = "+1 Nudge & +1 Rotate." },
+  { id = "shop_discount",   branch = "tactics", req = "start_nudge",   x = 63, y = 80, name = "Trade Charter",    cost = 45, desc = "-15% Shop cost." },
+  { id = "tactics_cap",     branch = "tactics", req = "start_nudge",   x = 88, y = 68, name = "War Banner",       cost = 55, desc = "+1 Army Cap." },
+  { id = "unlock_frost",    branch = "tactics", req = "shop_discount", x = 88, y = 86, name = "Frost Key",        cost = 60, desc = "+1 Wild & Frostveil." },
 }
 
 return M

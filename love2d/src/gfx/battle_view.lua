@@ -1,6 +1,7 @@
--- Cozy Daylight / Earthy Pixel-Art Battlefield Renderer (4 Biomes, Boss Telegraphs, Bonds, Beams, Popups)
+-- Studio HD Arena & Character Renderer (loads real assets/*.jpg + chroma-key HD sprites + CoverFx + Animated Emotes + Cinema Fire!)
 local P = require("src.gfx.palette")
 local sprites = require("src.gfx.sprites")
+local hd = require("src.gfx.hd_assets")
 local content = require("src.data.content")
 local units_mod = require("src.core.units")
 
@@ -225,7 +226,35 @@ local function draw_tree(x, by, s, dark, mid, light)
   love.graphics.rectangle("fill", x + 6 * s, by - 56 * s, 10 * s, 5 * s)
 end
 
-local function draw_biome(biome_id, x, y, w, h, lane_top, lane_bot)
+local function draw_biome(biome_id, x, y, w, h, lane_top, lane_bot, time)
+  local bg_img = hd.get_bg(biome_id)
+  if bg_img then
+    hd.draw_cover(bg_img, x, y, w, h, 1)
+    -- Subtle biome-tuned atmospheric glaze & Frostveil snow!
+    if biome_id == "frozen_kingdom" or biome_id == "frostveil_citadel" then
+      love.graphics.setColor(0.86, 0.96, 1.0, 0.72)
+      for i = 0, 26 do
+        local sx = x + ((i * 53 + (time or 0) * (16 + (i % 3) * 12)) % w)
+        local sy = y + ((i * 37 + (time or 0) * (24 + (i % 4) * 14)) % h)
+        love.graphics.circle("fill", sx, sy, 1.4 + (i % 3) * 0.7)
+      end
+    elseif biome_id == "volcanic_lands" or biome_id == "redrock_canyon" then
+      love.graphics.setBlendMode("add")
+      for i = 0, 12 do
+        local ex = x + ((i * 71 + math.sin((time or 0) * 1.4 + i) * 18) % w)
+        local ey = y + h - (((i * 29 + (time or 0) * (26 + (i % 3) * 14)) % h))
+        love.graphics.setColor(1.0, 0.56, 0.14, 0.55)
+        love.graphics.circle("fill", ex, ey, 1.8)
+      end
+      love.graphics.setBlendMode("alpha")
+    else
+      love.graphics.setBlendMode("add")
+      love.graphics.setColor(1.0, 0.92, 0.65, 0.06)
+      love.graphics.polygon("fill", x + w * 0.62, y, x + w * 0.84, y, x + w * 0.56, y + h, x + w * 0.34, y + h)
+      love.graphics.setBlendMode("alpha")
+    end
+    return
+  end
   local b = content.BIOMES[biome_id] or content.BIOMES.ancient_forest
   love.graphics.setColor(b.sky)
   love.graphics.rectangle("fill", x, y, w, lane_top - y)
@@ -317,7 +346,7 @@ function M.draw(bv, ui, x, y, w, h, opts)
   love.graphics.translate(math.floor(sx), math.floor(sy))
   love.graphics.setScissor(x, y, w, h)
 
-  draw_biome(opts.biomeId or "ancient_forest", x, y, w, h, lane_top, lane_bot)
+  draw_biome(opts.biomeId or "ancient_forest", x, y, w, h, lane_top, lane_bot, bv.time)
 
   -- Vertical golden summon beam
   if bv.beamTimer > 0 then
@@ -369,12 +398,28 @@ function M.draw(bv, ui, x, y, w, h, opts)
     end
   end
 
-  local function draw_entity(id, cx, cy, scale, flip_x, flash, hp_pct, en_pct, is_enemy, is_boss, outline, shield, evo_ready, locked, uid)
+  local function draw_entity(id, cx, cy, scale, flip_x, flash, hp_pct, en_pct, is_enemy, is_boss, outline, shield, evo_ready, locked, uid, custom_col, custom_crest)
     local img = sprites.get(id, { flipX = flip_x, flash = flash, outline = outline })
+    local hd_sp = (not flash) and hd.get_sprite(id) or nil
     local dw, dh = img:getWidth() * scale, img:getHeight() * scale
     local bob = math.sin(bv.time * 4.5 + cx * 0.05) * 2
     local em = get_emote_for(bv, uid)
     local edx, edy, erot, esx, esy = get_emote_pose(em)
+    -- Glowing aura ring (custom color for Hero Forge creations!)
+    if not is_enemy and not is_boss then
+      local acol = custom_col or (evo_ready and P.gold or P.sky)
+      love.graphics.setColor(acol[1], acol[2], acol[3], 0.72)
+      love.graphics.setLineWidth(2)
+      love.graphics.ellipse("line", cx + edx, cy + dh * 0.34, dw * 0.44, 5)
+    end
+    -- Rotating golden rune circle behind charged Arcanist/Pyromancer
+    if not is_enemy and (id == "arcanist" or id == "pyromancer") and (not en_pct or en_pct >= 0.5) then
+      love.graphics.setBlendMode("add")
+      love.graphics.setColor(1.0, 0.88, 0.32, 0.55)
+      love.graphics.setLineWidth(1.5)
+      love.graphics.circle("line", cx + edx + 8, cy + edy - 10 + bob, 14)
+      love.graphics.setBlendMode("alpha")
+    end
     love.graphics.setColor(0.12, 0.09, 0.12, 0.35)
     love.graphics.ellipse("fill", cx + edx, cy + dh * 0.35, dw * 0.36, is_boss and 7 or 4)
     love.graphics.push()
@@ -382,8 +427,59 @@ function M.draw(bv, ui, x, y, w, h, opts)
     if erot ~= 0 then love.graphics.rotate(erot) end
     love.graphics.scale(esx, esy)
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(img, -dw / 2, -dh * 0.62, 0, scale, scale)
+    if hd_sp then
+      local target_sz = is_boss and (scale * 26) or (scale * 22)
+      local s_fit = target_sz / math.max(hd_sp.w, hd_sp.h)
+      local hw, hh = hd_sp.w * s_fit, hd_sp.h * s_fit
+      local fx = (flip_x and -1 or 1)
+      love.graphics.draw(hd_sp.img, hd_sp.quad, fx * (-hw / 2), -hh * 0.72, 0, fx * s_fit, s_fit)
+    else
+      love.graphics.draw(img, -dw / 2, -dh * 0.62, 0, scale, scale)
+    end
     love.graphics.pop()
+    if custom_crest and not is_enemy then
+      love.graphics.setColor(custom_col or P.gold)
+      love.graphics.print(custom_crest, cx + dw * 0.3, cy - dh * 0.62 + bob)
+    end
+    -- Per-emote custom animated world FX around hero!
+    if em then
+      local et = math.max(0, em.maxLife - em.life)
+      if em.id == "emote_crown" then
+        love.graphics.setBlendMode("add")
+        love.graphics.setColor(1.0, 0.88, 0.32, 0.28)
+        love.graphics.rectangle("fill", cx - 18, cy - dh * 1.4, 36, dh * 1.6)
+        love.graphics.setBlendMode("alpha")
+        love.graphics.setColor(1.0, 0.86, 0.20)
+        love.graphics.polygon("fill", cx - 10, cy - dh * 0.9, cx - 12, cy - dh * 1.05, cx - 5, cy - dh * 0.96, cx, cy - dh * 1.12, cx + 5, cy - dh * 0.96, cx + 12, cy - dh * 1.05, cx + 10, cy - dh * 0.9)
+      elseif em.id == "emote_hold" then
+        love.graphics.setBlendMode("add")
+        love.graphics.setColor(0.22, 0.74, 0.97, 0.35)
+        love.graphics.circle("fill", cx, cy - 6, 28 + math.sin(et * 12) * 3)
+        love.graphics.setColor(0.49, 0.83, 0.99, 0.9)
+        love.graphics.setLineWidth(2)
+        love.graphics.circle("line", cx, cy - 6, 28 + math.sin(et * 12) * 3)
+        love.graphics.setBlendMode("alpha")
+      elseif em.id == "emote_boom" then
+        love.graphics.setBlendMode("add")
+        love.graphics.setColor(1.0, 0.42, 0.12, math.max(0, 1 - et))
+        love.graphics.circle("fill", cx, cy - 8, 22 + et * 28)
+        love.graphics.setColor(1.0, 0.92, 0.30, math.max(0, 1 - et))
+        love.graphics.circle("fill", cx, cy - 8, 12 + et * 14)
+        love.graphics.setBlendMode("alpha")
+      elseif em.id == "emote_cold" then
+        love.graphics.setColor(0.49, 0.83, 0.99, 0.85)
+        love.graphics.ellipse("line", cx, cy + dh * 0.3, 28, 7)
+      elseif em.id == "emote_laugh" then
+        love.graphics.setColor(0.98, 0.57, 0.24, 0.95)
+        love.graphics.print("HA!", cx + 18, cy - 26 - (et * 28) % 24)
+        love.graphics.print("HA!", cx - 32, cy - 18 - ((et + 0.4) * 28) % 24)
+      elseif em.id == "emote_charge" then
+        love.graphics.setColor(0.94, 0.27, 0.27, 0.9)
+        love.graphics.setLineWidth(2)
+        love.graphics.line(cx - 32, cy - 14, cx - 14, cy - 14)
+        love.graphics.line(cx - 36, cy - 4, cx - 16, cy - 4)
+      end
+    end
 
     if shield and shield > 0 then
       love.graphics.setColor(P.sky)
@@ -417,7 +513,7 @@ function M.draw(bv, ui, x, y, w, h, opts)
       local rim = (u.readyToEvolve and not u.evolutionId) and P.gold
         or (opts.selectedUnit and opts.selectedUnit.uid == u.uid) and P.goldLight
         or u.advanced and P.sky or { 1, 0.98, 0.94 }
-      draw_entity(u.evolutionId or u.baseId, cx, cy, 3.0, false, false, (u.currentHp or eff.maxHp) / eff.maxHp, nil, false, false, rim, 0, u.readyToEvolve and not u.evolutionId, u.locked, u.uid)
+      draw_entity(u.evolutionId or u.baseId, cx, cy, 3.0, false, false, (u.currentHp or eff.maxHp) / eff.maxHp, nil, false, false, rim, 0, u.readyToEvolve and not u.evolutionId, u.locked, u.uid, u.customPrimary, u.customCrest)
     end
     if opts.waveDef then
       for i, sp in ipairs(opts.waveDef.spawns or {}) do
@@ -461,7 +557,7 @@ function M.draw(bv, ui, x, y, w, h, opts)
       local is_ally = u.team == "ally"
       local id = is_ally and (u.evolutionId or u.baseId) or u.enemyId
       local rim = is_ally and { 1, 0.98, 0.94 } or (sim.order == "focus" and sim.focusEnemyUid == u.uid and P.crimson or nil)
-      draw_entity(id, cx, cy, u.isBoss and 3.8 or 2.9, not is_ally, u.flashTimer > 0, u.hp / u.maxHp, is_ally and (u.energy / u.energyMax) or nil, not is_ally, u.isBoss, rim, u.shield, false, false, u.uid)
+      draw_entity(id, cx, cy, u.isBoss and 3.8 or 2.9, not is_ally, u.flashTimer > 0, u.hp / u.maxHp, is_ally and (u.energy / u.energyMax) or nil, not is_ally, u.isBoss, rim, u.shield, false, false, u.uid, u.customPrimary, u.customCrest)
       if not is_ally then
         local eu = u.uid
         ui.hits[#ui.hits + 1] = { id = "foe_" .. eu, x = cx - 22, y = cy - 28, w = 44, h = 48, fn = function() if opts.onFocus then opts.onFocus(eu) end end }
