@@ -4,7 +4,7 @@
  * Stores hashed passcodes per account — never plaintext passwords.
  */
 
-import { EMOTES, FREE_EMOTE_IDS } from '../data/emotes.js?v=41';
+import { EMOTES, FREE_EMOTE_IDS } from '../data/emotes.js?v=42';
 
 const ACCOUNTS_KEY = 'fateforge_accounts_v1';
 const ACTIVE_KEY = 'fateforge_active_account_v1';

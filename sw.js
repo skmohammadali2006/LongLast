@@ -1,10 +1,12 @@
-const CACHE = 'fateforce-v41';
+const CACHE = 'fateforce-v42';
 const ASSETS = [
   './index.html',
   './css/styles.css',
   './manifest.json',
   './assets/fonts/Cinzel-Black.ttf',
   './assets/fonts/Cinzel-Bold.ttf',
+  './assets/fonts/PirataOne-Regular.ttf',
+  './assets/fonts/ReggaeOne-Regular.ttf',
   './js/ui/cover_fx.js',
   './js/core/custom_heroes.js',
   './js/data/arena_maps.js',

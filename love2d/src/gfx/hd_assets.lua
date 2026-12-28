@@ -100,10 +100,11 @@ end
 
 local function ensure_fonts()
   if logo_fonts then return end
+  -- Anime + Slotbound Hybrid: PirataOne flared blade spikes (F, F, E) + ReggaeOne dynamic anime strokes (ATE, ORC)
   logo_fonts = {
-    flank  = load_font_safe("assets/fonts/Cinzel-Black.ttf", 58),
-    mid    = load_font_safe("assets/fonts/Cinzel-Black.ttf", 46),
-    center = load_font_safe("assets/fonts/Cinzel-Black.ttf", 74),
+    flank  = load_font_safe("assets/fonts/PirataOne-Regular.ttf", 64),
+    mid    = load_font_safe("assets/fonts/ReggaeOne-Regular.ttf", 44),
+    center = load_font_safe("assets/fonts/PirataOne-Regular.ttf", 80),
   }
   play_font    = load_font_safe("assets/fonts/Cinzel-Black.ttf", 26)
   heading_font = load_font_safe("assets/fonts/Cinzel-Bold.ttf", 17)
@@ -138,16 +139,16 @@ function M.draw_fateforce_logo(x, y, w, time, style)
     { text = "E",   font = logo_fonts.flank  },
   }
 
-  local gap = 3
+  local gap = 2
   local total_w = 0
   local max_base = 0
   for i, sg in ipairs(segs) do
     local sw = (sg.font and sg.font.getWidth) and sg.font:getWidth(sg.text) or (#sg.text * 32)
-    local sh = (sg.font and sg.font.getHeight) and sg.font:getHeight() or 50
+    local bl = (sg.font and sg.font.getBaseline) and sg.font:getBaseline() or ((sg.font and sg.font.getHeight) and (sg.font:getHeight() * 0.80) or 40)
     sg.w = sw
-    sg.h = sh
+    sg.base = bl
     total_w = total_w + sw + (i < #segs and gap or 0)
-    if sh > max_base then max_base = sh end
+    if bl > max_base then max_base = bl end
   end
   local baseline_y = y + max_base
 
@@ -162,7 +163,7 @@ function M.draw_fateforce_logo(x, y, w, time, style)
     local cur_x = cx - total_w / 2
     for _, sg in ipairs(segs) do
       if sg.font and love.graphics.setFont then love.graphics.setFont(sg.font) end
-      love.graphics.print(sg.text, cur_x + ox, baseline_y - sg.h + oy)
+      love.graphics.print(sg.text, cur_x + ox, baseline_y - sg.base + oy)
       cur_x = cur_x + sg.w + gap
     end
   end

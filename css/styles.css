@@ -18,6 +18,20 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: 'FateSlot';
+  src: url('../assets/fonts/PirataOne-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FateAnime';
+  src: url('../assets/fonts/ReggaeOne-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --bg-outer: #182030;
   --plum-dark: #0e131e;
@@ -643,15 +657,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   gap: 12px;
 }
-/* Carved Roman-Fantasy FateForce Wordmark — Exact F(1.22) ATE(1.0) F(1.52) ORC(1.0) E(1.22) hierarchy! */
+/* Anime + Slotbound Hybrid FateForce Wordmark — PirataOne blade spikes (F, F, E) + ReggaeOne anime strokes (ATE, ORC) */
 .ff-wordmark {
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
-  font-family: 'FateCinzel', 'FateCinzelBold', 'Palatino Linotype', Georgia, serif;
-  font-weight: 900;
-  letter-spacing: 2px;
-  line-height: 0.92;
+  font-family: 'FateAnime', 'FateSlot', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  line-height: 0.90;
   white-space: nowrap;
   user-select: none;
   text-shadow: none !important;
@@ -660,17 +674,24 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   text-shadow: none !important;
 }
 .ff-wordmark .ff-flank {
-  font-size: 1.24em;
+  font-family: 'FateSlot', 'FateAnime', Georgia, serif;
+  font-size: 1.38em;
   display: inline-block;
+  margin: 0 0.015em;
+  transform: translateY(0.03em);
 }
 .ff-wordmark .ff-mid {
-  font-size: 1.0em;
+  font-family: 'FateAnime', 'FateSlot', sans-serif;
+  font-size: 0.96em;
+  letter-spacing: 1px;
   display: inline-block;
 }
 .ff-wordmark .ff-center {
-  font-size: 1.56em;
+  font-family: 'FateSlot', 'FateAnime', Georgia, serif;
+  font-size: 1.72em;
   display: inline-block;
-  margin: 0 0.02em;
+  margin: 0 0.04em 0 0.02em;
+  transform: translateY(0.05em);
 }
 .splash-screen::after {
   content: '';
@@ -682,8 +703,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .splash-logo {
   position: relative;
-  font-size: clamp(30px, 7.2vw, 54px);
-  letter-spacing: 2px;
+  font-size: clamp(32px, 7.6vw, 58px);
+  letter-spacing: 0.5px;
   text-shadow: none !important;
   animation: ffSplashPulse 2.8s ease-in-out infinite;
 }
@@ -799,7 +820,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .title-logo {
   margin: 0;
-  font-size: clamp(30px, 7.6vw, 56px);
+  font-size: clamp(32px, 8.0vw, 60px);
   text-shadow: none !important;
   animation: ffTitleShimmer 3.2s ease-in-out infinite;
 }
