@@ -1,0 +1,139 @@
+/**
+ * FATEFORGE — End-to-End Headless UI Click-Through Smoke Test.
+ * Catches runtime crashes across every button & game path in js/ui/app.js!
+ * Run: node tests/ui_smoke.mjs
+ */
+import assert from 'node:assert/strict';
+
+const noop = () => {};
+const els = new Map();
+const makeEl = (id = 'el') => {
+  const o = {
+    id, style: {}, dataset: {}, className: '', innerHTML: '', textContent: '',
+    width: 640, height: 320, clientWidth: 640, clientHeight: 320,
+    onclick: null, oninput: null,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 320 }),
+    getContext: () => new Proxy({}, {
+      get: (_, k) => (k === 'createLinearGradient' || k === 'createRadialGradient') ? () => ({ addColorStop: noop }) : noop,
+      set: () => true,
+    }),
+    querySelector: (sel) => {
+      const k = sel.replace(/^#/, '');
+      if (!els.has(k)) els.set(k, makeEl(k));
+      return els.get(k);
+    },
+    querySelectorAll: () => [],
+    toDataURL: () => 'data:image/png;base64,AA==',
+    appendChild: noop, remove: noop, setAttribute: noop, getAttribute: () => 'campaign',
+  };
+  return o;
+};
+
+globalThis.window = { devicePixelRatio: 1, addEventListener: noop, AudioContext: null, webkitAudioContext: null };
+globalThis.document = {
+  getElementById: (id) => { if (!els.has(id)) els.set(id, makeEl(id)); return els.get(id); },
+  createElement: (tag) => makeEl(tag),
+  querySelector: () => null,
+  body: makeEl('body'),
+};
+globalThis.ResizeObserver = class { observe(){} disconnect(){} };
+let now = 0;
+globalThis.performance = { now: () => (now += 16) };
+let rafCb = null;
+globalThis.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+globalThis.cancelAnimationFrame = noop;
+const store = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, v),
+  removeItem: (k) => store.delete(k),
+};
+
+const tickFrames = (n = 40, stepMs = 25) => {
+  for (let i = 0; i < n; i++) {
+    now += stepMs;
+    if (rafCb) rafCb(now);
+  }
+};
+
+await import('../js/ui/app.js');
+
+// 0. Splash -> Title Screen -> Account / Store / Settings / Legal / Meta Tree
+els.get('splashSkip').onclick();
+els.get('btnAccount').onclick();
+els.get('mClose').onclick();
+els.get('btnStore').onclick();
+els.get('mClose').onclick();
+els.get('btnSettings').onclick();
+els.get('togAllAudio').onclick();
+els.get('togAllAudio').onclick();
+els.get('togMusic').onclick();
+els.get('togSfx').onclick();
+els.get('togSfx').onclick();
+els.get('btnTestSfx').onclick();
+els.get('btnOpenLegal').onclick();
+els.get('mClose').onclick();
+els.get('btnAbout').onclick();
+els.get('mClose').onclick();
+els.get('btnPrivacy').onclick();
+els.get('mClose').onclick();
+els.get('btnTerms').onclick();
+els.get('mClose').onclick();
+els.get('btnContact').onclick();
+els.get('mClose').onclick();
+els.get('btnReport').onclick();
+els.get('mClose').onclick();
+
+// 1. Menu -> Meta Upgrades -> PLAY
+els.get('btnMetaTree').onclick();
+els.get('mClose').onclick();
+assert.equal(typeof els.get('btnPlay').onclick, 'function');
+els.get('btnPlay').onclick();
+assert.equal(typeof els.get('btnStartNow').onclick, 'function');
+els.get('btnStartNow').onclick();
+tickFrames(5);
+
+// 2. SPIN button AND Slot Lever ("spin holder") press/pull (must both complete cleanly!)
+assert.equal(typeof els.get('btnSpin').onclick, 'function');
+els.get('btnSpin').onclick();
+tickFrames(45, 25); // Past 620ms wall-clock stop
+
+const scEl = els.get('slotCanvas');
+assert.equal(typeof scEl.onpointerdown, 'function');
+scEl.onpointerdown({ clientX: 632, clientY: 80, pointerId: 1 });
+scEl.onpointermove({ clientX: 632, clientY: 140, pointerId: 1 });
+scEl.onpointerup({ clientX: 632, clientY: 140, pointerId: 1 });
+tickFrames(45, 25);
+
+// 3. Nudge, Rotate, Stats, Shop, Contract Later, Reroll, Boost, Wild, Odds, Debt, Destiny
+els.get('btnNudge').onclick();
+els.get('btnCancelMode').onclick();
+els.get('btnRot').onclick();
+els.get('btnCancelMode').onclick();
+els.get('sideStats').onclick();
+els.get('mClose').onclick();
+els.get('sideShop').onclick();
+els.get('btnContractLater').onclick();
+els.get('btnShopReroll').onclick();
+els.get('mClose').onclick();
+els.get('btnOC').onclick();
+els.get('btnOC').onclick();
+els.get('btnWild').onclick();
+els.get('btnCancelMode').onclick();
+els.get('btnOdds').onclick();
+els.get('mClose').onclick();
+els.get('btnDebt').onclick();
+els.get('mClose').onclick();
+els.get('btnDestiny').onclick();
+els.get('mClose').onclick();
+
+// 4. Overlay Play button -> Pause during combat -> Resume -> Run combat to completion!
+assert.equal(typeof els.get('btnPlayOverlay').onclick, 'function');
+els.get('btnPlayOverlay').onclick();
+tickFrames(10, 40);
+els.get('btnPause').onclick();
+els.get('mClose').onclick(); // Resume
+tickFrames(300, 50); // Complete wave (win OR lose cleanly!)
+
+console.log('✓ UI Smoke Test PASSED — Menu, Meta Tree, Play, Spin, Nudge, Rotate, Shop, Contract Later, Shop Reroll, Boost, Wild, Odds, Debt, Destiny, Overlay Play, Pause & Combat ran with ZERO errors!');
+process.exit(0);

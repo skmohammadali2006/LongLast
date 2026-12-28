@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Capacitor / Android / iOS build outputs
+android/
+ios/
+dist/
+build/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+local.properties
+
+# Logs & temp
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.env
+.env.*
