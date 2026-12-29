@@ -134,6 +134,7 @@ let nudgeMode = false;
 let rotateMode = false;
 let rallyMode = false;
 let emoteTrayOpen = false;
+let emoteBannerTimer = null;
 let dragUnitUid = null;
 let dragPos = null;
 let codexTab = 'units';
@@ -1452,7 +1453,7 @@ function finishCombat() {
       state.activeMapWave = null;
       state.returnToWorldMap = true;
 
-      // Final boss of Frostveil Citadel triggers Campaign Victory!
+      // Final boss of Starlight Nexus triggers Campaign Victory!
       if (clearedBoss && !getNextArenaBiome(state.arenaMap.biomeId) && !state.endless) {
         const embers = 60 + state.wave * 6;
         meta.runsPlayed++; meta.wins++; meta.embers = (meta.embers || 0) + embers; saveMeta(meta);
@@ -1461,7 +1462,7 @@ function finishCombat() {
         account.stats.wins = (account.stats.wins || 0) + 1;
         awardAccountXp(140);
         state.result = 'victory';
-        state.resultReason = `All 4 Realms Conquered! +${embers} Embers · Lv.${account.level}`;
+        state.resultReason = `All 8 Realms Conquered! +${embers} Embers · Lv.${account.level}`;
         clearRun(); audio.victory(); screen = 'results'; render(); return;
       }
     }
@@ -1525,6 +1526,8 @@ function finishCombat() {
       state.resultReason = `${waveDef.isJudgment ? `Defeated on ${waveDef.name}.` : `Fell on Wave ${waveDef.wave}.`} +${embers}◆`;
       clearRun(); audio.defeat(); screen = 'results'; render();
     } else {
+      state.activeMapNodeId = null;
+      state.activeMapWave = null;
       state.lives -= 1;
       state.economy.gold += Math.round(waveDef.goldReward * 0.65);
       state.destinyMod = null;
@@ -2076,7 +2079,8 @@ function refreshUI() {
       <button id="btnTreasury" class="btn-xs btn-spin" style="height:24px;padding:0 6px;">Vault</button>
       <button id="btnWorldMap" class="btn-xs btn-sky" style="height:24px;padding:0 6px;">Map</button>
       <button id="btnSpeed" class="btn-xs" style="height:24px;padding:0 6px;">${combatSpeed}×</button>
-      <button id="btnMute" class="btn-xs" style="height:24px;padding:0 6px;">${audio.muted ? '🔇' : '🔊'}</button>
+      <button id="btnHudSfx" class="btn-xs ${audio.sfxEnabled ? 'btn-active' : 'btn-parch'}" style="height:24px;padding:0 6px;" title="Toggle SFX">SFX</button>
+      <button id="btnHudMus" class="btn-xs ${audio.musicEnabled ? 'btn-active' : 'btn-parch'}" style="height:24px;padding:0 6px;" title="Toggle Music">MUS</button>
       <button id="btnPause" class="btn-xs" style="height:24px;padding:0 6px;">II</button>
     </div>
   `;
@@ -2093,10 +2097,14 @@ function refreshUI() {
     openModal('world_map');
   };
   hud.querySelector('#btnSpeed').onclick = () => { combatSpeed = combatSpeed === 1 ? 2 : combatSpeed === 2 ? 3 : 1; refreshUI(); };
-  hud.querySelector('#btnMute').onclick = () => {
-    const turnOn = audio.muted;
-    audio.setAllEnabled(turnOn);
-    showToast(turnOn ? 'Audio ON' : 'Audio OFF');
+  hud.querySelector('#btnHudSfx').onclick = () => {
+    const on = audio.toggleSfx();
+    showToast(on ? 'SFX ON' : 'SFX OFF', 1100);
+    refreshUI();
+  };
+  hud.querySelector('#btnHudMus').onclick = () => {
+    const on = audio.toggleMusic();
+    showToast(on ? 'Music ON' : 'Music OFF', 1100);
     refreshUI();
   };
   hud.querySelector('#btnPause').onclick = () => openModal('pause');
@@ -2376,8 +2384,9 @@ function refreshUI() {
       }
       const emHost = document.getElementById('emoteOverlayHost');
       if (emHost) {
+        if (emoteBannerTimer) clearTimeout(emoteBannerTimer);
         emHost.innerHTML = `<div class="emote-float-banner" style="border-color:${safeColor(em.border)};color:${safeColor(em.bg, '#fef3c7')};">${emoteSvg(em.glyph, em.accent)}<span>${esc(em.label)}</span></div>`;
-        setTimeout(() => { if (emHost) emHost.innerHTML = ''; }, 2300);
+        emoteBannerTimer = setTimeout(() => { if (emHost) emHost.innerHTML = ''; emoteBannerTimer = null; }, 2300);
       }
       try { audio.emote(em.id); } catch { /* ignore */ }
       emoteTrayOpen = false;
@@ -2765,10 +2774,9 @@ function renderModal() {
         <label>Master Volume: <b id="volLbl">${Math.round(audio.volume * 100)}%</b></label>
         <input id="volRange" type="range" min="0" max="100" value="${Math.round(audio.volume * 100)}" />
       </div>
-      <button id="togAllAudio" class="${audio.muted ? 'btn-spin' : 'btn-fight'}" style="width:100%;margin-bottom:6px;">${audio.muted ? '🔊 Turn ALL Audio ON' : '🔇 Turn ALL Audio OFF'}</button>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px;">
-        <button id="togSfx" class="btn-xs ${audio.sfxEnabled ? 'btn-active' : 'btn-parch'}">${audio.sfxEnabled ? 'SFX On' : 'SFX Off'}</button>
-        <button id="togMusic" class="btn-xs ${audio.musicEnabled ? 'btn-active' : 'btn-parch'}">${audio.musicEnabled ? 'Music On' : 'Music Off'}</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <button id="togSfx" class="btn-sm ${audio.sfxEnabled ? 'btn-spin' : 'btn-fight'}" style="font-weight:900;">${audio.sfxEnabled ? 'SFX: ON' : 'SFX: OFF'}</button>
+        <button id="togMusic" class="btn-sm ${audio.musicEnabled ? 'btn-spin' : 'btn-fight'}" style="font-weight:900;">${audio.musicEnabled ? 'Music: ON' : 'Music: OFF'}</button>
       </div>
       <div class="muted" style="font-weight:900;margin-bottom:4px;">Gameplay Preferences</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
@@ -2790,12 +2798,10 @@ function renderModal() {
 
     const vr = host.querySelector('#volRange');
     if (vr) vr.oninput = () => { audio.setVolume(vr.value / 100); host.querySelector('#volLbl').textContent = `${vr.value}%`; };
-    const ta = host.querySelector('#togAllAudio');
-    if (ta) ta.onclick = () => { audio.setAllEnabled(audio.muted); renderModal(); refreshUI(); };
     const ts = host.querySelector('#togSfx');
-    if (ts) ts.onclick = () => { audio.toggleSfx(); renderModal(); refreshUI(); };
+    if (ts) ts.onclick = () => { const on = audio.toggleSfx(); showToast(on ? 'SFX ON' : 'SFX OFF', 1100); renderModal(); refreshUI(); };
     const tm = host.querySelector('#togMusic');
-    if (tm) tm.onclick = () => { audio.toggleMusic(); renderModal(); refreshUI(); };
+    if (tm) tm.onclick = () => { const on = audio.toggleMusic(); showToast(on ? 'Music ON' : 'Music OFF', 1100); renderModal(); refreshUI(); };
     const tShake = host.querySelector('#togShake');
     if (tShake) tShake.onclick = () => { updateAccountProfile(account, { prefs: { screenShake: prefs.screenShake === false } }); applyAccountTheme(); audio.click(); renderModal(); };
     const tPop = host.querySelector('#togPopups');
@@ -3852,11 +3858,12 @@ function renderModal() {
         <button id="mClose" class="btn-xs btn-parch">Close</button>
       </div>
       <div class="wm-realm-strip">
-        ${ARENA_ORDER.map((bid) => {
+        ${ARENA_ORDER.map((bid, idx) => {
           const r = ARENA_MAPS[bid];
           const done = (prog.completedArenas || []).includes(bid);
           const act = bid === prog.biomeId;
-          return `<div class="wm-realm-pill ${act ? 'active' : done ? 'done' : ''}">${done ? '✓ ' : ''}${r.short}</div>`;
+          const canJump = act || done || idx === 0;
+          return `<div class="wm-realm-pill ${act ? 'active' : done ? 'done' : ''}" ${canJump ? `data-wm-realm="${bid}" style="cursor:pointer;"` : ''}>${done ? '✓ ' : ''}${r.short}</div>`;
         }).join('')}
       </div>
       <div class="wm-progress-bar">
@@ -3906,8 +3913,33 @@ function renderModal() {
         </div>
       </div>
     </div></div>`;
+    host.querySelectorAll('[data-wm-realm]').forEach((el) => {
+      el.onclick = () => {
+        const bid = el.getAttribute('data-wm-realm');
+        if (!bid || bid === prog.biomeId) return;
+        const doneList = [...new Set(prog.completedArenas || [])];
+        state.preferredBiome = bid;
+        state.arenaMap = { ...createArenaMapProgress(bid), completedArenas: doneList };
+        state.activeMapNodeId = null;
+        state.activeMapWave = null;
+        selectedMapNodeId = state.arenaMap.available[0];
+        audio.click();
+        showToast(`Switched to ${ARENA_MAPS[bid].name}!`, 1600);
+        persist(); refreshUI(); renderModal();
+      };
+    });
     host.querySelectorAll('[data-wm]').forEach((b) => {
-      b.onclick = () => { selectedMapNodeId = b.getAttribute('data-wm'); audio.click(); renderModal(); };
+      b.onclick = () => {
+        const id = b.getAttribute('data-wm');
+        if (id === curNode.id && isAvail) {
+          const bt = host.querySelector('#btnTravelNode');
+          if (bt) bt.click();
+          return;
+        }
+        selectedMapNodeId = id;
+        audio.click();
+        renderModal();
+      };
     });
     const bna = host.querySelector('#btnNextArena');
     if (bna && nextBiome) {

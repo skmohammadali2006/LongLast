@@ -492,11 +492,50 @@ function M.update(dt)
         totalDmg = total_dmg,
         units = units_rep,
       })
+      local map_win_note = nil
+      local map_cleared_final = false
+      if outcome == "win" and ctx.state.arenaMap and ctx.state.activeMapNodeId then
+        local prog = ctx.state.arenaMap
+        local m_node = arena_maps.get_node(prog.biomeId, ctx.state.activeMapNodeId)
+        local is_boss_n = (m_node and m_node.type == "boss")
+        if m_node and m_node.type == "elite" then
+          ctx.state.economy.gold = ctx.state.economy.gold + 65
+          ctx.state.economy.rerolls = (ctx.state.economy.rerolls or 0) + 1
+          ctx.state.economy.essence = (ctx.state.economy.essence or 0) + 1
+          map_win_note = "Elite Cleared! +65g · +1R · +1E"
+        elseif is_boss_n then
+          local new_e = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0)) + 25
+          ctx.meta.embers = new_e
+          if ctx.account then ctx.account.embers = new_e; accounts.save(ctx.account) end
+          save.save_meta(ctx.meta)
+          map_win_note = m_node.name .. " Conquered! +25 Emb"
+        end
+        arena_maps.mark_cleared(prog, ctx.state.activeMapNodeId)
+        ctx.state.activeMapNodeId = nil
+        ctx.state.activeMapWave = nil
+        ctx.state.returnToWorldMap = true
+        if is_boss_n and not arena_maps.next_biome(prog.biomeId) and not ctx.state.endless then
+          map_cleared_final = true
+        end
+      end
       local res = run_mgr.finish_combat(ctx.state, ctx.meta, ctx.combatSim)
-      if ctx.account and res.embers and res.embers > 0 then
+      if map_cleared_final then
+        local emb = 60 + (ctx.state.wave or 1) * 6
+        local new_e = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0)) + emb
+        ctx.meta.embers = new_e
+        ctx.meta.runsPlayed = (ctx.meta.runsPlayed or 0) + 1
+        ctx.meta.wins = (ctx.meta.wins or 0) + 1
+        if ctx.account then ctx.account.embers = new_e; accounts.save(ctx.account) end
+        save.save_meta(ctx.meta)
+        save.clear_run(ctx.state.saveSlot)
+        ctx.state.result = "victory"
+        ctx.state.resultReason = "All 8 Realms Conquered! +" .. emb .. " Embers"
+        res = { status = "victory", embers = emb }
+      elseif ctx.account and res.embers and res.embers > 0 then
         ctx.account.embers = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
         accounts.save(ctx.account)
       end
+      if map_win_note and res.status ~= "victory" then notify(map_win_note, 2.4) end
       if res.status == "victory" then audio.set_track("menu"); audio.play("victory"); ctx.screen = "results"
       elseif res.status == "defeat" then audio.set_track("menu"); audio.play("defeat"); ctx.screen = "results"
       elseif res.status == "reward" then audio.set_track("prep"); audio.play("match"); ctx.screen = "prep"; ctx.modal = { type = "reward" }
@@ -610,13 +649,23 @@ local function draw_modal(fx, fy, fw, fh)
       ui_w.button(ctx.ui, "rw_" .. i, cx + 22, my + 256, 140, 28, "SELECT", { style = "gold", onClick = function()
         audio.play("click")
         local r = run_mgr.choose_reward(ctx.state, ctx.meta, c)
-        ctx.modal = (r.status == "map") and { type = "map" } or nil
+        if r.status == "world_map" and ctx.state.arenaMap then
+          ctx.selMapNodeId = ctx.state.arenaMap.available[1] or ctx.state.arenaMap.currentNodeId
+          ctx.modal = { type = "world_map" }
+        else
+          ctx.modal = (r.status == "map") and { type = "map" } or nil
+        end
       end })
     end
     ui_w.button(ctx.ui, "rw_skip", mx + mw - 140, my + mh - 46, 120, 30, "Skip (+20g)", { style = "parch", onClick = function()
       ctx.state.economy.gold = ctx.state.economy.gold + 20
       local r = run_mgr.choose_reward(ctx.state, ctx.meta, { type = "skip" })
-      ctx.modal = (r.status == "map") and { type = "map" } or nil
+      if r.status == "world_map" and ctx.state.arenaMap then
+        ctx.selMapNodeId = ctx.state.arenaMap.available[1] or ctx.state.arenaMap.currentNodeId
+        ctx.modal = { type = "world_map" }
+      else
+        ctx.modal = (r.status == "map") and { type = "map" } or nil
+      end
     end })
 
   elseif m.type == "map" then
@@ -691,7 +740,14 @@ local function draw_modal(fx, fy, fw, fh)
       ctx.state.shopState = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"), { extraSlot = has(ctx.meta.unlocks, "shop_slot"), discountMult = has(ctx.meta.unlocks, "shop_discount") and 0.85 or 1.0 })
       ctx.state.rngSnap = rsvc:snapshot(); audio.play("spin")
     end })
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function()
+      if m.returnToMap and ctx.state and ctx.state.arenaMap then
+        ctx.selMapNodeId = ctx.state.arenaMap.available[1] or ctx.state.arenaMap.currentNodeId
+        ctx.modal = { type = "world_map" }
+      else
+        ctx.modal = nil
+      end
+    end })
 
   elseif m.type == "absorb" then
     local g = m.preview.gain
@@ -966,7 +1022,14 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(P.inkSoft); love.graphics.printf(a.desc, rp_x + 12, ry + 16, rp_w - 24, "left")
       end
     end
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function()
+      if m.returnToMap and ctx.state and ctx.state.arenaMap then
+        ctx.selMapNodeId = ctx.state.arenaMap.available[1] or ctx.state.arenaMap.currentNodeId
+        ctx.modal = { type = "world_map" }
+      else
+        ctx.modal = nil
+      end
+    end })
 
   elseif m.type == "stats" then
     local saved = save.load_battle_reports()
@@ -995,7 +1058,14 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(P.ink); love.graphics.print(tostring(r.damage), mx + 530, ry + 4)
       end
     end
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function()
+      if m.returnToMap and ctx.state and ctx.state.arenaMap then
+        ctx.selMapNodeId = ctx.state.arenaMap.available[1] or ctx.state.arenaMap.currentNodeId
+        ctx.modal = { type = "world_map" }
+      else
+        ctx.modal = nil
+      end
+    end })
 
   elseif m.type == "meta_tree" then
     reconcile_embers()
@@ -1201,14 +1271,12 @@ local function draw_modal(fx, fy, fw, fh)
 
   elseif m.type == "settings" then
     local st = audio.get_state()
-    local muted = audio.is_muted()
     draw_modal_title("SETTINGS", mx, my + 10, mw)
-    ui_w.button(ctx.ui, "set_all", mx + 80, my + 48, 480, 32, muted and "TURN ALL AUDIO ON" or "TURN ALL AUDIO OFF (HARD MUTE)", { style = muted and "gold" or "crimson", onClick = function() audio.set_all_enabled(muted); ctx.meta.settings.sfxEnabled = audio.get_state().sfxEnabled; ctx.meta.settings.musicEnabled = audio.get_state().musicEnabled; save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_sfx", mx + 80, my + 88, 220, 32, "SFX: " .. (st.sfxEnabled and "ON" or "OFF"), { active = st.sfxEnabled, style = "parch", onClick = function() ctx.meta.settings.sfxEnabled = audio.toggle_sfx(); save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_mus", mx + 340, my + 88, 220, 32, "Music: " .. (st.musicEnabled and "ON" or "OFF"), { active = st.musicEnabled, style = "parch", onClick = function() ctx.meta.settings.musicEnabled = audio.toggle_music(); save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_vd", mx + 80, my + 128, 140, 28, "Vol -", { style = "parch", onClick = function() audio.set_master(st.masterVol - 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
-    love.graphics.setColor(P.ink); love.graphics.printf("Master: " .. math.floor(st.masterVol * 100 + 0.5) .. "%", mx + 220, my + 135, 200, "center")
-    ui_w.button(ctx.ui, "set_vu", mx + 420, my + 128, 140, 28, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
+    ui_w.button(ctx.ui, "set_sfx", mx + 80, my + 56, 220, 42, "SFX: " .. (st.sfxEnabled and "ON" or "OFF"), { active = st.sfxEnabled, style = st.sfxEnabled and "gold" or "crimson", onClick = function() ctx.meta.settings.sfxEnabled = audio.toggle_sfx(); save.save_meta(ctx.meta); notify("SFX " .. (ctx.meta.settings.sfxEnabled and "ON" or "OFF"), 1.2) end })
+    ui_w.button(ctx.ui, "set_mus", mx + 340, my + 56, 220, 42, "Music: " .. (st.musicEnabled and "ON" or "OFF"), { active = st.musicEnabled, style = st.musicEnabled and "gold" or "crimson", onClick = function() ctx.meta.settings.musicEnabled = audio.toggle_music(); save.save_meta(ctx.meta); notify("Music " .. (ctx.meta.settings.musicEnabled and "ON" or "OFF"), 1.2) end })
+    ui_w.button(ctx.ui, "set_vd", mx + 80, my + 114, 140, 32, "Vol -", { style = "parch", onClick = function() audio.set_master(st.masterVol - 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
+    love.graphics.setColor(P.ink); love.graphics.printf("Master: " .. math.floor(st.masterVol * 100 + 0.5) .. "%", mx + 220, my + 123, 200, "center")
+    ui_w.button(ctx.ui, "set_vu", mx + 420, my + 114, 140, 32, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
     ui_w.button(ctx.ui, "set_shk", mx + 80, my + 166, 220, 30, "Shake: " .. (ctx.meta.settings.shakeEnabled ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.shakeEnabled = not ctx.meta.settings.shakeEnabled; save.save_meta(ctx.meta) end })
     ui_w.button(ctx.ui, "set_pop", mx + 340, my + 166, 220, 30, "Popups: " .. (ctx.meta.settings.showPopups ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.showPopups = (ctx.meta.settings.showPopups == false); save.save_meta(ctx.meta) end })
     ui_w.button(ctx.ui, "set_spd", mx + 80, my + 206, 480, 32, "Default Speed: " .. tostring(ctx.meta.settings.defaultSpeed or 1) .. "x", { style = "parch", onClick = function() local ns = ((ctx.meta.settings.defaultSpeed or 1) % 3) + 1; ctx.meta.settings.defaultSpeed = ns; ctx.speed = ns; save.save_meta(ctx.meta) end })
@@ -1802,108 +1870,191 @@ local function draw_modal(fx, fy, fw, fh)
 
   elseif m.type == "world_map" then
     local prog = ctx.state and ctx.state.arenaMap or arena_maps.create_progress("ancient_forest")
+    if ctx.state then ctx.state.arenaMap = prog end
+    prog.cleared = prog.cleared or {}
+    prog.available = prog.available or {}
+    prog.completedArenas = prog.completedArenas or {}
     local amap = arena_maps.MAPS[prog.biomeId] or arena_maps.MAPS.ancient_forest
     local next_biome = arena_maps.next_biome(prog.biomeId)
-    local arena_done = (#(prog.available or {}) == 0 and prog.currentNodeId ~= nil)
-    draw_modal_title(amap.name .. "  ·  WORLD MAP", mx, my + 6, mw)
-    -- 8-Realm progress bar across top
+    local arena_done = arena_maps.is_arena_cleared(prog)
+    local cleared_count = 0
+    for _, n in ipairs(amap.nodes) do if prog.cleared[n.id] then cleared_count = cleared_count + 1 end end
+    local pct_done = math.floor((cleared_count / math.max(1, #amap.nodes)) * 100 + 0.5)
+
+    local sel_node = ctx.selMapNodeId and arena_maps.get_node(prog.biomeId, ctx.selMapNodeId) or nil
+    if not sel_node then
+      sel_node = (prog.available[1] and arena_maps.get_node(prog.biomeId, prog.available[1]))
+        or (prog.currentNodeId and arena_maps.get_node(prog.biomeId, prog.currentNodeId))
+        or amap.nodes[1]
+      ctx.selMapNodeId = sel_node.id
+    end
+
+    draw_modal_title(amap.name .. "  ·  " .. cleared_count .. "/" .. #amap.nodes .. " (" .. pct_done .. "%)", mx, my + 6, mw)
+    -- Interactive 8-Realm progress bar across top
     for i, bid in ipairs(arena_maps.ARENA_ORDER) do
       local rm = arena_maps.MAPS[bid]
       local rx = mx + 24 + (i - 1) * 74
-      local done = prog.completedArenas and prog.completedArenas[bid]
+      local done = prog.completedArenas[bid]
       local act = (bid == prog.biomeId)
+      local can_jump = (ctx.state ~= nil) and (act or done or i == 1)
       ui_w.rect_bevel(rx, my + 30, 70, 18, act and P.gold or done and { 0.18, 0.45, 0.28, 1 } or { 0.14, 0.18, 0.28, 1 }, act and P.goldLight or P.plumDark, P.plumDark, P.plumDark)
       love.graphics.setColor(act and P.ink or P.textLight)
-      love.graphics.printf((rm and rm.short or bid):sub(1, 7), rx, my + 33, 70, "center")
+      love.graphics.printf((done and "*" or "") .. (rm and rm.short or bid):sub(1, 6), rx, my + 33, 70, "center")
+      if can_jump and not act then
+        ui_w.hitbox(ctx.ui, "wmr_" .. bid, rx, my + 30, 70, 18, function()
+          local saved_done = prog.completedArenas
+          ctx.state.preferredBiome = bid
+          ctx.state.arenaMap = arena_maps.create_progress(bid)
+          ctx.state.arenaMap.completedArenas = saved_done
+          ctx.state.activeMapNodeId = nil
+          ctx.state.activeMapWave = nil
+          ctx.selMapNodeId = ctx.state.arenaMap.available[1]
+          save.save_run(ctx.state.saveSlot, ctx.state)
+          audio.play("click")
+          notify("Entered " .. (rm and rm.name or bid) .. "!")
+        end)
+      end
     end
-    local map_x, map_y, map_w, map_h = mx + 24, my + 54, mw - 48, mh - 106
+    local map_x, map_y, map_w, map_h = mx + 24, my + 52, mw - 48, mh - 140
     local bg = hd.get_bg(prog.biomeId)
     if bg then hd.draw_cover(bg, map_x, map_y, map_w, map_h, 0.45) else love.graphics.setColor(0.1, 0.14, 0.22); love.graphics.rectangle("fill", map_x, map_y, map_w, map_h) end
-    -- Draw connecting roads
-    love.graphics.setLineWidth(3)
+    -- Road casing + colored active trail
     for _, n in ipairs(amap.nodes) do
       local nx, ny = map_x + (n.x / 100) * map_w, map_y + (n.y / 100) * map_h
       for _, nid in ipairs(n.next or {}) do
         local tn = arena_maps.get_node(prog.biomeId, nid)
         if tn then
-          love.graphics.setColor(prog.cleared[n.id] and { 0.29, 0.87, 0.50, 0.9 } or { 0.9, 0.86, 0.72, 0.5 })
-          love.graphics.line(nx, ny, map_x + (tn.x / 100) * map_w, map_y + (tn.y / 100) * map_h)
+          local tx, ty = map_x + (tn.x / 100) * map_w, map_y + (tn.y / 100) * map_h
+          love.graphics.setColor(0.04, 0.06, 0.10, 0.85)
+          love.graphics.setLineWidth(5); love.graphics.line(nx, ny, tx, ty)
+          local both_done = prog.cleared[n.id] and prog.cleared[nid]
+          local active_road = (prog.currentNodeId == n.id or prog.cleared[n.id]) and has(prog.available, nid)
+          love.graphics.setColor(both_done and { 0.29, 0.87, 0.50, 0.95 } or active_road and { 0.96, 0.81, 0.37, 0.95 } or { 0.80, 0.84, 0.90, 0.45 })
+          love.graphics.setLineWidth(2.5); love.graphics.line(nx, ny, tx, ty)
         end
       end
     end
+
+    local function activate_map_node(n)
+      if not ctx.state then notify("Start a run first!"); return end
+      local is_av = has(prog.available, n.id)
+      local is_cl = prog.cleared[n.id]
+      if not is_av then notify(is_cl and "Already cleared!" or "Clear previous node first!"); return end
+      if n.type == "shrine" then
+        for _, u in ipairs(ctx.state.units) do
+          u.bonusStats.maxHp = (u.bonusStats.maxHp or 0) + 15
+          u.currentHp = units_mod.compute_effective_stats(u, ctx.state.relics).maxHp
+        end
+        economy.add_bandages(ctx.state.economy, 1)
+        ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 1
+        ctx.meta.discoveredBandage = true; save.save_meta(ctx.meta)
+        arena_maps.mark_cleared(prog, n.id)
+        ctx.selMapNodeId = prog.available[1] or n.id
+        save.save_run(ctx.state.saveSlot, ctx.state)
+        audio.play("heal"); notify("Shrine: Full Heal +15 HP & +1 Bandage!")
+      elseif n.type == "treasure" then
+        ctx.state.economy.gold = ctx.state.economy.gold + 55
+        ctx.state.economy.wildTokens = (ctx.state.economy.wildTokens or 0) + 1
+        ctx.state.economy.essence = (ctx.state.economy.essence or 0) + 1
+        economy.add_bandages(ctx.state.economy, 2)
+        ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 2
+        ctx.meta.discoveredBandage = true; save.save_meta(ctx.meta)
+        arena_maps.mark_cleared(prog, n.id)
+        ctx.selMapNodeId = prog.available[1] or n.id
+        save.save_run(ctx.state.saveSlot, ctx.state)
+        audio.play("chest"); notify("Treasure: +55g, +1 Wild, +1E & +2 Bandages!")
+      elseif n.type == "shop" then
+        arena_maps.mark_cleared(prog, n.id)
+        local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
+        ctx.state.shopState = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"), { extraSlot = has(ctx.meta.unlocks, "shop_slot"), discountMult = has(ctx.meta.unlocks, "shop_discount") and 0.85 or 1.0 })
+        ctx.state.rngSnap = rsvc:snapshot()
+        save.save_run(ctx.state.saveSlot, ctx.state)
+        ctx.modal = { type = "shop", returnToMap = true }
+      else
+        -- Mark cleared ONLY when you WIN combat (not before!)
+        local wdef = arena_maps.build_wave(prog.biomeId, n.id)
+        ctx.state.preferredBiome = prog.biomeId
+        ctx.state.activeMapNodeId = n.id
+        ctx.state.activeMapWave = wdef
+        ctx.state.wave = wdef.wave
+        ctx.modal = nil
+        local active_sq = get_active_units()
+        dedupe_unit_positions(active_sq)
+        ctx.combatSim = run_mgr.create_combat(ctx.state, ctx.meta, { activeUnits = active_sq })
+        ctx.combatAccum = 0
+        save.save_run(ctx.state.saveSlot, ctx.state)
+        ctx.screen = "combat"
+        audio.set_track(wdef.isBoss and "boss" or "combat")
+        audio.play(wdef.isBoss and "boss" or "click")
+        notify(n.name .. " — Engaging!", 1.8)
+      end
+    end
+
     for _, n in ipairs(amap.nodes) do
       local nx, ny = map_x + (n.x / 100) * map_w, map_y + (n.y / 100) * map_h
       local is_av = has(prog.available, n.id)
       local is_cl = prog.cleared[n.id]
+      local is_sel = (sel_node.id == n.id)
+      local is_cur = (prog.currentNodeId == n.id)
       local col = arena_maps.NODE_COLORS[n.type] or P.gold
+      if is_sel then
+        love.graphics.setColor(P.goldLight)
+        love.graphics.circle("line", nx, ny, 18)
+      end
       love.graphics.setColor(is_cl and { 0.2, 0.7, 0.35 } or is_av and col or { 0.35, 0.38, 0.45 })
-      love.graphics.circle("fill", nx, ny, is_av and 14 or 11)
-      love.graphics.setColor(0.08, 0.06, 0.08)
-      love.graphics.setLineWidth(2); love.graphics.circle("line", nx, ny, is_av and 14 or 11)
-      love.graphics.setColor(1, 1, 1); love.graphics.printf(n.type:sub(1, 1):upper(), nx - 8, ny - 6, 16, "center")
-      love.graphics.setColor(0, 0, 0, 0.85); love.graphics.printf(n.name:sub(1, 12), nx - 47, ny + 15, 96, "center")
-      love.graphics.setColor(1, 0.96, 0.84, 0.98); love.graphics.printf(n.name:sub(1, 12), nx - 48, ny + 14, 96, "center")
-      ui_w.hitbox(ctx.ui, "mn_" .. n.id, nx - 16, ny - 16, 32, 32, function()
-        if not ctx.state then notify("Start a run first!"); return end
-        if not is_av then notify(is_cl and "Already cleared!" or "Unlock previous node first"); return end
-        if n.type == "shrine" then
-          for _, u in ipairs(ctx.state.units) do u.bonusStats.maxHp = (u.bonusStats.maxHp or 0) + 15; u.currentHp = 9999 end
-          economy.add_bandages(ctx.state.economy, 1)
-          ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 1
-          ctx.meta.discoveredBandage = true; save.save_meta(ctx.meta)
-          arena_maps.mark_cleared(prog, n.id); audio.play("heal"); notify("Shrine: Full Heal +15 HP & +1 Bandage!")
-        elseif n.type == "treasure" then
-          ctx.state.economy.gold = ctx.state.economy.gold + 55; ctx.state.economy.wildTokens = ctx.state.economy.wildTokens + 1
-          economy.add_bandages(ctx.state.economy, 2)
-          ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 2
-          ctx.meta.discoveredBandage = true; save.save_meta(ctx.meta)
-          arena_maps.mark_cleared(prog, n.id); audio.play("chest"); notify("Treasure: +55g, +1 Wild & +2 Bandages!")
-        elseif n.type == "shop" then
-          arena_maps.mark_cleared(prog, n.id)
-          if not ctx.state.shopState then
-            local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
-            ctx.state.shopState = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"), { extraSlot = has(ctx.meta.unlocks, "shop_slot"), discountMult = has(ctx.meta.unlocks, "shop_discount") and 0.85 or 1.0 })
-            ctx.state.rngSnap = rsvc:snapshot()
-          end
-          ctx.modal = { type = "shop" }
+      love.graphics.circle("fill", nx, ny, (n.type == "boss" or is_av) and 13 or 10)
+      love.graphics.setColor(is_cur and P.sky or { 0.08, 0.06, 0.08 })
+      love.graphics.setLineWidth(is_cur and 3 or 2); love.graphics.circle("line", nx, ny, (n.type == "boss" or is_av) and 13 or 10)
+      love.graphics.setColor(0.08, 0.06, 0.08); love.graphics.printf(n.type:sub(1, 1):upper(), nx - 8, ny - 6, 16, "center")
+      love.graphics.setColor(0, 0, 0, 0.85); love.graphics.printf(n.name:sub(1, 12), nx - 47, ny + 14, 96, "center")
+      love.graphics.setColor(is_av and P.goldLight or { 0.92, 0.90, 0.84 }); love.graphics.printf(n.name:sub(1, 12), nx - 48, ny + 13, 96, "center")
+      ui_w.hitbox(ctx.ui, "mn_" .. n.id, nx - 18, ny - 18, 36, 36, function()
+        if ctx.selMapNodeId == n.id and is_av then
+          activate_map_node(n)
         else
-          local wdef = arena_maps.build_wave(prog.biomeId, n.id)
-          arena_maps.mark_cleared(prog, n.id)
-          if n.type == "boss" then
-            prog.completedArenas = prog.completedArenas or {}
-            prog.completedArenas[prog.biomeId] = true
-          end
-          ctx.modal = nil
-          local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
-          ctx.combatSim = combat_mod.create_combat_sim(get_active_units(), wdef, ctx.state.relics, rsvc:stream("combat"), {
-            cores = ctx.state.cores,
-            metaUnlocks = ctx.meta.unlocks or {},
-            fateDebt = ctx.state.fateDebt,
-            equippedSword = ctx.meta.equippedSword,
-          })
-          ctx.state.rngSnap = rsvc:snapshot()
-          ctx.screen = "combat"
-          audio.set_track(wdef.isBoss and "boss" or "combat")
+          ctx.selMapNodeId = n.id
+          audio.play("click")
         end
       end)
     end
+
+    -- Bottom Inspector Bar with Node Details + Action Button + Next Realm
+    local iy = my + mh - 80
+    ui_w.rect_bevel(mx + 24, iy, mw - 48, 66, { 0.08, 0.12, 0.22, 0.96 }, P.gold, P.plumDark, P.plumDark)
+    local s_av = has(prog.available, sel_node.id)
+    local s_cl = prog.cleared[sel_node.id]
+    local s_col = arena_maps.NODE_COLORS[sel_node.type] or P.gold
+    love.graphics.setColor(s_col)
+    love.graphics.print(string.upper(sel_node.type) .. (s_cl and "  ·  CLEARED" or s_av and "  ·  READY" or "  ·  LOCKED") .. "   [" .. amap.rule .. "]", mx + 36, iy + 8)
+    love.graphics.setColor(P.goldLight)
+    love.graphics.print(sel_node.name .. "   —   " .. tostring(sel_node.reward or ""), mx + 36, iy + 27)
+    love.graphics.setColor(0.75, 0.82, 0.92)
+    love.graphics.print("Tap node to inspect · Tap ready node again (or button) to enter", mx + 36, iy + 46)
+
     if arena_done and next_biome and ctx.state then
       local nrm = arena_maps.MAPS[next_biome]
-      ui_w.button(ctx.ui, "wm_next", mx + 24, my + mh - 40, 210, 28, "NEXT: " .. string.upper(nrm and nrm.short or next_biome) .. " ->", { style = "gold", onClick = function()
+      ui_w.button(ctx.ui, "wm_next", mx + mw - 274, iy + 18, 152, 30, "NEXT: " .. string.upper(nrm and nrm.short or next_biome), { style = "gold", onClick = function()
         local done = prog.completedArenas or {}
         done[prog.biomeId] = true
         ctx.state.preferredBiome = next_biome
         ctx.state.arenaMap = arena_maps.create_progress(next_biome)
         ctx.state.arenaMap.completedArenas = done
+        ctx.state.activeMapNodeId = nil
+        ctx.state.activeMapWave = nil
         ctx.state.economy.gold = ctx.state.economy.gold + 40
         local new_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0)) + 25
         ctx.meta.embers = new_emb
         if ctx.account then ctx.account.embers = new_emb; accounts.save(ctx.account) end
         save.save_meta(ctx.meta)
+        ctx.selMapNodeId = ctx.state.arenaMap.available[1]
+        save.save_run(ctx.state.saveSlot, ctx.state)
         audio.play("jackpot"); notify("Entered " .. (nrm and nrm.name or next_biome) .. "! +40g · +25 Emb")
       end })
+    else
+      local cta = s_cl and "CLEARED" or (not s_av and "LOCKED") or (sel_node.type == "shrine" and "REST & HEAL") or (sel_node.type == "treasure" and "OPEN CHEST") or (sel_node.type == "shop" and "ENTER SHOP") or (sel_node.type == "boss" and "BOSS FIGHT") or "FIGHT"
+      ui_w.button(ctx.ui, "wm_go", mx + mw - 258, iy + 18, 132, 30, cta, { style = s_av and "gold" or "plum", disabled = not s_av, onClick = function() activate_map_node(sel_node) end })
     end
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 40, 96, 28, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 118, iy + 18, 84, 30, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "legal" then
     draw_modal_title("LongLast  ·  INFO & LEGAL", mx, my + 8, mw)
@@ -2338,16 +2489,20 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
   if ctx.emoteOpen then
     local acc = ctx.account or accounts.get_active()
-    ui_w.hitbox(ctx.ui, "em_bg", 268, 334, 444, 70, function() end)
-    ui_w.rect_bevel(272, 338, 434, 62, { 0.06, 0.09, 0.16, 0.98 }, P.gold, P.plumDark, P.gold)
-    ui_w.button(ctx.ui, "em_close", 682, 342, 20, 20, "X", { style = "crimson", onClick = function() ctx.emoteOpen = false; audio.play("click") end })
+    local tx0, ty0, tw0, th0 = 310, 288, 480, 108
+    ui_w.hitbox(ctx.ui, "em_bg", 0, 0, VW, VH, function() ctx.emoteOpen = false; audio.play("click") end)
+    ui_w.hitbox(ctx.ui, "em_panel", tx0, ty0, tw0, th0, function() end)
+    ui_w.rect_bevel(tx0, ty0, tw0, th0, { 0.06, 0.09, 0.16, 0.98 }, P.gold, P.plumDark, P.gold)
+    love.graphics.setColor(P.goldLight)
+    love.graphics.print("PICK EMOTE", tx0 + 14, ty0 + 8)
+    ui_w.button(ctx.ui, "em_close", tx0 + tw0 - 30, ty0 + 5, 22, 20, "X", { style = "crimson", onClick = function() ctx.emoteOpen = false; audio.play("click") end })
     for i, em in ipairs(emotes_data.EMOTES) do
       local col_i = (i - 1) % 5
       local row_i = math.floor((i - 1) / 5)
-      local ex = 278 + col_i * 80
-      local ey = 344 + row_i * 26
+      local ex = tx0 + 10 + col_i * 93
+      local ey = ty0 + 30 + row_i * 36
       local owned_em = (em.cost == 0) or accounts.owns(acc, em.id)
-      ui_w.button(ctx.ui, "em_" .. em.id, ex, ey, 76, 23, owned_em and em.label or (em.label .. "*"), { style = owned_em and "parch" or "plum", onClick = function()
+      ui_w.button(ctx.ui, "em_" .. em.id, ex, ey, 87, 30, owned_em and em.label or (em.label .. "*"), { style = owned_em and "parch" or "plum", onClick = function()
         if not owned_em then
           notify("Unlock " .. em.label .. " in Store!")
           return
@@ -2372,7 +2527,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
         local epx, epy = battle_view.cell_center(bx + 8, by + 8, bw - 16, bh - 16, ax, ay)
         battle_view.add_emote(ctx.bv, ax, ay, em, auid, epx, epy)
         audio.play_emote(em.id)
-        notify("Emote: " .. em.label, 1.2)
+        notify("Emote: " .. em.label, 1.6)
         ctx.emoteOpen = false
       end })
     end

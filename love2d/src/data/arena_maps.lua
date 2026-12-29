@@ -158,7 +158,19 @@ function M.create_progress(biome_id)
     cleared = {},
     available = { m.nodes[1].id },
     currentNodeId = nil,
+    completedArenas = {},
   }
+end
+
+function M.is_arena_cleared(prog)
+  if not prog then return false end
+  local m = M.MAPS[prog.biomeId] or M.MAPS.ancient_forest
+  for _, n in ipairs(m.nodes) do
+    if n.type == "boss" then
+      return prog.cleared and prog.cleared[n.id] == true or false
+    end
+  end
+  return false
 end
 
 function M.get_node(biome_id, node_id)
@@ -170,8 +182,11 @@ function M.get_node(biome_id, node_id)
 end
 
 function M.mark_cleared(prog, node_id)
-  local node = M.get_node(prog.biomeId, node_id)
+  if not prog then return prog end
+  local m = M.MAPS[prog.biomeId] or M.MAPS.ancient_forest
+  local node = M.get_node(m.id, node_id)
   if not node then return prog end
+  prog.cleared = prog.cleared or {}
   prog.cleared[node_id] = true
   prog.currentNodeId = node_id
   local next_av = {}
@@ -183,6 +198,11 @@ function M.mark_cleared(prog, node_id)
     end
   end
   prog.available = next_av
+  if node.type == "boss" then
+    prog.available = {}
+    prog.completedArenas = prog.completedArenas or {}
+    prog.completedArenas[m.id] = true
+  end
   return prog
 end
 
@@ -217,15 +237,17 @@ function M.build_wave(biome_id, node_id)
       { id = m.enemies[3] or m.enemies[1], row = 2, col = 4 },
     }
   end
+  local row_idx = math.floor((100 - (n.y or 50)) / 18)
+  local wave_num = math.max(1, m.startWave + math.min(2, math.floor(row_idx / 2)))
   return {
-    wave = m.startWave,
+    wave = wave_num,
     biome = m.id,
-    name = n.name,
+    name = (n.type == "elite" and "ELITE: " or "") .. n.name,
     isBoss = n.type == "boss",
     isJudgment = n.type == "boss",
-    scale = m.baseScale * (n.type == "boss" and 1.35 or n.type == "elite" and 1.18 or 1.0),
-    goldReward = n.type == "boss" and 95 or n.type == "elite" and 65 or 48,
-    rerollReward = n.type == "boss" and 2 or 1,
+    scale = m.baseScale * (n.type == "boss" and 1.35 or n.type == "elite" and 1.18 or (1.0 + row_idx * 0.06)),
+    goldReward = n.type == "boss" and 95 or n.type == "elite" and 65 or (40 + row_idx * 5),
+    rerollReward = n.type == "boss" and 2 or (n.type == "elite" and 1 or 0),
     spawns = spawns,
   }
 end

@@ -111,6 +111,9 @@ function M.new_run(opts, meta_state)
 end
 
 function M.current_wave_def(state)
+  if state.activeMapWave then
+    return state.activeMapWave
+  end
   if state.activeRivalWave then
     if state.preferredBiome and state.preferredBiome ~= "" then
       local copy = {}
@@ -470,7 +473,7 @@ function M.finish_combat(state, meta_state, sim)
     end
 
     local final_wave = (state.mode == "boss_rush") and 5 or #meta_data.WAVES
-    if not state.endless and state.wave >= final_wave then
+    if not state.endless and not state.activeMapNodeId and not state.returnToWorldMap and state.wave >= final_wave then
       local embers = 45 + state.wave * 6
       meta_state.runsPlayed = meta_state.runsPlayed + 1
       meta_state.wins = meta_state.wins + 1
@@ -490,7 +493,10 @@ function M.finish_combat(state, meta_state, sim)
     return { status = "reward" }
   else
     state.activeRivalWave = nil
-    if wdef.isJudgment or state.lives <= 1 then
+    local lost_on_map = state.activeMapNodeId ~= nil
+    if (wdef.isJudgment and not lost_on_map) or state.lives <= 1 then
+      state.activeMapNodeId = nil
+      state.activeMapWave = nil
       local embers = 12 + state.wave * 4
       state.lives = math.max(0, state.lives - 1)
       meta_state.runsPlayed = meta_state.runsPlayed + 1
@@ -501,6 +507,8 @@ function M.finish_combat(state, meta_state, sim)
       state.resultReason = "Defeated on Wave " .. state.wave .. " (+" .. embers .. " Embers)"
       return { status = "defeat", embers = embers }
     else
+      state.activeMapNodeId = nil
+      state.activeMapWave = nil
       state.lives = state.lives - 1
       state.economy.gold = state.economy.gold + math.floor(wdef.goldReward * 0.65)
       state.destinyMod = nil
@@ -529,8 +537,13 @@ function M.choose_reward(state, meta_state, choice)
   elseif choice.type == "unit_recruit" then M.summon_unit(state, meta_state, choice.id, "Reward") end
 
   local done_w = state.wave
-  state.wave = state.wave + 1
   state.rewardChoices = {}
+  if state.returnToWorldMap and state.arenaMap then
+    state.returnToWorldMap = false
+    save.save_run(state.saveSlot, state)
+    return { status = "world_map" }
+  end
+  state.wave = state.wave + 1
   local open_map = (done_w == 2 or done_w == 4 or done_w == 6 or done_w == 8 or done_w == 10 or (state.endless and done_w % 3 == 0))
   if open_map and state.mode ~= "boss_rush" then
     local rsvc = rng_mod.RngService.restore(state.rngSnap)

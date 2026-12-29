@@ -73,11 +73,13 @@ els.get('mClose').onclick();
 els.get('btnSettings').onclick();
 assert.ok(!els.get('modalHost').innerHTML.includes('data-acctab='), 'Settings modal must NOT contain Account tabs');
 assert.ok(!els.get('modalHost').innerHTML.includes('btnTestSfx'), 'Test button must be removed from Settings');
-els.get('togAllAudio').onclick();
-els.get('togAllAudio').onclick();
+assert.ok(!els.get('modalHost').innerHTML.includes('togAllAudio'), 'Turn All Audio button must be removed from Settings');
+assert.equal(typeof els.get('togSfx').onclick, 'function');
+assert.equal(typeof els.get('togMusic').onclick, 'function');
 els.get('togMusic').onclick();
 els.get('togSfx').onclick();
 els.get('togSfx').onclick();
+els.get('togMusic').onclick();
 els.get('btnOpenLegal').onclick();
 els.get('mClose').onclick();
 

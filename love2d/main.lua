@@ -60,19 +60,22 @@ function love.draw()
   love.graphics.pop()
 end
 
-function love.mousepressed(x, y, button)
+function love.mousepressed(x, y, button, istouch)
+  if istouch then return end
   local vx, vy = to_virtual(x, y)
   last_vx, last_vy = vx, vy
   app.mousepressed(vx, vy, button)
 end
 
-function love.mousemoved(x, y)
+function love.mousemoved(x, y, _, _, istouch)
+  if istouch then return end
   local vx, vy = to_virtual(x, y)
   last_vx, last_vy = vx, vy
   if app.mousemoved then app.mousemoved(vx, vy) end
 end
 
-function love.mousereleased(x, y, button)
+function love.mousereleased(x, y, button, istouch)
+  if istouch then return end
   local vx, vy = to_virtual(x, y)
   last_vx, last_vy = vx, vy
   if app.mousereleased then app.mousereleased(vx, vy, button) end
