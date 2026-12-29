@@ -94,6 +94,15 @@ const TRACKS = {
 };
 
 const BGM_URL = 'assets/audio/battle_theme.wav';
+const REAL_SFX_URLS = {
+  slash:    'assets/audio/sfx_sword_slash.wav',
+  clash:    'assets/audio/sfx_sword_clash.wav',
+  hit:      'assets/audio/sfx_heavy_hit.wav',
+  shield:   'assets/audio/sfx_shield_block.wav',
+  arrow:    'assets/audio/sfx_arrow_shot.wav',
+  fireball: 'assets/audio/sfx_fire_blast.wav',
+  crit:     'assets/audio/sfx_crit_slam.wav',
+};
 const BGM_MIX = {
   menu:   { vol: 0.50, rate: 1.00 },
   prep:   { vol: 0.34, rate: 0.98 },
@@ -125,6 +134,9 @@ class AudioManager {
     this._bgmEl = null;
     this._bgmFailed = false;
     this._bgmPending = false;
+    this._sfxBuffers = {};
+    this._sfxLoading = false;
+    this._sfxFallbackFailed = {};
     this._loadPrefs();
   }
 
@@ -201,6 +213,7 @@ class AudioManager {
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       this.status = this.ctx.state === 'running' ? 'active' : 'resuming';
       this._syncGains();
+      this._preloadRealSfx();
       if (this.musicEnabled && this._bgmPending) this.startMusic();
       return this.ctx;
     } catch {
@@ -607,10 +620,67 @@ class AudioManager {
     [290, 355, 430, 515, 610, 720].forEach((f, i) => this.tone(f, 0.032, 'triangle', 0.11, 0.06 + i * 0.055, f * 1.12));
     this.tone(195, 0.05, 'square', 0.12, 0.41, 110);
   }
+  _preloadRealSfx() {
+    if (this._sfxLoading || !this.ctx || typeof fetch !== 'function') return;
+    this._sfxLoading = true;
+    const ctxRef = this.ctx;
+    for (const [key, url] of Object.entries(REAL_SFX_URLS)) {
+      if (this._sfxBuffers[key]) continue;
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && ctxRef && typeof ctxRef.decodeAudioData === 'function' ? ctxRef.decodeAudioData(ab) : null))
+        .then((buf) => { if (buf) this._sfxBuffers[key] = buf; })
+        .catch(() => { /* fallback synth remains active */ });
+    }
+  }
+
+  _playRealSfx(key, gain = 0.88, pitchSpread = 0.06) {
+    if (!this.sfxEnabled || this.volume <= 0) return false;
+    const url = REAL_SFX_URLS[key];
+    if (!url) return false;
+    const ctx = this.unlock();
+    const buf = this._sfxBuffers[key];
+    if (ctx && this.sfxGain && buf && ctx.state === 'running') {
+      try {
+        const src = ctx.createBufferSource();
+        const g = ctx.createGain();
+        src.buffer = buf;
+        if (pitchSpread > 0) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitchSpread;
+        g.gain.value = gain;
+        src.connect(g);
+        g.connect(this.sfxGain);
+        this._activeOscs.add(src);
+        this._activeSfxOscs.add(src);
+        src.onended = () => { this._activeOscs.delete(src); this._activeSfxOscs.delete(src); };
+        src.start(0);
+        return true;
+      } catch { /* fall through */ }
+    }
+    if (typeof Audio !== 'undefined' && !this._sfxFallbackFailed[key]) {
+      try {
+        const el = new Audio(url);
+        el.volume = Math.max(0, Math.min(1, this.volume * gain));
+        if (pitchSpread > 0) el.playbackRate = 1 + (Math.random() * 2 - 1) * pitchSpread;
+        this._activeWavEls.add(el);
+        el.onended = () => this._activeWavEls.delete(el);
+        el.onerror = () => { this._sfxFallbackFailed[key] = true; this._activeWavEls.delete(el); };
+        el.play().catch(() => this._activeWavEls.delete(el));
+        return true;
+      } catch { /* fall through */ }
+    }
+    return false;
+  }
+
   slash() {
+    if (this._playRealSfx('slash', 0.85, 0.08)) return;
     this._noiseBurst(0.065, 0.13);
     this.tone(920, 0.055, 'sawtooth', 0.12, 0, 260);
     this.tone(1320, 0.035, 'triangle', 0.08, 0.01, 640);
+  }
+  clash() {
+    if (this._playRealSfx('clash', 0.86, 0.07)) return;
+    this._noiseBurst(0.055, 0.15);
+    this.tone(1480, 0.12, 'triangle', 0.14, 0, 1120);
   }
   reelStop()  { this.tone(215, 0.045, 'square', 0.12, 0, 105); }
   match()     { [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.17, 'triangle', 0.22, i * 0.05)); }
@@ -620,9 +690,16 @@ class AudioManager {
   buy()       { this.tone(620, 0.06, 'triangle', 0.18, 0, 740); this.tone(880, 0.11, 'triangle', 0.20, 0.06); }
   equip()     { this.tone(290, 0.07, 'square', 0.12, 0, 460); this.tone(520, 0.06, 'triangle', 0.15, 0.05); }
   absorb()    { this.tone(180, 0.22, 'sawtooth', 0.14, 0, 540); this.tone(480, 0.16, 'sine', 0.18, 0.12, 760); }
-  hit()       { this._noiseBurst(0.05, 0.09); this.tone(145, 0.055, 'square', 0.08, 0, 68); }
-  crit()      { this._noiseBurst(0.08, 0.14); this.tone(260, 0.08, 'sawtooth', 0.14, 0, 88); this.tone(820, 0.1, 'triangle', 0.14, 0.01, 460); }
+  hit() {
+    if (this._playRealSfx('hit', 0.86, 0.08)) return;
+    this._noiseBurst(0.05, 0.09); this.tone(145, 0.055, 'square', 0.08, 0, 68);
+  }
+  crit() {
+    if (this._playRealSfx('crit', 0.96, 0.04)) return;
+    this._noiseBurst(0.08, 0.14); this.tone(260, 0.08, 'sawtooth', 0.14, 0, 88); this.tone(820, 0.1, 'triangle', 0.14, 0.01, 460);
+  }
   fireball() {
+    if (this._playRealSfx('fireball', 0.92, 0.04)) return;
     // Layered roaring blaze: sub ignition boom + crackle burst + flame whoosh tail
     this._noiseBurst(0.28, 0.22, 0);
     this._noiseBurst(0.16, 0.18, 0.05);
@@ -631,8 +708,14 @@ class AudioManager {
     this.tone(620, 0.05, 'square', 0.05, 0.08, 220);
   }
   lightning() { this._noiseBurst(0.11, 0.18); this.tone(1180, 0.06, 'square', 0.10, 0, 260); this.tone(860, 0.08, 'square', 0.08, 0.05, 190); }
-  arrow()     { this.tone(920, 0.05, 'triangle', 0.09, 0, 340); }
-  shield()    { this.tone(440, 0.12, 'sine', 0.16, 0, 620); }
+  arrow() {
+    if (this._playRealSfx('arrow', 0.84, 0.06)) return;
+    this.tone(920, 0.05, 'triangle', 0.09, 0, 340);
+  }
+  shield() {
+    if (this._playRealSfx('shield', 0.86, 0.05)) return;
+    this.tone(440, 0.12, 'sine', 0.16, 0, 620);
+  }
   death()     { this._noiseBurst(0.14, 0.13); this.tone(160, 0.18, 'sawtooth', 0.10, 0, 55); }
   heal()      { this.tone(520, 0.11, 'sine', 0.14, 0, 680); this.tone(680, 0.14, 'sine', 0.14, 0.06, 860); }
   evolve()    { [330, 440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.24, 'sine', 0.22, i * 0.065)); }

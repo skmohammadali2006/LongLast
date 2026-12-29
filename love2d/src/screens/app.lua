@@ -391,7 +391,12 @@ local function drain_events()
     local px, py = battle_view.cell_center(bx, by, bw, bh, ev.x or 2, ev.y or 1)
     if ev.type == "slash" then
       battle_view.add_slash(ctx.bv, px, py, ev.dir or 1, ev.color or P.gold)
-      audio.play("slash")
+      ctx.sfxAlt = not ctx.sfxAlt
+      audio.play(ctx.sfxAlt and "clash" or "slash")
+    elseif ev.type == "arrow" then
+      audio.play("arrow")
+    elseif ev.type == "fire" then
+      audio.play("fireball")
     elseif ev.type == "dmg" then
       battle_view.popup(ctx.bv, px, py, ev.crit and (ev.amount .. "!!") or ("-" .. ev.amount), ev.crit and P.gold or ev.color, ev.crit)
       battle_view.add_fire(ctx.bv, px, py, 2.8)
@@ -401,7 +406,11 @@ local function drain_events()
         battle_view.add_lightning(ctx.bv, px, py - 10, px, py + 8, P.violet)
         battle_view.add_laser(ctx.bv, 310, py, px, py, P.crimson)
         audio.play("crit")
-      else audio.play("hit") end
+      elseif ev.blocked or ev.shielded then
+        audio.play("shield")
+      else
+        audio.play("hit")
+      end
     elseif ev.type == "heal" then
       battle_view.popup(ctx.bv, px, py, "+" .. ev.amount, P.jade, false)
       audio.play("heal")

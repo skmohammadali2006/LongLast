@@ -645,6 +645,7 @@ function applyDamage(sim, attacker, target, rawDmg, opts = {}, rng) {
     x: target.x,
     y: target.y,
     amount: dmg + absorbed,
+    shielded: absorbed > 0,
     color: label === 'CRIT' ? '#fde047' : isMagic ? '#c084fc' : ignoreArmor ? '#a855f7' : target.team === 'enemy' ? '#f8fafc' : '#fb7185',
     crit: label === 'CRIT',
   });
@@ -1095,6 +1096,8 @@ export function stepCombat(sim, rng, dt = DT) {
               : (actor.team === 'enemy' && (actor.archetype === 'Disruptor' || actor.archetype === 'Summoner' || actor.archetype === 'Healer')) ? 'hex'
                 : 'arrow';
           sim.projectiles.push({ fromX: actor.x, fromY: actor.y, toX: target.x, toY: target.y, color: actor.color, kind, life: 0.24, maxLife: 0.24 });
+          if (kind === 'arrow') sim.events.push({ type: 'arrow', x: actor.x, y: actor.y });
+          else if (actor.element === 'fire') sim.events.push({ type: 'fire', x: actor.x, y: actor.y });
         } else {
           actor.swingTimer = 0.28;
           actor.swingDir = actor.team === 'ally' ? 1 : -1;

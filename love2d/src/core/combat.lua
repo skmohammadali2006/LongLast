@@ -279,8 +279,10 @@ local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_cr
   end
 
   local left = dmg
+  local absorbed_amt = 0
   if defender.shield and defender.shield > 0 then
     local absorbed = math.min(defender.shield, left)
+    absorbed_amt = absorbed
     defender.shield = defender.shield - absorbed
     left = left - absorbed
   end
@@ -296,7 +298,7 @@ local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_cr
     end
   end
 
-  emit(sim, { type = "dmg", x = defender.x, y = defender.y, amount = dmg, crit = is_crit, color = color or { 1, 0.96, 0.72 } })
+  emit(sim, { type = "dmg", x = defender.x, y = defender.y, amount = dmg, crit = is_crit, shielded = absorbed_amt > 0, color = color or { 1, 0.96, 0.72 } })
 
   -- Thorn Crown reflection for frontline allies
   if defender.team == "ally" and defender.homeX >= 1 and attacker and attacker.alive and not is_magic and has_item(sim.relics, "thorn_crown") then
@@ -627,6 +629,8 @@ function M.step_combat(sim, rng, dt)
             fromX = u.x, fromY = u.y, toX = target.x, toY = target.y, life = 0.20,
             color = is_magic and { 0.72, 0.52, 0.98 } or { 0.98, 0.92, 0.56 },
           }
+          if u.element == "fire" then emit(sim, { type = "fire", x = u.x, y = u.y })
+          elseif not is_magic then emit(sim, { type = "arrow", x = u.x, y = u.y }) end
         else
           u.swingTimer = 0.28
           emit(sim, { type = "slash", x = (u.x + target.x) * 0.5, y = target.y, dir = 1, color = sim.swordColor or { 0.96, 0.81, 0.37 } })
@@ -706,6 +710,7 @@ function M.step_combat(sim, rng, dt)
             fromX = e.x, fromY = e.y, toX = target.x, toY = target.y, life = 0.20,
             color = { 0.96, 0.34, 0.34 },
           }
+          if e.archetype == "archer" then emit(sim, { type = "arrow", x = e.x, y = e.y }) end
         else
           e.swingTimer = 0.28
           emit(sim, { type = "slash", x = (e.x + target.x) * 0.5, y = target.y, dir = -1, color = { 0.98, 0.44, 0.52 } })

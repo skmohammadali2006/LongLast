@@ -4,7 +4,17 @@ local M = {}
 
 local sfx = {}
 local active_sfx = {}
-local MAX_SFX_VOICES = 12
+local MAX_SFX_VOICES = 14
+local REAL_SFX_PATHS = {
+  slash    = "assets/audio/sfx_sword_slash.wav",
+  clash    = "assets/audio/sfx_sword_clash.wav",
+  hit      = "assets/audio/sfx_heavy_hit.wav",
+  shield   = "assets/audio/sfx_shield_block.wav",
+  arrow    = "assets/audio/sfx_arrow_shot.wav",
+  fireball = "assets/audio/sfx_fire_blast.wav",
+  crit     = "assets/audio/sfx_crit_slam.wav",
+}
+local PITCH_JITTER = { slash = 0.08, clash = 0.07, hit = 0.08, arrow = 0.06, shield = 0.05 }
 local tracks = {}
 local main_bgm = nil
 local cur_track = "menu"
@@ -118,6 +128,18 @@ function M.init(settings)
   sfx.emote_ez     = make_tone({ { 440.00, 0.07, 0.28 }, { 740.00, 0.10, 0.30 }, { 980.00, 0.12, 0.28 } }, "sine")
   sfx.emote_cold   = make_tone({ { 987.77, 0.09, 0.24 }, { 1318.5, 0.09, 0.24 }, { 1661.2, 0.15, 0.24 } }, "sine")
   sfx.emote_rip    = make_tone({ { 329.63, 0.11, 0.28 }, { 311.13, 0.11, 0.28 }, { 246.94, 0.11, 0.28 }, { 196.00, 0.20, 0.30 } }, "triangle")
+  sfx.clash        = sfx.slash
+  sfx.shield       = sfx.heal
+  sfx.arrow        = sfx.slash
+
+  -- Override combat SFX with approved realistic stereo 44.1kHz Foley WAVs!
+  for key, path in pairs(REAL_SFX_PATHS) do
+    local ok_s, src_s = pcall(function()
+      if love.filesystem and love.filesystem.getInfo and not love.filesystem.getInfo(path) then return nil end
+      return love.audio.newSource(path, "static")
+    end)
+    if ok_s and src_s then sfx[key] = src_s end
+  end
 
   -- Load real studio-grade stereo battle soundtrack (streamed for near-zero RAM!)
   local ok_bgm, src_bgm = pcall(function()
@@ -240,7 +262,11 @@ function M.play(name)
   local ok, clone = pcall(function() return src:clone() end)
   if not ok or not clone then return end
   pcall(function()
-    clone:setVolume(state.masterVol * 0.72)
+    local jit = PITCH_JITTER[name]
+    if jit and clone.setPitch then
+      clone:setPitch(1 + (math.random() * 2 - 1) * jit)
+    end
+    clone:setVolume(state.masterVol * (REAL_SFX_PATHS[name] and 0.88 or 0.72))
     clone:play()
   end)
   active_sfx[#active_sfx + 1] = clone

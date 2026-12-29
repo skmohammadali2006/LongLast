@@ -1180,7 +1180,12 @@ function drainCombatEvents() {
     if (ev.type === 'slash') {
       const pt = battleRenderer.cellCenter(ev.x, ev.y);
       battleRenderer.spawnBurst(pt.x, pt.y, ev.color || '#f6cf5e', 7, 90);
-      audio.slash();
+      hitFxCounter++;
+      if (hitFxCounter % 2 === 0) audio.clash(); else audio.slash();
+    } else if (ev.type === 'arrow') {
+      audio.arrow();
+    } else if (ev.type === 'fire') {
+      audio.fireball();
     } else if (ev.type === 'dmg') {
       hitFxCounter++;
       battleRenderer.addPopup(ev.x, ev.y, ev.crit ? `${ev.amount}!!` : `-${ev.amount}`, ev.crit ? '#f6cf5e' : ev.color, ev.crit);
@@ -1189,7 +1194,9 @@ function drainCombatEvents() {
         battleRenderer.triggerShake(5);
         battleRenderer.addFireExplosion(ev.x, ev.y, 34);
         battleRenderer.addLightning(ev.x, Math.max(0, ev.y - 0.8), ev.x, ev.y, '#c084fc');
-        audio.lightning();
+        audio.crit();
+      } else if (ev.blocked || ev.shielded) {
+        audio.shield();
       } else {
         audio.hit();
       }
