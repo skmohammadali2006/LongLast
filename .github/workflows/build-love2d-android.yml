@@ -56,6 +56,14 @@ jobs:
               ("android-res/mipmap-xxxhdpi/ic_launcher.png", 192),
               ("android-res/mipmap-mdpi/love.png", 48),
               ("android-res/mipmap-hdpi/love.png", 72),
+              ("android-res/mipmap-xhdpi/love.png", 96),
+              ("android-res/mipmap-xxhdpi/love.png", 144),
+              ("android-res/mipmap-xxxhdpi/love.png", 192),
+              ("android-res/mipmap-mdpi/ic_launcher_round.png", 48),
+              ("android-res/mipmap-hdpi/ic_launcher_round.png", 72),
+              ("android-res/mipmap-xhdpi/ic_launcher_round.png", 96),
+              ("android-res/mipmap-xxhdpi/ic_launcher_round.png", 144),
+              ("android-res/mipmap-xxxhdpi/ic_launcher_round.png", 192),
           ]
           for path, sz in targets:
               os.makedirs(os.path.dirname(path), exist_ok=True)
