@@ -166,9 +166,11 @@ end
 
 function M.apply_volume()
   if not has_love_audio() then return end
+  -- Play main battle music ONLY on the home/menu screen (spin & active gameplay use their own SFX!)
+  local play_bgm = (cur_track == "menu") and state.musicEnabled and state.masterVol > 0
   local mix = BGM_MIX[cur_track] or BGM_MIX.menu
   if main_bgm then
-    if state.musicEnabled and state.masterVol > 0 then
+    if play_bgm then
       pcall(function()
         main_bgm:setVolume(state.masterVol * mix.vol)
         main_bgm:setPitch(mix.pitch)
@@ -183,7 +185,7 @@ function M.apply_volume()
     return
   end
   for name, src in pairs(tracks) do
-    if name == cur_track and state.musicEnabled and state.masterVol > 0 then
+    if name == cur_track and play_bgm then
       src:setVolume(state.masterVol * 0.45)
       if not src:isPlaying() then src:play() end
     else

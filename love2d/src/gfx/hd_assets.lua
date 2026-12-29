@@ -573,60 +573,55 @@ function M.draw_cover_fx(time, x, y, w, h)
   -- 1. Sorceress (supporting hero — calm golden staff & buffing hand aura)
   local sp = 0.58 + 0.42 * math.sin(time * 2.8)
   love.graphics.setColor(1.0, 0.78, 0.32, 0.16 * sp)
-  love.graphics.circle("fill", x + w * 0.052, y + h * 0.312, math.max(12, h * 0.042))
+  love.graphics.circle("fill", x + w * 0.056, y + h * 0.285, math.max(12, h * 0.042))
   love.graphics.setColor(1.0, 0.92, 0.58, 0.34 * sp)
-  love.graphics.circle("fill", x + w * 0.052, y + h * 0.312, math.max(5, h * 0.015))
+  love.graphics.circle("fill", x + w * 0.056, y + h * 0.285, math.max(5, h * 0.015))
   love.graphics.setColor(1.0, 0.84, 0.44, 0.18 * (0.62 + 0.38 * math.sin(time * 2.4 + 1.0)))
-  love.graphics.circle("fill", x + w * 0.191, y + h * 0.334, math.max(9, h * 0.028))
+  love.graphics.circle("fill", x + w * 0.175, y + h * 0.305, math.max(9, h * 0.028))
 
-  -- 2. Golden Knight (BIG aggressive centerpiece — fierce rune sword glint & visor spark)
+  -- 2. Golden Knight (BIG aggressive centerpiece — fierce rune sword glint & visor glint)
   local kf = (time * 0.52) % 1
-  local kx = x + w * (0.180 + kf * 0.190)
-  local ky = y + h * (0.630 + kf * 0.185)
+  local kx = x + w * (0.195 + kf * 0.180)
+  local ky = y + h * (0.625 + kf * 0.185)
   local ka = math.sin(kf * math.pi)
   love.graphics.setColor(1.0, 0.96, 0.76, 0.88 * ka)
   love.graphics.setLineWidth(2.6)
   love.graphics.line(kx - 6, ky + 5, kx + 6, ky - 5)
   love.graphics.setColor(1.0, 0.80, 0.24, 0.26 * (0.55 + 0.45 * math.sin(time * 3.8)))
-  love.graphics.circle("fill", x + w * 0.275, y + h * 0.722, math.max(14, h * 0.042))
-  love.graphics.setColor(1.0, 0.84, 0.36, 0.20 * (0.5 + 0.5 * math.sin(time * 4.4)))
-  love.graphics.circle("fill", x + w * 0.274, y + h * 0.365, math.max(7, h * 0.020))
+  love.graphics.circle("fill", x + w * 0.285, y + h * 0.720, math.max(14, h * 0.042))
+  love.graphics.setColor(1.0, 0.84, 0.36, 0.18 * (0.5 + 0.5 * math.sin(time * 4.4)))
+  love.graphics.circle("fill", x + w * 0.275, y + h * 0.285, math.max(7, h * 0.018))
 
-  -- 3. Elf Archer (supporting hero — calm steady cyan arrowhead shimmer)
-  local ap = 0.55 + 0.45 * math.sin(time * 3.2)
-  love.graphics.setColor(0.32, 0.86, 1.0, 0.26 * ap)
-  love.graphics.circle("fill", x + w * 0.486, y + h * 0.482, math.max(6, h * 0.017))
-  love.graphics.setColor(0.92, 0.99, 1.0, 0.68 * ap)
-  love.graphics.circle("fill", x + w * 0.486, y + h * 0.482, math.max(2.0, h * 0.0055))
+  -- 3. Elf Archer (supporting hero — calm subtle emerald/silver bow glint)
+  local ap = 0.55 + 0.45 * math.sin(time * 3.0)
+  love.graphics.setColor(0.32, 0.88, 0.62, 0.22 * ap)
+  love.graphics.circle("fill", x + w * 0.388, y + h * 0.435, math.max(6, h * 0.016))
 
-  -- 4. Siege Golem (BIG aggressive centerpiece — roaring chest furnace, eyes, hammer & fist)
+  -- 4. Siege Golem (BIG aggressive centerpiece — roaring chest furnace, eyes & shoulder hammer ember)
   local gp = 0.45 + 0.55 * math.sin(time * 3.4)
-  love.graphics.setColor(1.0, 0.48, 0.10, 0.32 * gp)
-  love.graphics.circle("fill", x + w * 0.708, y + h * 0.422, math.max(15, h * 0.048))
+  love.graphics.setColor(1.0, 0.48, 0.10, 0.34 * gp)
+  love.graphics.circle("fill", x + w * 0.732, y + h * 0.402, math.max(15, h * 0.048))
   love.graphics.setColor(1.0, 0.76, 0.22, 0.44 * gp)
-  love.graphics.circle("fill", x + w * 0.686, y + h * 0.258, math.max(5, h * 0.016))
+  love.graphics.circle("fill", x + w * 0.720, y + h * 0.245, math.max(5, h * 0.016))
   local hmp = 0.48 + 0.52 * math.sin(time * 3.9 + 0.8)
   love.graphics.setColor(1.0, 0.52, 0.12, 0.26 * hmp)
-  love.graphics.circle("fill", x + w * 0.822, y + h * 0.140, math.max(11, h * 0.032))
-  love.graphics.setColor(1.0, 0.44, 0.10, 0.24 * hmp)
-  love.graphics.circle("fill", x + w * 0.608, y + h * 0.562, math.max(9, h * 0.026))
+  love.graphics.circle("fill", x + w * 0.822, y + h * 0.145, math.max(11, h * 0.032))
 
   -- 5. Orc Raider (supporting guard — gentle molten battleaxe edge glow)
   local op = 0.58 + 0.42 * math.sin(time * 2.9 + 0.4)
   love.graphics.setColor(1.0, 0.52, 0.16, 0.18 * op)
-  love.graphics.circle("fill", x + w * 0.558, y + h * 0.692, math.max(8, h * 0.024))
+  love.graphics.circle("fill", x + w * 0.558, y + h * 0.618, math.max(8, h * 0.024))
 
-  -- 6. Shadow Necromancer (supporting caster — calm twin counter-rotating crimson-violet orbs)
-  for oi, pos in ipairs({ { 0.858, 0.432 }, { 0.958, 0.398 } }) do
-    local ox, oy = x + w * pos[1], y + h * pos[2]
-    local dir = (oi == 1) and 1 or -1
-    local np = 0.60 + 0.40 * math.sin(time * 2.6 + oi * 1.6)
-    love.graphics.setColor(0.94, 0.22, 0.50, 0.20 * np)
-    love.graphics.circle("fill", ox, oy, math.max(8, h * 0.024))
-    love.graphics.setColor(1.0, 0.62, 0.82, 0.46 * np)
+  -- 6. Shadow Necromancer (supporting caster — calm crimson-violet void orb)
+  do
+    local ox, oy = x + w * 0.922, y + h * 0.415
+    local np = 0.60 + 0.40 * math.sin(time * 2.6)
+    love.graphics.setColor(0.94, 0.22, 0.50, 0.22 * np)
+    love.graphics.circle("fill", ox, oy, math.max(9, h * 0.028))
+    love.graphics.setColor(1.0, 0.62, 0.82, 0.50 * np)
     for k = 0, 2 do
-      local ang = dir * time * 1.8 + (k / 3) * math.pi * 2
-      local rr = math.max(5, h * 0.017)
+      local ang = time * 1.9 + (k / 3) * math.pi * 2
+      local rr = math.max(5, h * 0.018)
       love.graphics.circle("fill", ox + math.cos(ang) * rr, oy + math.sin(ang) * rr, 1.4)
     end
   end
@@ -634,21 +629,21 @@ function M.draw_cover_fx(time, x, y, w, h)
   -- Subtle drifting castle rune sparks & tiny character embers
   for i = 0, 5 do
     local ang = time * 0.5 + (i / 6) * math.pi * 2
-    love.graphics.setColor(1.0, 0.92, 0.58, 0.48 + 0.34 * math.sin(time * 2.4 + i))
-    love.graphics.circle("fill", x + w * (0.545 + math.cos(ang) * 0.145), y + h * (0.088 + math.sin(ang) * 0.045), 1.5)
+    love.graphics.setColor(1.0, 0.92, 0.58, 0.46 + 0.32 * math.sin(time * 2.4 + i))
+    love.graphics.circle("fill", x + w * (0.535 + math.cos(ang) * 0.14), y + h * (0.058 + math.sin(ang) * 0.036), 1.4)
   end
   for _, m in ipairs(cover_motes) do
     local t = (time * 0.24 + m.phase * 0.17) % 1
     local fade = math.sin(t * math.pi)
     if m.kind == 0 then
-      love.graphics.setColor(1.0, 0.80, 0.34, 0.44 * fade)
-      love.graphics.circle("fill", x + w * (0.052 + math.sin(m.phase + t * 4) * 0.016), y + h * (0.31 - t * 0.11), m.r)
+      love.graphics.setColor(1.0, 0.80, 0.34, 0.42 * fade)
+      love.graphics.circle("fill", x + w * (0.056 + math.sin(m.phase + t * 4) * 0.015), y + h * (0.285 - t * 0.10), m.r)
     elseif m.kind == 1 then
-      love.graphics.setColor(1.0, 0.46, 0.14, 0.56 * fade)
-      love.graphics.circle("fill", x + w * (0.715 + math.sin(m.phase + t * 3) * 0.024), y + h * (0.42 - t * 0.18), m.r + 0.3)
+      love.graphics.setColor(1.0, 0.46, 0.14, 0.54 * fade)
+      love.graphics.circle("fill", x + w * (0.735 + math.sin(m.phase + t * 3) * 0.024), y + h * (0.40 - t * 0.17), m.r + 0.3)
     else
-      love.graphics.setColor(0.92, 0.28, 0.52, 0.38 * fade)
-      love.graphics.circle("fill", x + w * (0.908 + math.cos(m.phase + t * 4) * 0.042), y + h * (0.42 - t * 0.09), m.r)
+      love.graphics.setColor(0.92, 0.28, 0.52, 0.40 * fade)
+      love.graphics.circle("fill", x + w * (0.922 + math.cos(m.phase + t * 4) * 0.026), y + h * (0.415 - t * 0.09), m.r)
     end
   end
   love.graphics.setBlendMode("alpha")

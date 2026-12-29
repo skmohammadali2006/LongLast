@@ -1766,33 +1766,14 @@ function render() {
     const frameHex = (FRAME_COLORS.find((f) => f.id === (account.frameColor || 1)) || FRAME_COLORS[0]).hex;
     root.innerHTML = `
       <div class="title-screen">
-        <img class="title-cover-img" src="assets/cover_art.jpg" alt="LongLast Cover Art" />
+        <img class="title-cover-img" src="assets/cover_art.jpg" alt="LongLast Home Screen" />
         <canvas id="coverFxCanvas" class="title-cover-fx"></canvas>
-        <div class="title-vignette"></div>
-        <div class="title-top-bar">
-          <button id="btnAccount" class="title-chip-btn title-icon-btn" style="border-color:${frameHex};box-shadow:0 0 8px ${frameHex}66;" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;border-color:${frameHex};" ${hdImgAttr(account.avatar || 'vanguard')} alt="Account" /></button>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <button id="btnEmbersPill" class="title-chip-btn title-embers-btn" aria-label="Embers Wallet" title="Embers Wallet & Store">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <defs><linearGradient id="embGemG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff4b8"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs>
-                <polygon points="12,1.5 21,12 12,22.5 3,12" fill="url(#embGemG)" stroke="#451a03" stroke-width="1.6" stroke-linejoin="round"/>
-                <polygon points="12,1.5 12,12 3,12" fill="rgba(255,255,255,0.42)"/>
-                <circle cx="9.6" cy="8.2" r="1.4" fill="#fff"/>
-              </svg>
-              <span>${meta.embers || 0}</span>
-              <span class="emb-plus">+</span>
-            </button>
-            <button id="btnSettings" class="title-chip-btn title-icon-btn title-settings-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4" fill="rgba(255,226,138,0.22)"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
-          </div>
+        <div class="title-top-bar" style="pointer-events:none;padding:8px;">
+          <button id="btnAccount" class="title-chip-btn title-icon-btn" style="pointer-events:auto;width:50px;height:50px;min-width:50px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-width:2.5px;border-color:${frameHex};box-shadow:0 0 14px ${frameHex}99,0 4px 12px rgba(0,0,0,0.72);background:rgba(10,14,24,0.94);" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:42px;height:42px;border-radius:4px;border:1.5px solid ${frameHex};object-fit:cover;" ${hdImgAttr(account.avatar || 'vanguard')} alt="Account" /></button>
         </div>
-        <div class="title-overlay">
-          <div class="title-emblem">
-            <h1 class="title-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></h1>
-          </div>
-          <div class="hero-menu-stack">
-            <span class="hero-play-wrap"><button id="btnPlay" class="hero-play-btn"><span>PLAY</span><span class="cod-chev">▸</span></button></span>
-          </div>
-        </div>
+        <button id="btnEmbersPill" aria-label="Embers Wallet" title="Embers Wallet & Store" style="position:absolute;left:83.5%;top:1.5%;width:11.5%;height:8.2%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
+        <button id="btnSettings" aria-label="Settings" title="Settings" style="position:absolute;left:95.2%;top:1.5%;width:4.2%;height:8.2%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
+        <button id="btnPlay" aria-label="Play" title="Play" style="position:absolute;left:79.0%;top:85.5%;width:19.5%;height:11.0%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
       </div>
       <div id="modalHost"></div>
     `;
@@ -2581,7 +2562,7 @@ function renderModal() {
       [10, 'starlight_nexus', 'Starlight Nexus', 'assets/bg_starlight.jpg'],
     ];
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:640px;">
-      <h2>Start Game</h2>
+      <h2>Start Battle</h2>
       <div class="muted" style="margin-bottom:4px;">Solo / Infinite / Multiplayer Mode</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:8px;">
         ${modes.map(([id, lbl]) => `<button class="btn-xs ${id === menuMode ? 'btn-active' : 'btn-parch'}" data-rmode="${id}">${lbl}</button>`).join('')}
@@ -2601,7 +2582,7 @@ function renderModal() {
       <div class="modal-btns">
         <button id="btnChallengeCode" class="btn-sky">Army Code</button>
         <button id="mClose" class="btn-parch">Back</button>
-        <button id="btnStartNow" class="btn-spin" style="min-width:130px;">${menuMode === 'mp_hotseat' ? 'START 2P' : 'START RUN'}</button>
+        <button id="btnStartNow" class="btn-spin" style="min-width:130px;">${menuMode === 'mp_hotseat' ? 'START 2P' : 'START BATTLE'}</button>
       </div>
     </div></div>`;
     host.querySelectorAll('[data-rmode]').forEach((b) => { b.onclick = () => { menuMode = b.getAttribute('data-rmode'); audio.tab(); renderModal(); }; });

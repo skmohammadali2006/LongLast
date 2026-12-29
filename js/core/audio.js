@@ -508,6 +508,11 @@ class AudioManager {
     if (!TRACKS[name]) return;
     this.track = name;
     this._musicStep = 0;
+    // Play main battle music ONLY on the home/menu screen (gameplay & spin use their own audio!).
+    if (name !== 'menu') {
+      this.stopMusic();
+      return;
+    }
     if (this._bgmEl && !this._bgmFailed) {
       this._applyBgmMix();
       if (this.musicEnabled && this.volume > 0 && this._bgmEl.paused) {
@@ -522,7 +527,7 @@ class AudioManager {
   }
 
   _playMusicStep() {
-    if (!this.musicEnabled) return;
+    if (!this.musicEnabled || this.track !== 'menu') return;
     const ctx = this.unlock();
     if (!ctx || !this.musicGain || ctx.state !== 'running') return;
     const tr = TRACKS[this.track] || TRACKS.menu;
@@ -540,6 +545,10 @@ class AudioManager {
 
   startMusic() {
     if (!this.musicEnabled || this.volume <= 0) return;
+    if (this.track !== 'menu') {
+      this.stopMusic();
+      return;
+    }
     const bgm = this._ensureBgm();
     if (bgm && !this._bgmFailed) {
       this._applyBgmMix();

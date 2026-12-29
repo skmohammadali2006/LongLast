@@ -1390,7 +1390,7 @@ local function draw_modal(fx, fy, fw, fh)
     ui_w.button(ctx.ui, "p_for", mx + 210, my + 262, 220, 38, "FORFEIT RUN", { style = "crimson", onClick = function() save.clear_run(ctx.state.saveSlot); ctx.state.result = "defeat"; ctx.state.resultReason = "Run forfeited."; ctx.modal = nil; ctx.paused = false; ctx.screen = "results" end })
 
   elseif m.type == "run_select" then
-    draw_modal_title("START GAME", mx, my + 8, mw)
+    draw_modal_title("START BATTLE", mx, my + 8, mw)
     local modes = { { "campaign", "Solo" }, { "infinite", "Infinite" }, { "mp_hotseat", "2P Duel" }, { "boss_rush", "Bosses" }, { "daily", "Daily" }, { "lab", "Lab" } }
     for i, md in ipairs(modes) do
       ui_w.button(ctx.ui, "rs_m_" .. md[1], mx + 20 + (i - 1) * 100, my + 42, 96, 28, md[2], { active = ctx.menuMode == md[1], style = "parch", onClick = function() ctx.menuMode = md[1]; audio.play("click") end })
@@ -1426,7 +1426,7 @@ local function draw_modal(fx, fy, fw, fh)
     end
     ui_w.button(ctx.ui, "rs_code", mx + 144, my + mh - 44, 128, 32, "Army Code", { style = "sky", onClick = function() ctx.modal = { type = "mp_code" }; audio.play("click") end })
     ui_w.button(ctx.ui, "rs_back", mx + 24, my + mh - 44, 110, 32, "Back", { style = "parch", onClick = function() ctx.modal = nil end })
-    ui_w.button(ctx.ui, "rs_go", mx + mw - 184, my + mh - 44, 160, 32, ctx.menuMode == "mp_hotseat" and "START 2P" or "START RUN", { style = "gold", onClick = start_new_run })
+    ui_w.button(ctx.ui, "rs_go", mx + mw - 184, my + mh - 44, 160, 32, ctx.menuMode == "mp_hotseat" and "START 2P" or "START BATTLE", { style = "gold", onClick = start_new_run })
 
   elseif m.type == "mp_code" then
     love.graphics.printf("ASYNC ARMY CODE CHALLENGE", mx, my + 14, mw, "center")
@@ -2259,7 +2259,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
     else
       battle_view.draw(ctx.bv, ctx.ui, fx, fy, fw, fh, { mode = "title", units = ctx.previewUnits, waveDef = director.get_wave_def(4, "campaign"), biomeId = "ancient_forest" })
     end
-    love.graphics.setColor(0, 0, 0, ctx.screen == "results" and 0.48 or 0.22)
+    love.graphics.setColor(0, 0, 0, ctx.screen == "results" and 0.48 or 0.04)
     love.graphics.rectangle("fill", fx, fy, fw, fh)
 
     if ctx.screen == "results" then
@@ -2274,103 +2274,30 @@ function M.draw(mx, my, fx, fy, fw, fh)
       ui_w.button(ctx.ui, "res_ag", VW / 2 - 120, 276, 240, 38, "PLAY AGAIN", { style = "gold", onClick = start_new_run })
       ui_w.button(ctx.ui, "res_mn", VW / 2 - 120, 328, 240, 34, "MAIN MENU", { style = "parch", onClick = function() ctx.screen = "menu" end })
     else
-      -- Outer edge-to-edge gold border matching fullscreen viewport
-      love.graphics.setColor(0.83, 0.65, 0.29, 0.92)
-      love.graphics.setLineWidth(3)
-      love.graphics.rectangle("line", fx + 1.5, fy + 1.5, fw - 3, fh - 3)
-
-      -- Top Bar: Square Avatar button (Account ONLY!) + Embers + Gear icon (Settings ONLY!)
+      -- Top-left enlarged LIVE Account avatar button (hides tiny corner icon & is easy to see/tap!)
       local acc = ctx.account or accounts.get_active()
       local fcols = {
         { 0.90, 0.72, 0.28 }, { 0.22, 0.80, 0.98 }, { 0.94, 0.32, 0.36 },
         { 0.30, 0.86, 0.50 }, { 0.74, 0.48, 0.98 }, { 0.82, 0.86, 0.92 },
       }
       local afc = fcols[acc.frameColor or 1] or th.accent
-      ui_w.rect_bevel(fx + 14, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, afc, P.plumDark, afc)
+      love.graphics.setColor(0, 0, 0, 0.58)
+      love.graphics.rectangle("fill", fx + 8, fy + 8, 54, 52, 5, 5)
+      ui_w.rect_bevel(fx + 10, fy + 10, 50, 48, { 0.06, 0.09, 0.14, 0.96 }, afc, P.plumDark, afc)
       do
         local av_sp = hd.get_avatar(acc.avatar)
         if av_sp then
-          local af = 24 / math.max(av_sp.w, av_sp.h)
+          local af = 40 / math.max(av_sp.w, av_sp.h)
           love.graphics.setColor(1, 1, 1)
-          love.graphics.draw(av_sp.img, av_sp.quad, fx + 30 - av_sp.w * af / 2, fy + 27 - av_sp.h * af / 2, 0, af, af)
+          love.graphics.draw(av_sp.img, av_sp.quad, fx + 35 - av_sp.w * af / 2, fy + 34 - av_sp.h * af / 2, 0, af, af)
         end
       end
-      ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 32, 30, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
-      -- 1000x Enhanced Molten-Gold Obsidian Embers Pill Button with Faceted Crystal & Shimmer Sweep!
-      do
-        local ex, ey, ew, eh = fx + fw - 156, fy + 10, 100, 34
-        local glow = 0.55 + 0.45 * math.sin(ctx.bv.time * 3.2)
-        love.graphics.setBlendMode("add")
-        love.graphics.setColor(0.98, 0.58, 0.14, 0.24 * glow)
-        love.graphics.rectangle("fill", ex - 3, ey - 3, ew + 6, eh + 6, 17, 17)
-        love.graphics.setBlendMode("alpha")
-        love.graphics.setColor(0.98, 0.76, 0.28, 1)
-        love.graphics.rectangle("fill", ex - 2, ey - 2, ew + 4, eh + 4, 17, 17)
-        love.graphics.setColor(0.10, 0.08, 0.12, 0.96)
-        love.graphics.rectangle("fill", ex, ey, ew, eh, 16, 16)
-        love.graphics.setColor(0.28, 0.17, 0.08, 0.85)
-        love.graphics.rectangle("fill", ex + 2, ey + 2, ew - 4, eh * 0.48, 12, 12)
-        love.graphics.setColor(1.0, 0.92, 0.62, 0.35)
-        love.graphics.setLineWidth(1)
-        love.graphics.rectangle("line", ex + 2, ey + 2, ew - 4, eh - 4, 14, 14)
-        hd.draw_ember_gem(ex + 17, ey + eh / 2, 7.5, ctx.bv.time)
-        love.graphics.setColor(1.0, 0.95, 0.76, 1)
-        love.graphics.printf(tostring(ctx.meta.embers or 0), ex + 26, ey + 10, 48, "center")
-        love.graphics.setColor(0.98, 0.74, 0.22, 1)
-        love.graphics.circle("fill", ex + ew - 14, ey + eh / 2, 8.5)
-        love.graphics.setColor(0.12, 0.06, 0.02, 1)
-        love.graphics.printf("+", ex + ew - 22, ey + eh / 2 - 7, 16, "center")
-        ui_w.hitbox(ctx.ui, "t_emb", ex, ey, ew, eh, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
-      end
-      -- Enhanced Double-Beveled Sapphire & Brass Settings Gear Button
-      ui_w.rect_bevel(fx + fw - 48, fy + 11, 34, 32, { 0.09, 0.14, 0.24, 0.94 }, { 0.92, 0.74, 0.30, 1 }, P.plumDark, { 0.96, 0.80, 0.38, 1 })
-      love.graphics.setColor(0.24, 0.44, 0.68, 0.35); love.graphics.rectangle("fill", fx + fw - 44, fy + 15, 26, 12)
-      hd.draw_gear_icon(fx + fw - 31, fy + 27, 8.5, { 1.0, 0.92, 0.68, 1 })
-      ui_w.hitbox(ctx.ui, "t_set", fx + fw - 48, fy + 11, 34, 32, function() ctx.modal = { type = "settings" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_acc", fx + 8, fy + 8, 54, 52, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
 
-      -- Title Emblem (yellow-orange LongLast wordmark; crest logo is used as app icon only)
-      hd.draw_longlast_logo(0, 92, VW, ctx.bv.time, "title")
-
-      -- COD-Style Tactical Chamfered PLAY Button (bottom-right & 20% shorter: 224x50!)
-      local play_w, play_h = 224, 50
-      local play_x = fx + fw - play_w - 28
-      local play_y = fy + fh - play_h - 24
-      local ch = 13
-      -- Ambient drop shadow & warm tactical amber glow
-      love.graphics.setColor(0, 0, 0, 0.62)
-      love.graphics.polygon("fill", play_x + ch + 3, play_y + 5, play_x + play_w + 3, play_y + 5, play_x + play_w + 3, play_y + play_h - ch + 5, play_x + play_w - ch + 3, play_y + play_h + 5, play_x + 3, play_y + play_h + 5, play_x + 3, play_y + ch + 5)
-      love.graphics.setBlendMode("add")
-      love.graphics.setColor(1.0, 0.64, 0.12, 0.22 + 0.08 * math.sin(ctx.bv.time * 3.5))
-      love.graphics.polygon("fill", play_x + ch - 2, play_y - 2, play_x + play_w + 2, play_y - 2, play_x + play_w + 2, play_y + play_h - ch + 2, play_x + play_w - ch + 2, play_y + play_h + 2, play_x - 2, play_y + play_h + 2, play_x - 2, play_y + ch - 2)
-      love.graphics.setBlendMode("alpha")
-      -- Bold COD amber-to-tactical-orange fill
-      love.graphics.setColor(0.98, 0.68, 0.08, 1)
-      love.graphics.polygon("fill", play_x + ch, play_y, play_x + play_w, play_y, play_x + play_w, play_y + play_h - ch, play_x + play_w - ch, play_y + play_h, play_x, play_y + play_h, play_x, play_y + ch)
-      -- Upper brushed sheen strip
-      love.graphics.setColor(1.0, 0.92, 0.42, 0.55)
-      love.graphics.polygon("fill", play_x + ch, play_y, play_x + play_w, play_y, play_x + play_w, play_y + play_h * 0.44, play_x, play_y + play_h * 0.44, play_x, play_y + ch)
-      -- Crisp left vertical tactical accent stripe & top-right notched bar
-      love.graphics.setColor(1.0, 0.96, 0.72, 0.92)
-      love.graphics.polygon("fill", play_x, play_y + ch, play_x + 7, play_y + ch - 5, play_x + 7, play_y + play_h, play_x, play_y + play_h)
-      love.graphics.setColor(0.08, 0.05, 0.02, 0.55)
-      love.graphics.rectangle("fill", play_x + play_w - 28, play_y + 5, 18, 3)
-      -- Metallic crisp outline
-      love.graphics.setColor(1.0, 0.95, 0.72, 0.85)
-      love.graphics.setLineWidth(1.8)
-      love.graphics.polygon("line", play_x + ch, play_y, play_x + play_w, play_y, play_x + play_w, play_y + play_h - ch, play_x + play_w - ch, play_y + play_h, play_x, play_y + play_h, play_x, play_y + ch)
-      love.graphics.setLineWidth(1)
-      ui_w.hitbox(ctx.ui, "btn_play", play_x, play_y, play_w, play_h, function() ctx.modal = { type = "run_select" }; audio.play("click") end)
-      do
-        local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
-        local pf = hd.get_play_font()
-        if pf and love.graphics.setFont then love.graphics.setFont(pf) end
-        local py_off = pf and pf.getHeight and math.floor((play_h - pf:getHeight()) / 2) - 1 or 10
-        love.graphics.setColor(1.0, 0.96, 0.76, 0.55)
-        love.graphics.printf("PLAY  >", play_x + 1, play_y + py_off + 1, play_w, "center")
-        love.graphics.setColor(0.09, 0.06, 0.02, 0.98)
-        love.graphics.printf("PLAY  >", play_x, play_y + py_off, play_w, "center")
-        if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
-      end
+      -- Clean transparent hitboxes aligned directly to the uploaded homepage artwork's Embers, Settings & PLAY > controls
+      ui_w.hitbox(ctx.ui, "t_emb", fx + fw * 0.835, fy + fh * 0.015, fw * 0.115, fh * 0.082, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.952, fy + fh * 0.015, fw * 0.045, fh * 0.082, function() ctx.modal = { type = "settings" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.790, fy + fh * 0.855, fw * 0.195, fh * 0.110, function() ctx.modal = { type = "run_select" }; audio.play("click") end)
     end
     draw_modal(fx, fy, fw, fh)
     return
