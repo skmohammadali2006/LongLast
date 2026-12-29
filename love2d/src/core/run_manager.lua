@@ -111,8 +111,16 @@ function M.new_run(opts, meta_state)
 end
 
 function M.current_wave_def(state)
-  if state.activeRivalWave then return state.activeRivalWave end
-  return director.get_wave_def(state.wave, state.mode)
+  if state.activeRivalWave then
+    if state.preferredBiome and state.preferredBiome ~= "" then
+      local copy = {}
+      for k, v in pairs(state.activeRivalWave) do copy[k] = v end
+      copy.biome = state.preferredBiome
+      return copy
+    end
+    return state.activeRivalWave
+  end
+  return director.get_wave_def(state.wave, state.mode, state.preferredBiome)
 end
 
 local function find_free_cell(units, pref_col)
@@ -199,15 +207,19 @@ local function resolve_eval(state, meta_state, eval, source)
     if w.kind == "jackpot" then
       state.stats.jackpots = state.stats.jackpots + 1
       state.economy.gold = state.economy.gold + 65
+      state.economy.gems = (state.economy.gems or 0) + 2
+      state.economy.coins = (state.economy.coins or 0) + 2
       state.economy.rerolls = state.economy.rerolls + 1
       local u = M.summon_unit(state, meta_state, srng:pick(content.UNIT_ORDER), "Jackpot", true)
       if u then spawned[#spawned + 1] = u end
-      log_msg(state, "JACKPOT! +65g, +1R, ADV Unit!")
+      log_msg(state, "JACKPOT! +65g, +2 Gems, +2 Coins, ADV Unit!")
     elseif w.kind == "treasure" then
       state.economy.gold = state.economy.gold + 38
+      state.economy.coins = (state.economy.coins or 0) + 2
       state.economy.rerolls = state.economy.rerolls + 1
-      log_msg(state, "Coins ×3: +38g & +1 Reroll!")
+      log_msg(state, "Coins ×3: +38g, +2 Valor Coins & +1R!")
     elseif w.kind == "unit" and w.unitId then
+      state.economy.coins = (state.economy.coins or 0) + 1
       local dup = false
       for _, u in ipairs(state.units) do if u.baseId == w.unitId then dup = true; break end end
       local u = M.summon_unit(state, meta_state, w.unitId, source)
@@ -405,6 +417,8 @@ function M.finish_combat(state, meta_state, sim)
     local dividend = contains(meta_state.unlocks, "lucky_dividend") and 12 or 0
     state.economy.gold = state.economy.gold + wdef.goldReward + gilded + dividend
     state.economy.essence = (state.economy.essence or 0) + (wdef.isBoss and 2 or 1)
+    state.economy.gems = (state.economy.gems or 0) + (wdef.isBoss and 3 or (state.wave % 2 == 0 and 1 or 0))
+    state.economy.coins = (state.economy.coins or 0) + (wdef.isBoss and 4 or 2)
     state.economy.rotates = math.max(1, state.economy.rotates or 0)
     state.economy.rerolls = state.economy.rerolls + (wdef.rerollReward or 1)
     if contains(state.cores, "chrono_core") then state.economy.rerolls = state.economy.rerolls + 1 end
@@ -548,7 +562,7 @@ function M.resolve_map_node(state, meta_state, node_id)
     end
   elseif node_id == "nest" then
     local rival = mrng:pick(meta_data.RIVALS)
-    state.activeRivalWave = director.build_rival_wave(rival.id, state.wave)
+    state.activeRivalWave = director.build_rival_wave(rival.id, state.wave, state.preferredBiome)
     state.fateDebt = state.fateDebt + 0.14
     state.mapChoices = {}
     state.rngSnap = rsvc:snapshot()
@@ -569,6 +583,64 @@ function M.resolve_map_node(state, meta_state, node_id)
   log_msg(state, msg)
   save.save_run(state.saveSlot, state)
   return { status = "prep", msg = msg }
+end
+
+-- Astral Gems Exchange (Bosses & Jackpots -> Evolution Boost / Vault Chest)
+function M.exchange_gems(state, meta_state, action)
+  if action == "evo_boost" then
+    local cand = nil
+    for _, u in ipairs(state.units or {}) do
+      if not u.evolutionId and not u.readyToEvolve then cand = u; break end
+    end
+    if not cand then return { ok = false, reason = "All units ready or evolved." } end
+    if not economy.spend_gems(state.economy, 3) then return { ok = false, reason = "Need 3 Astral Gems." } end
+    cand.readyToEvolve = true
+    log_msg(state, "Gem Transmute: " .. cand.name .. " ready to Evolve!")
+    return { ok = true, msg = cand.name .. " is ready to Evolve!" }
+  elseif action == "vault_chest" then
+    if not economy.spend_gems(state.economy, 5) then return { ok = false, reason = "Need 5 Astral Gems." } end
+    local rsvc = rng_mod.RngService.restore(state.rngSnap)
+    local rrng = rsvc:stream("rewards")
+    local avail = {}
+    for cid in pairs(items.CORES) do if not contains(state.cores, cid) then avail[#avail + 1] = cid end end
+    if #avail > 0 then
+      local cid = rrng:pick(avail)
+      state.cores[#state.cores + 1] = cid
+      add_unique(meta_state.discoveredCores, cid)
+      state.rngSnap = rsvc:snapshot()
+      return { ok = true, msg = "Gem Vault: " .. items.CORES[cid].name .. "!" }
+    end
+    state.economy.gold = state.economy.gold + 90
+    state.rngSnap = rsvc:snapshot()
+    return { ok = true, msg = "Gem Vault: +90 Gold!" }
+  end
+  return { ok = false, reason = "Unknown action." }
+end
+
+-- Valor Coins Exchange (Match-3 & Wave Clears -> War Tonic / Squad Heal / Command Banner)
+function M.exchange_coins(state, action)
+  if action == "heal_all" then
+    if not economy.spend_coins(state.economy, 3) then return { ok = false, reason = "Need 3 Valor Coins." } end
+    for _, u in ipairs(state.units or {}) do
+      u.currentHp = units_mod.compute_effective_stats(u, state.relics).maxHp
+    end
+    return { ok = true, msg = "Squad healed to 100% HP!" }
+  elseif action == "tonic" then
+    if not economy.spend_coins(state.economy, 4) then return { ok = false, reason = "Need 4 Valor Coins." } end
+    for _, u in ipairs(state.units or {}) do
+      u.bonusStats.maxHp = (u.bonusStats.maxHp or 0) + 24
+      u.bonusStats.attack = (u.bonusStats.attack or 0) + 6
+      u.bonusStats.magicPower = (u.bonusStats.magicPower or 0) + 6
+      u.currentHp = units_mod.compute_effective_stats(u, state.relics).maxHp
+    end
+    return { ok = true, msg = "War Tonic: Squad +24 HP & +6 ATK/MAG!" }
+  elseif action == "cap_banner" then
+    if (state.armyCap or 6) >= 9 then return { ok = false, reason = "Army Cap already max (9)." } end
+    if not economy.spend_coins(state.economy, 8) then return { ok = false, reason = "Need 8 Valor Coins." } end
+    state.armyCap = math.min(9, (state.armyCap or 6) + 1)
+    return { ok = true, msg = "Command Banner: Army Cap +1!" }
+  end
+  return { ok = false, reason = "Unknown action." }
 end
 
 return M

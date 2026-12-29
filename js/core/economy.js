@@ -7,6 +7,8 @@ export function createEconomy() {
   return {
     gold: COMMANDER.startingGold,
     essence: 2, // Secondary currency for Shop rerolls
+    gems: 2,    // Astral Gems: Bosses / Jackpots -> Evolution Boost & Vault Chest
+    coins: 3,   // Valor Coins: Match-3 / High Ranks -> War Tonic, Squad Heal & Army Cap
     nudges: 1,  // Manual reel nudge charges
     rerolls: COMMANDER.startingRerolls,
     wildTokens: COMMANDER.startingWildTokens,
@@ -45,6 +47,24 @@ export function spendGold(economy, amount) {
   if (!Number.isFinite(amt) || amt < 0) return false;
   if ((Number(economy.gold) || 0) < amt) return false;
   economy.gold -= amt;
+  return true;
+}
+
+export function spendGems(economy, amount) {
+  const amt = Math.floor(Number(amount));
+  if (!Number.isFinite(amt) || amt < 0) return false;
+  const bal = Math.max(0, Math.floor(Number(economy.gems) || 0));
+  if (bal < amt) return false;
+  economy.gems = bal - amt;
+  return true;
+}
+
+export function spendCoins(economy, amount) {
+  const amt = Math.floor(Number(amount));
+  if (!Number.isFinite(amt) || amt < 0) return false;
+  const bal = Math.max(0, Math.floor(Number(economy.coins) || 0));
+  if (bal < amt) return false;
+  economy.coins = bal - amt;
   return true;
 }
 

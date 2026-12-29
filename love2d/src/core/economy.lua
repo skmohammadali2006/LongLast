@@ -6,6 +6,8 @@ function M.create_economy()
   return {
     gold = 54,
     essence = 2,
+    gems = 2,   -- Astral Gems: Bosses / Jackpots -> Evolution Boost & Vault Chest
+    coins = 3,  -- Valor Coins: Match-3 / Wave Clears -> War Tonic, Squad Heal & Army Cap
     rerolls = 2,
     nudges = 1,
     rotates = 1,
@@ -23,6 +25,26 @@ function M.spend_gold(eco, amount)
   amount = math.floor(n)
   if (eco.gold or 0) < amount then return false end
   eco.gold = eco.gold - amount
+  return true
+end
+
+function M.spend_gems(eco, amount)
+  local n = tonumber(amount)
+  if not n or n ~= n or n < 0 then return false end
+  amount = math.floor(n)
+  local bal = math.max(0, math.floor(tonumber(eco.gems) or 0))
+  if bal < amount then return false end
+  eco.gems = bal - amount
+  return true
+end
+
+function M.spend_coins(eco, amount)
+  local n = tonumber(amount)
+  if not n or n ~= n or n < 0 then return false end
+  amount = math.floor(n)
+  local bal = math.max(0, math.floor(tonumber(eco.coins) or 0))
+  if bal < amount then return false end
+  eco.coins = bal - amount
   return true
 end
 

@@ -137,6 +137,21 @@ local function start_new_run()
   ctx.state.preferredBiome = STAGE_BIOMES[ctx.menuStartStage] or "ancient_forest"
   if mode_arg == "campaign" and ctx.menuStartStage > 1 then
     ctx.state.wave = ctx.menuStartStage
+    local tier = math.floor((ctx.menuStartStage - 1) / 3) -- 1=Cavern, 2=Canyon, 3=Frost
+    ctx.state.economy.gold = ctx.state.economy.gold + tier * 60
+    ctx.state.economy.gems = (ctx.state.economy.gems or 0) + tier
+    ctx.state.economy.coins = (ctx.state.economy.coins or 0) + tier * 2
+    ctx.state.economy.rerolls = ctx.state.economy.rerolls + tier
+    local bonus_pool = { "ironclad", "skirmisher", "arcanist", "wisp" }
+    for i = 1, math.min(#bonus_pool, tier + 1) do
+      if #ctx.state.units < ctx.state.armyCap then
+        local u = units_mod.create_unit(bonus_pool[i], (i % 3), i <= 2 and 2 or 0, { advanced = tier >= 2 })
+        u.stars = math.min(3, 1 + (tier >= 2 and 1 or 0))
+        u.readyToEvolve = (tier >= 2)
+        u.currentHp = units_mod.compute_effective_stats(u, ctx.state.relics).maxHp
+        ctx.state.units[#ctx.state.units + 1] = u
+      end
+    end
   end
   ctx.state.arenaMap = arena_maps.create_progress(ctx.state.preferredBiome)
   ctx.state.deployedStoreHeroes = {}
@@ -986,6 +1001,33 @@ local function draw_modal(fx, fy, fw, fh)
     love.graphics.setColor(0.29, 0.87, 0.50);  love.graphics.print("[+] Learned  ·  Active: " .. #unlocked, mx + 214, my + mh - 36)
     ui_w.button(ctx.ui, "m_close", mx + mw - 116, my + mh - 42, 98, 28, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
 
+  elseif m.type == "treasury" then
+    local eco = ctx.state and ctx.state.economy or { gems = 0, coins = 0 }
+    draw_modal_title("FORGE TREASURY  ·  GEMS " .. tostring(eco.gems or 0) .. "  ·  COINS " .. tostring(eco.coins or 0), mx, my + 8, mw)
+    love.graphics.setColor(0.22, 0.78, 0.98); love.graphics.print("ASTRAL GEMS (" .. tostring(eco.gems or 0) .. ")  —  Earned from Bosses, Jackpots & Milestones", mx + 24, my + 48)
+    ui_w.button(ctx.ui, "tr_evo", mx + 24, my + 74, 290, 58, "EVO BOOST · 3 Gems\nUnlock Evolution on 1 hero", { style = "sky", onClick = function()
+      local r = run_mgr.exchange_gems(ctx.state, ctx.meta, "evo_boost")
+      if r.ok then audio.play("evolve"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+    end })
+    ui_w.button(ctx.ui, "tr_vlt", mx + 326, my + 74, 290, 58, "VAULT CHEST · 5 Gems\nRandom Core or +90 Gold", { style = "gold", onClick = function()
+      local r = run_mgr.exchange_gems(ctx.state, ctx.meta, "vault_chest")
+      if r.ok then audio.play("chest"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+    end })
+    love.graphics.setColor(0.96, 0.72, 0.30); love.graphics.print("VALOR COINS (" .. tostring(eco.coins or 0) .. ")  —  Earned from Match-3 & Wave Clears", mx + 24, my + 160)
+    ui_w.button(ctx.ui, "tr_hl", mx + 24, my + 186, 190, 58, "SQUAD HEAL · 3 Coins\n100% HP all heroes", { style = "parch", onClick = function()
+      local r = run_mgr.exchange_coins(ctx.state, "heal_all")
+      if r.ok then audio.play("heal"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+    end })
+    ui_w.button(ctx.ui, "tr_tn", mx + 224, my + 186, 190, 58, "WAR TONIC · 4 Coins\n+24 HP & +6 ATK/MAG", { style = "crimson", onClick = function()
+      local r = run_mgr.exchange_coins(ctx.state, "tonic")
+      if r.ok then audio.play("evolve"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+    end })
+    ui_w.button(ctx.ui, "tr_cp", mx + 424, my + 186, 192, 58, "BANNER · 8 Coins\n+1 Army Cap (max 9)", { style = "gold", onClick = function()
+      local r = run_mgr.exchange_coins(ctx.state, "cap_banner")
+      if r.ok then audio.play("jackpot"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+    end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
+
   elseif m.type == "settings" then
     local st = audio.get_state()
     local muted = audio.is_muted()
@@ -1513,11 +1555,11 @@ function M.draw(mx, my, fx, fy, fw, fh)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
     -- Full-bleed warm dusk scrim so yellow-orange LongLast pops cleanly across ANY aspect ratio!
     love.graphics.setColor(0.06, 0.05, 0.08, 0.44); love.graphics.rectangle("fill", fx, fy, fw, fh)
-    hd.draw_longlast_logo(0, 140, VW, ctx.bv.time, "splash")
+    hd.draw_longlast_logo(0, 96, VW, ctx.bv.time, "splash")
     local prog = hd.get_load_progress()
-    ui_w.rect_bevel(VW / 2 - 140, 256, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
-    love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 258, 276 * math.max(0.08, prog), 10)
-    love.graphics.setColor(0.98, 0.94, 0.80, 0.95); love.graphics.printf(prog < 1 and ("LOADING " .. math.floor(prog * 100) .. "%") or "TAP TO START", 0, 282, VW, "center")
+    ui_w.rect_bevel(VW / 2 - 150, 456, 300, 14, P.plumDark, P.parch, P.parch, P.parch)
+    love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 148, 458, 296 * math.max(0.08, prog), 10)
+    love.graphics.setColor(0.98, 0.94, 0.80, 0.95); love.graphics.printf(prog < 1 and ("LOADING " .. math.floor(prog * 100) .. "%") or "TAP TO START", 0, 478, VW, "center")
     ui_w.hitbox(ctx.ui, "splash_skip", fx, fy, fw, fh, function()
       if hd.is_ready() then ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end
     end)
@@ -1613,7 +1655,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
   local acc_lv = (ctx.account and ctx.account.level) or 1
   ui_w.rect_bevel(fx + 8, 6, fw - 16, 30, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight)
-  love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  R" .. st.economy.rerolls .. "  Wld" .. st.economy.wildTokens .. "  " .. #st.units .. "/" .. st.armyCap .. "  M" .. morale_pct .. "%" .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
+  love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
+  ui_w.button(ctx.ui, "hud_tr",  fx + fw - 348, 10, 66, 22, "Vault", { style = "gold", onClick = function() ctx.modal = { type = "treasury" }; audio.play("click") end })
   ui_w.button(ctx.ui, "hud_map", fx + fw - 274, 10, 64, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
     ctx.selMapNodeId = st.arenaMap.available[1] or st.arenaMap.currentNodeId

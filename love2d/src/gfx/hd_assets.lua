@@ -510,73 +510,45 @@ function M.draw_splash_fx(time, x, y, w, h)
   love.graphics.setBlendMode("alpha")
 end
 
--- Animated cover-art atmosphere overlay: brings EVERY painted character alive!
--- (Paladin shield gleam, Knight sword shimmer, Sorceress rune circle + staff orb, Ranger cyan arrow glint, Colossus molten core, sunbeams & motes)
+-- Clean cover-art atmosphere overlay: crisp rotating rune circle at Sorceress's casting hand + subtle dust specks.
+-- (All misplaced floating orb/dot blobs on staff, valley, plume & chest removed!)
 local cover_motes = nil
 function M.draw_cover_fx(time, x, y, w, h)
   if not has_love_gfx() then return end
   if not cover_motes then
     cover_motes = {}
-    for i = 1, 36 do
+    for i = 1, 18 do
       cover_motes[i] = {
-        x = (i * 0.137) % 1, y = (i * 0.241) % 1,
-        vx = 0.008 + (i % 4) * 0.004, vy = -0.012 - (i % 3) * 0.007,
-        r = 1.4 + (i % 3) * 0.85, gold = (i % 3 ~= 0), phase = i * 1.3,
+        x = (i * 0.193) % 1, y = (i * 0.271) % 1,
+        vx = 0.005 + (i % 3) * 0.003, vy = -0.008 - (i % 3) * 0.004,
+        r = 0.9 + (i % 2) * 0.55, gold = (i % 4 ~= 0), phase = i * 1.3,
       }
     end
   end
   love.graphics.setBlendMode("add")
-  -- 1. Subtle ambient hero motes only (no full-screen sweeping sky beams!)
-  -- 2. Lionheart Paladin golden shield breath gleam (left hero)
-  local sx, sy = x + w * 0.21, y + h * 0.58 + math.sin(time * 1.7) * 2
-  local sp = 0.55 + 0.45 * math.sin(time * 2.4)
-  love.graphics.setColor(1.0, 0.82, 0.30, 0.14 * sp)
-  love.graphics.circle("fill", sx, sy, math.max(16, h * 0.06))
-  -- 3. Knight broadsword traveling specular shimmer
-  local st = (time * 0.55) % 1
-  local kx, ky = x + w * (0.29 + st * 0.05), y + h * (0.48 - st * 0.19)
-  love.graphics.setColor(0.86, 0.94, 1.0, 0.55 * math.sin(st * math.pi))
-  love.graphics.circle("fill", kx, ky, 9)
-  -- 4. Sorceress staff glowing tip pulse
-  local tx, ty = x + w * 0.375, y + h * 0.365 + math.sin(time * 2.2) * 1.5
-  love.graphics.setColor(1.0, 0.86, 0.42, 0.28 + 0.18 * math.sin(time * 4.0))
-  love.graphics.circle("fill", tx, ty, 15)
-  -- 5. Rotating golden arcane rune circle at Sorceress casting hand
-  local rcx, rcy, rr = x + w * 0.485, y + h * 0.46 + math.sin(time * 1.9) * 1.5, math.max(18, h * 0.068)
-  local pulse = 0.72 + 0.28 * math.sin(time * 4.2)
-  love.graphics.setColor(1.0, 0.82, 0.32, 0.22 * pulse)
-  love.graphics.circle("fill", rcx, rcy, rr * 1.65)
-  love.graphics.setColor(1.0, 0.90, 0.42, 0.75 * pulse)
-  love.graphics.setLineWidth(2)
+  -- Crisp rotating golden arcane rune circle aligned to Sorceress's casting hand
+  local rcx, rcy, rr = x + w * 0.486, y + h * 0.462, math.max(18, h * 0.066)
+  local pulse = 0.72 + 0.28 * math.sin(time * 3.8)
+  love.graphics.setColor(1.0, 0.82, 0.32, 0.14 * pulse)
+  love.graphics.circle("fill", rcx, rcy, rr * 1.35)
+  love.graphics.setColor(1.0, 0.90, 0.42, 0.72 * pulse)
+  love.graphics.setLineWidth(1.8)
   love.graphics.circle("line", rcx, rcy, rr)
-  love.graphics.setColor(0.98, 0.58, 0.16, 0.62 * pulse)
+  love.graphics.setColor(0.98, 0.58, 0.16, 0.56 * pulse)
+  love.graphics.setLineWidth(1.2)
   love.graphics.circle("line", rcx, rcy, rr * 0.72)
   for i = 0, 5 do
-    local ang = time * 1.1 + (i / 6) * math.pi * 2
-    love.graphics.setColor(1.0, 0.96, 0.76, 0.92)
-    love.graphics.circle("fill", rcx + math.cos(ang) * rr, rcy + math.sin(ang) * rr, 2.5)
+    local ang = time * 1.05 + (i / 6) * math.pi * 2
+    love.graphics.setColor(1.0, 0.96, 0.76, 0.88)
+    love.graphics.circle("fill", rcx + math.cos(ang) * rr, rcy + math.sin(ang) * rr, 1.8)
   end
-  -- 6. Ranger cyan enchanted arrow tip glint
-  local ax, ay = x + w * 0.625, y + h * 0.525 + math.sin(time * 2.1 + 1.0) * 1.5
-  local ap = 0.55 + 0.45 * math.sin(time * 5.2)
-  love.graphics.setColor(0.22, 0.74, 0.97, 0.42 * ap)
-  love.graphics.circle("fill", ax, ay, 18)
-  love.graphics.setColor(0.88, 0.97, 1.0, 0.85 * ap)
-  love.graphics.circle("fill", ax, ay, 6)
-  -- 7. Colossus golem pulsing molten furnace core (right background)
-  local gx, gy = x + w * 0.70, y + h * 0.35 + math.sin(time * 1.4) * 1.5
-  local gp = 0.5 + 0.5 * math.sin(time * 2.8)
-  love.graphics.setColor(1.0, 0.48, 0.14, 0.24 + 0.20 * gp)
-  love.graphics.circle("fill", gx, gy, 18)
-  love.graphics.setColor(1.0, 0.82, 0.36, 0.58 * gp)
-  love.graphics.circle("fill", gx, gy, 6)
-  -- 8. Drifting golden ember & pollen motes
+  -- Ultra-subtle sunlit dust specks only (small, low alpha, never looks like misplaced orbs!)
   for _, m in ipairs(cover_motes) do
     local mx = x + ((m.x + m.vx * time) % 1) * w
     local my = y + ((m.y + m.vy * time) % 1) * h
-    local tw = 0.45 + 0.55 * math.sin(time * 3 + m.phase)
-    if m.gold then love.graphics.setColor(1.0, 0.84, 0.36, 0.75 * tw)
-    else love.graphics.setColor(0.55, 0.88, 1.0, 0.65 * tw) end
+    local tw = 0.35 + 0.65 * math.sin(time * 2.6 + m.phase)
+    if m.gold then love.graphics.setColor(1.0, 0.86, 0.42, 0.42 * tw)
+    else love.graphics.setColor(0.75, 0.92, 1.0, 0.30 * tw) end
     love.graphics.circle("fill", mx, my, m.r)
   end
   love.graphics.setBlendMode("alpha")

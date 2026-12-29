@@ -93,14 +93,17 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
 
     local start_hp = math.min(eff.maxHp, math.max(20, u.currentHp or eff.maxHp))
     if has_item(cores, "blood_core") then start_hp = math.max(15, math.floor(start_hp * 0.92)) end
+    -- Deeper tactical pacing: beefier combat HP + calmer attack cadence so fights feel epic!
+    local ally_max_hp = math.floor(eff.maxHp * 1.65)
+    local ally_hp = math.floor(start_hp * 1.65)
 
     local eq = u.equipmentId and items.EQUIPMENT[u.equipmentId] or nil
     allies[#allies + 1] = {
       uid = u.uid, team = "ally", baseId = u.baseId, evolutionId = u.evolutionId,
       name = u.name, role = u.role, family = u.family,
       x = u.col, y = u.row, homeX = u.col, homeY = u.row,
-      maxHp = eff.maxHp, hp = start_hp, shield = start_shield,
-      attack = eff.attack, magicPower = eff.magicPower, attackSpeed = eff.attackSpeed,
+      maxHp = ally_max_hp, hp = ally_hp, shield = start_shield,
+      attack = eff.attack, magicPower = eff.magicPower, attackSpeed = math.max(0.32, eff.attackSpeed * 0.80),
       armor = eff.armor, resistance = eff.resistance,
       critChance = math.min(0.90, eff.critChance), critDamage = eff.critDamage,
       range = eff.range, moveSpeed = eff.moveSpeed,
@@ -121,7 +124,8 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
   local function spawn_enemy(def_id, row, col, is_boss, custom_mult)
     local mult = custom_mult or foe_mult
     local def = is_boss and (content.BOSSES[def_id] or content.BOSSES.gatebreaker) or (content.ENEMIES[def_id] or content.ENEMIES.swarmer)
-    local hp = math.floor(def.stats.maxHp * mult)
+    local hp_pace = is_boss and 2.1 or 1.65
+    local hp = math.floor(def.stats.maxHp * mult * hp_pace)
     enemies[#enemies + 1] = {
       uid = "e_" .. tostring(e_uid), team = "enemy", enemyId = def.id,
       name = def.name, archetype = is_boss and "boss" or def.archetype,
@@ -130,7 +134,7 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
       maxHp = hp, hp = hp, shield = 0,
       attack = math.floor(def.stats.attack * (0.72 + mult * 0.28)),
       magicPower = math.floor((def.stats.magicPower or 0) * (0.72 + mult * 0.28)),
-      attackSpeed = def.stats.attackSpeed, armor = def.stats.armor, resistance = def.stats.resistance,
+      attackSpeed = math.max(0.32, def.stats.attackSpeed * 0.80), armor = def.stats.armor, resistance = def.stats.resistance,
       critChance = 0.05, critDamage = 1.45, range = def.stats.range, moveSpeed = def.stats.moveSpeed,
       cd = 0.45 + (e_uid % 3) * 0.12, alive = true, flashTimer = 0,
       phase = 1, specialTimer = 4.5, telegraphActive = false, telegraphTimer = 0, telegraphRows = {},
@@ -625,7 +629,7 @@ function M.step_combat(sim, rng, dt)
 
   if #living(sim.allies) == 0 then sim.done = true; sim.outcome = "loss"
   elseif #living(sim.enemies) == 0 then sim.done = true; sim.outcome = "win"
-  elseif sim.time > 90 then sim.done = true; sim.outcome = "loss" end
+  elseif sim.time > 140 then sim.done = true; sim.outcome = "loss" end
 end
 
 local function build_tag_ally(u, relics, x, y)

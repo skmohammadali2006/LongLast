@@ -25,7 +25,7 @@ import {
   createUnit, computeEffectiveStats, previewAbsorb, applyAbsorb, rollTrait,
   evolveUnit, getUnitAbility, getUnitColor, syncUidCounter,
 } from '../core/units.js';
-import { createEconomy, addShards, spendGold, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js';
+import { createEconomy, addShards, spendGold, spendGems, spendCoins, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js';
 import { generateRewardChoices } from '../core/rewards.js';
 import { generateShopOffers } from '../core/shop.js';
 import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js';
@@ -180,7 +180,7 @@ function getWaveDef(waveNum = state?.wave || 1) {
     return buildEndlessWave(waveNum, state.preferredBiome);
   }
   const base = waveNum <= WAVES.length ? WAVES[waveNum - 1] : buildEndlessWave(waveNum, state.preferredBiome);
-  if (state?.preferredBiome && (state.mode === 'lab' || state.mode === 'daily' || mpState)) {
+  if (state?.preferredBiome) {
     return { ...base, biome: state.preferredBiome };
   }
   return base;
@@ -331,6 +331,23 @@ function newRun(seed, commanderId = menuCommanderId, mode = menuMode) {
     resultReason: '',
     logs: [daily ? `Daily: ${daily.rule.name}` : mode === 'boss_rush' ? 'Boss Rush: 5 Bosses!' : mode === 'lab' ? 'Build Lab: Test any build!' : 'Ready. Spin or tap Fight.'],
   };
+  if (mode === 'campaign' && menuStartStage > 1) {
+    const tier = Math.floor((menuStartStage - 1) / 3); // 1=Cavern, 2=Canyon, 3=Frost
+    eco.gold += tier * 60;
+    eco.gems = (eco.gems || 0) + tier;
+    eco.coins = (eco.coins || 0) + tier * 2;
+    eco.rerolls += tier;
+    const bonusPool = ['ironclad', 'skirmisher', 'arcanist', 'wisp'];
+    for (let i = 0; i < Math.min(bonusPool.length, tier + 1); i++) {
+      if (state.units.length < state.armyCap) {
+        const u = createUnit(bonusPool[i], i % 3, i < 2 ? 2 : 0, { advanced: tier >= 2, element: menuStartStage === 10 && i === 2 ? 'frost' : null });
+        u.stars = Math.min(3, 1 + (tier >= 2 ? 1 : 0));
+        u.readyToEvolve = tier >= 2;
+        u.currentHp = computeEffectiveStats(u, state.relics).maxHp;
+        state.units.push(u);
+      }
+    }
+  }
   selectedUnitUid = starter.uid;
   absorbMode = false;
   wildConvertMode = false;
@@ -538,15 +555,19 @@ function resolveSpinEvaluation(evaluation, sourceLabel, rng) {
       anyJackpot = true;
       state.stats.jackpots++;
       state.economy.gold += 65;
+      state.economy.gems = (state.economy.gems || 0) + 2;
+      state.economy.coins = (state.economy.coins || 0) + 2;
       state.economy.rerolls += 1;
       summonUnitOrShard(rng.pick(Object.keys(UNITS)), 'Jackpot');
-      showToast('JACKPOT! +65g · +1 Reroll');
+      showToast('JACKPOT! +65g · +2 Gems · +2 Coins');
     } else if (w.kind === 'treasure') {
       state.economy.gold += 36;
+      state.economy.coins = (state.economy.coins || 0) + 2;
       state.economy.rerolls += 1;
-      showToast('Coins ×3! +36g · +1 Reroll');
-      addLog('Coins ×3: +36g, +1 Reroll');
+      showToast('Coins ×3! +36g · +2 Valor Coins');
+      addLog('Coins ×3: +36g, +2 Valor Coins, +1 Reroll');
     } else if (w.kind === 'unit' && w.unitId) {
+      state.economy.coins = (state.economy.coins || 0) + 1;
       const dup = state.units.some((u) => u.baseId === w.unitId);
       summonUnitOrShard(w.unitId, w.label);
       if (dup && hasForge) { state.economy.gold += 15; addLog('Forge Core: +15g'); }
@@ -1274,6 +1295,8 @@ function finishCombat() {
     }
     state.lastBonusText = `Rank ${grade} · +${gradeBonusGold}g perf · +${streakGold}g streak${leveledUpRun ? ` · LV ${state.runLevel}! (+Cap)` : ''}`;
     state.economy.essence = (state.economy.essence || 0) + (waveDef.isBoss ? 2 : 1);
+    state.economy.gems = (state.economy.gems || 0) + (waveDef.isBoss ? 3 : (state.wave % 2 === 0 ? 1 : 0));
+    state.economy.coins = (state.economy.coins || 0) + (waveDef.isBoss ? 4 : (grade === 'S' || grade === 'A' ? 3 : 2));
     state.economy.rotates = Math.max(1, state.economy.rotates || 0);
     if (state.wave % 2 === 0) state.economy.nudges = (state.economy.nudges || 0) + 1;
     state.economy.rerolls += waveDef.rerollReward;
@@ -1601,8 +1624,10 @@ function render() {
         <img class="splash-bg" src="assets/splash_cover.jpg" alt="" />
         <div class="splash-inner">
           <div class="splash-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></div>
-          <div class="splash-bar"><div class="splash-fill"></div></div>
-          <div style="font-size:11px;color:#fff4c2;letter-spacing:3px;text-shadow:0 2px 4px #000;">TAP TO START</div>
+          <div class="splash-bottom">
+            <div class="splash-bar"><div class="splash-fill"></div></div>
+            <div style="font-size:11px;color:#fff4c2;letter-spacing:3px;text-shadow:0 2px 4px #000;">TAP TO START</div>
+          </div>
         </div>
       </div>
       <div id="modalHost"></div>
@@ -1920,18 +1945,26 @@ function refreshUI() {
         : `<span class="hud-chip ${waveDef.isJudgment ? 'danger' : 'wave'}">W${state.wave}${state.endless ? '∞' : '/' + (state.mode === 'boss_rush' ? 5 : WAVES.length)}</span>`}
       <span class="hud-chip lives"><img src="${ICO.heart}" />${state.lives}</span>
       <span class="hud-chip gold"><img src="${ICO.coin}" />${state.economy.gold}</span>
+      <span class="hud-chip" style="color:#7dd3fc;border-color:#38bdf8;" title="Astral Gems">💎${state.economy.gems || 0}</span>
+      <span class="hud-chip" style="color:#fbbf24;border-color:#d97706;" title="Valor Coins">🪙${state.economy.coins || 0}</span>
       <span class="hud-chip reroll"><img src="${ICO.reroll}" />${state.economy.rerolls}</span>
       <span class="hud-chip wave">Lv${state.runLevel || 1}</span>
       <span class="hud-chip" style="color:${(state.morale || 0) >= 0 ? '#4ade80' : '#fb7185'};">${(state.morale || 0) >= 0 ? '▲' : '▼'}${state.morale || 0}</span>
       <span class="hud-chip">${state.units.length}/${state.armyCap}</span>
     </div>
     <div class="hud-group">
+      <button id="btnTreasury" class="btn-xs btn-spin" style="height:24px;padding:0 6px;">Vault</button>
       <button id="btnWorldMap" class="btn-xs btn-sky" style="height:24px;padding:0 6px;">Map</button>
       <button id="btnSpeed" class="btn-xs" style="height:24px;padding:0 6px;">${combatSpeed}×</button>
       <button id="btnMute" class="btn-xs" style="height:24px;padding:0 6px;">${audio.muted ? '🔇' : '🔊'}</button>
       <button id="btnPause" class="btn-xs" style="height:24px;padding:0 6px;">II</button>
     </div>
   `;
+  hud.querySelector('#btnTreasury').onclick = () => {
+    if (screen !== 'prep') { showToast('Vault available between waves.'); return; }
+    audio.click();
+    openModal('treasury');
+  };
   hud.querySelector('#btnWorldMap').onclick = () => {
     if (screen !== 'prep') { showToast('Map available between waves.'); return; }
     if (!state.arenaMap) state.arenaMap = createArenaMapProgress(state.preferredBiome || waveDef.biome || 'ashen_sanctum');
@@ -2420,6 +2453,65 @@ function renderModal() {
         persist();
         render();
       } catch { showToast('Invalid challenge code.'); }
+    };
+  } else if (modal.type === 'treasury') {
+    const eco = state?.economy || { gems: 0, coins: 0 };
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:520px;">
+      <h2 style="margin-bottom:6px;">Forge Vault · Gems &amp; Coins</h2>
+      <div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px;font-weight:900;">
+        <span class="badge" style="color:#7dd3fc;border-color:#38bdf8;">Astral Gems: ${eco.gems || 0}</span>
+        <span class="badge" style="color:#fbbf24;border-color:#d97706;">Valor Coins: ${eco.coins || 0}</span>
+      </div>
+      <div class="muted" style="font-weight:900;margin:4px 0;">Astral Gems (Bosses · Jackpots · Milestones)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
+        <button id="trEvo" class="btn-sky" style="padding:10px 6px;font-size:11px;">EVO BOOST · 3 Gems<br/><span style="font-size:9px;opacity:.85;">Unlock Evolution on 1 hero</span></button>
+        <button id="trVault" class="btn-spin" style="padding:10px 6px;font-size:11px;">VAULT CHEST · 5 Gems<br/><span style="font-size:9px;opacity:.85;">Random Core or +90g</span></button>
+      </div>
+      <div class="muted" style="font-weight:900;margin:4px 0;">Valor Coins (Match-3 · Wave Clears)</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">
+        <button id="trHeal" class="btn-parch" style="padding:10px 4px;font-size:10.5px;">HEAL · 3 Coins<br/><span style="font-size:8.5px;opacity:.8;">100% HP squad</span></button>
+        <button id="trTonic" class="btn-fight" style="padding:10px 4px;font-size:10.5px;">TONIC · 4 Coins<br/><span style="font-size:8.5px;opacity:.8;">+24 HP · +6 ATK</span></button>
+        <button id="trCap" class="btn-spin" style="padding:10px 4px;font-size:10.5px;">BANNER · 8 Coins<br/><span style="font-size:8.5px;opacity:.8;">+1 Army Cap</span></button>
+      </div>
+      <div class="modal-btns"><button id="mClose" class="btn-spin">Done</button></div>
+    </div></div>`;
+    const trEvo = host.querySelector('#trEvo');
+    if (trEvo) trEvo.onclick = () => {
+      const cand = state.units.find((u) => !u.evolutionId && !u.readyToEvolve);
+      if (!cand) { showToast('All heroes ready or evolved.'); return; }
+      if (!spendGems(state.economy, 3)) { showToast('Need 3 Astral Gems.'); return; }
+      cand.readyToEvolve = true; audio.evolve(); showToast(`${cand.name} ready to Evolve!`); persist(); refreshUI(); renderModal();
+    };
+    const trVault = host.querySelector('#trVault');
+    if (trVault) trVault.onclick = () => {
+      if (!spendGems(state.economy, 5)) { showToast('Need 5 Astral Gems.'); return; }
+      const avail = Object.keys(CORES).filter((id) => !state.cores.includes(id));
+      if (avail.length) {
+        const rsvc = RngService.restore(state.rngSnap);
+        const cid = rsvc.stream('rewards').pick(avail);
+        state.rngSnap = rsvc.snapshot();
+        state.cores.push(cid); recordDiscovery('core', cid);
+        audio.chest(); showToast(`Gem Vault: ${CORES[cid].name}!`);
+      } else { state.economy.gold += 90; audio.coin(); showToast('Gem Vault: +90 Gold!'); }
+      persist(); refreshUI(); renderModal();
+    };
+    const trHeal = host.querySelector('#trHeal');
+    if (trHeal) trHeal.onclick = () => {
+      if (!spendCoins(state.economy, 3)) { showToast('Need 3 Valor Coins.'); return; }
+      for (const u of state.units) u.currentHp = computeEffectiveStats(u, state.relics).maxHp;
+      audio.heal(); showToast('Squad healed to 100% HP!'); persist(); refreshUI(); renderModal();
+    };
+    const trTonic = host.querySelector('#trTonic');
+    if (trTonic) trTonic.onclick = () => {
+      if (!spendCoins(state.economy, 4)) { showToast('Need 4 Valor Coins.'); return; }
+      for (const u of state.units) { u.bonusStats.maxHp += 24; u.bonusStats.attack += 6; u.bonusStats.magicPower += 6; u.currentHp = computeEffectiveStats(u, state.relics).maxHp; }
+      audio.evolve(); showToast('War Tonic: +24 HP & +6 ATK/MAG!'); persist(); refreshUI(); renderModal();
+    };
+    const trCap = host.querySelector('#trCap');
+    if (trCap) trCap.onclick = () => {
+      if (state.armyCap >= 9) { showToast('Army Cap already max (9).'); return; }
+      if (!spendCoins(state.economy, 8)) { showToast('Need 8 Valor Coins.'); return; }
+      state.armyCap = Math.min(9, state.armyCap + 1); audio.jackpot(); showToast('Army Cap +1!'); persist(); refreshUI(); renderModal();
     };
   } else if (modal.type === 'settings') {
     const ownedThemes = STORE_ITEMS.filter((x) => x.type === 'theme' && (account.ownedItems || ['theme_plum']).includes(x.id));

@@ -6,13 +6,13 @@ local M = {}
 
 local BOSS_ORDER = { "gatebreaker", "mirror_queen", "ash_colossus", "time_warden", "reel_eater" }
 
-function M.get_wave_def(wave_num, mode)
+function M.get_wave_def(wave_num, mode, preferred_biome)
   if mode == "boss_rush" then
     local idx = math.min(#BOSS_ORDER, math.max(1, wave_num))
     local bid = BOSS_ORDER[idx]
-    local biome_ids = { "ancient_forest", "frozen_kingdom", "volcanic_lands", "void_realm", "void_realm" }
+    local biome_ids = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom", "frozen_kingdom" }
     return {
-      wave = idx, name = content.BOSSES[bid].name, biome = biome_ids[idx],
+      wave = idx, name = content.BOSSES[bid].name, biome = preferred_biome or biome_ids[idx],
       scale = 1.45 + (idx - 1) * 0.62, goldReward = 65 + idx * 12, rerollReward = 2,
       isBoss = true, isJudgment = idx == #BOSS_ORDER,
       spawns = {
@@ -22,12 +22,19 @@ function M.get_wave_def(wave_num, mode)
     }
   end
   if wave_num <= #meta.WAVES then
-    return meta.WAVES[wave_num]
+    local base = meta.WAVES[wave_num]
+    if preferred_biome and preferred_biome ~= "" and preferred_biome ~= base.biome then
+      local copy = {}
+      for k, v in pairs(base) do copy[k] = v end
+      copy.biome = preferred_biome
+      return copy
+    end
+    return base
   end
   -- Endless Wave (W13+)
   local extra = wave_num - #meta.WAVES
-  local biomes = { "ancient_forest", "frozen_kingdom", "volcanic_lands", "void_realm" }
-  local biome = biomes[((extra - 1) % #biomes) + 1]
+  local biomes = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom" }
+  local biome = preferred_biome or biomes[((extra - 1) % #biomes) + 1]
   local is_boss = (wave_num % 4 == 0)
   local spawns = {
     { id = is_boss and BOSS_ORDER[((extra - 1) % #BOSS_ORDER) + 1] or "shieldbearer", row = 1, col = 4, isBoss = is_boss },
@@ -44,7 +51,7 @@ function M.get_wave_def(wave_num, mode)
   }
 end
 
-function M.build_rival_wave(rival_id, current_wave)
+function M.build_rival_wave(rival_id, current_wave, preferred_biome)
   local rival = nil
   for _, r in ipairs(meta.RIVALS) do if r.id == rival_id then rival = r; break end end
   rival = rival or meta.RIVALS[1]
@@ -54,7 +61,7 @@ function M.build_rival_wave(rival_id, current_wave)
   end
   return {
     wave = current_wave, name = "Rival: " .. rival.name,
-    biome = "volcanic_lands", scale = 1.0 + current_wave * 0.24,
+    biome = preferred_biome or "volcanic_lands", scale = 1.0 + current_wave * 0.24,
     goldReward = 75, rerollReward = 2, isRival = true, spawns = spawns,
   }
 end

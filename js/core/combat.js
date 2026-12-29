@@ -177,14 +177,14 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       y: u.row,
       homeCol: u.col,
       homeRow: u.row,
-      hp: Math.min(maxHp, Math.max(Math.round(maxHp * 0.45), u.currentHp || maxHp)),
-      maxHp,
+      hp: Math.round(Math.min(maxHp, Math.max(Math.round(maxHp * 0.45), u.currentHp || maxHp)) * 1.65),
+      maxHp: Math.round(maxHp * 1.65),
       shield: startShield,
       attack,
       magicPower,
       armor,
       resist: eff.resist,
-      attackSpeed,
+      attackSpeed: Number((attackSpeed * 0.80).toFixed(2)),
       critChance,
       critDamage,
       dodge: eff.dodge,
@@ -230,7 +230,8 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
   const enemies = spawnsList.map((sp) => {
     const def = sp.isBoss ? (BOSSES[sp.id] || BOSSES.gatebreaker) : ENEMIES[sp.id];
     const s = def.stats;
-    const maxHp = Math.round(s.maxHp * (sp.isBoss ? 1 + totalDebt : enemyScale));
+    const hpPace = sp.isBoss ? 2.1 : 1.65;
+    const maxHp = Math.round(s.maxHp * (sp.isBoss ? 1 + totalDebt : enemyScale) * hpPace);
     const attack = Math.round(s.attack * (sp.isBoss ? 1 + totalDebt * 0.6 : enemyScale));
     return {
       uid: `e_${eCounter++}`,
@@ -249,7 +250,7 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       magicPower: 0,
       armor: s.armor,
       resist: s.resist,
-      attackSpeed: s.attackSpeed * (destinyMod === 'glacial' ? 0.78 : 1.0),
+      attackSpeed: s.attackSpeed * 0.80 * (destinyMod === 'glacial' ? 0.78 : 1.0),
       critChance: s.critChance,
       critDamage: s.critDamage,
       dodge: 0,
@@ -293,7 +294,7 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
 
   return {
     time: 0,
-    maxTime: 55,
+    maxTime: 135,
     order,
     focusEnemyUid: null,
     allies,
