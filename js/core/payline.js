@@ -18,9 +18,10 @@ export function evaluateGrid(grid, paylines = PAYLINES, symbols = SYMBOLS) {
   const matchedCellSet = new Set();
 
   for (const line of paylines) {
+    const symDef = (id) => (Object.prototype.hasOwnProperty.call(symbols, id) ? symbols[id] : null);
     const syms = line.cells.map((idx) => grid[idx]);
-    const wildCount = syms.filter((s) => symbols[s]?.category === 'wild').length;
-    const nonWilds = syms.filter((s) => symbols[s]?.category !== 'wild');
+    const wildCount = syms.filter((s) => symDef(s)?.category === 'wild').length;
+    const nonWilds = syms.filter((s) => symDef(s)?.category !== 'wild');
 
     // Pure 3x Wild = JACKPOT
     if (wildCount === 3) {
@@ -40,7 +41,7 @@ export function evaluateGrid(grid, paylines = PAYLINES, symbols = SYMBOLS) {
     const uniqueNonWilds = [...new Set(nonWilds)];
     if (uniqueNonWilds.length === 1) {
       const symId = uniqueNonWilds[0];
-      const def = symbols[symId];
+      const def = symDef(symId);
       if (!def || def.category === 'hazard') continue;
       wins.push({
         lineId: line.id,
@@ -57,7 +58,7 @@ export function evaluateGrid(grid, paylines = PAYLINES, symbols = SYMBOLS) {
 
     // Near-miss: 2-of-a-kind (exclude inert hazard symbols)
     if (wildCount === 1 && uniqueNonWilds.length === 2) {
-      const candidate = uniqueNonWilds.find((s) => symbols[s]?.category === 'unit');
+      const candidate = uniqueNonWilds.find((s) => symDef(s)?.category === 'unit');
       if (candidate) {
         nearMisses.push({
           lineId: line.id,
@@ -67,15 +68,16 @@ export function evaluateGrid(grid, paylines = PAYLINES, symbols = SYMBOLS) {
         });
       }
     } else if (wildCount === 0 && nonWilds.length === 3) {
-      const counts = {};
+      const counts = Object.create(null);
       for (const s of nonWilds) counts[s] = (counts[s] || 0) + 1;
       for (const [symId, count] of Object.entries(counts)) {
-        if (count === 2 && symbols[symId] && symbols[symId].category !== 'hazard') {
+        const def = symDef(symId);
+        if (count === 2 && def && def.category !== 'hazard') {
           nearMisses.push({
             lineId: line.id,
             label: line.label,
             symbolId: symId,
-            kind: symbols[symId].category === 'treasure' ? 'treasure_partial' : 'unit_shard',
+            kind: def.category === 'treasure' ? 'treasure_partial' : 'unit_shard',
           });
         }
       }

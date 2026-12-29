@@ -3,6 +3,8 @@
 local M = {}
 
 local sfx = {}
+local active_sfx = {}
+local MAX_SFX_VOICES = 12
 local tracks = {}
 local cur_track = "menu"
 local state = {
@@ -59,7 +61,8 @@ end
 
 function M.init(settings)
   if settings then
-    state.masterVol = settings.masterVol or 0.8
+    local mv = tonumber(settings.masterVol)
+    state.masterVol = (mv and mv == mv) and math.max(0, math.min(1, mv)) or 0.8
     state.sfxEnabled = settings.sfxEnabled ~= false
     state.musicEnabled = settings.musicEnabled ~= false
   end
@@ -131,13 +134,33 @@ function M.apply_volume()
   end
 end
 
+local function stop_active_sfx()
+  for i = #active_sfx, 1, -1 do
+    pcall(function() active_sfx[i]:stop() end)
+    active_sfx[i] = nil
+  end
+end
+
 function M.play(name)
   if not has_love_audio() or not state.sfxEnabled or state.masterVol <= 0 then return end
   local src = sfx[name]
   if not src then return end
-  local clone = src:clone()
-  clone:setVolume(state.masterVol * 0.72)
-  clone:play()
+  -- Reclaim stopped OpenAL sources to prevent Android/iOS source exhaustion crashes!
+  for i = #active_sfx, 1, -1 do
+    local ok, playing = pcall(function() return active_sfx[i]:isPlaying() end)
+    if not ok or not playing then table.remove(active_sfx, i) end
+  end
+  if #active_sfx >= MAX_SFX_VOICES then
+    local oldest = table.remove(active_sfx, 1)
+    pcall(function() oldest:stop() end)
+  end
+  local ok, clone = pcall(function() return src:clone() end)
+  if not ok or not clone then return end
+  pcall(function()
+    clone:setVolume(state.masterVol * 0.72)
+    clone:play()
+  end)
+  active_sfx[#active_sfx + 1] = clone
 end
 
 function M.play_emote(id)
@@ -151,21 +174,25 @@ end
 function M.set_all_enabled(on)
   state.sfxEnabled = on and true or false
   state.musicEnabled = on and true or false
-  if not on and has_love_audio() and love.audio.stop then
-    pcall(love.audio.stop)
+  if not on then
+    stop_active_sfx()
+    if has_love_audio() and love.audio.stop then pcall(love.audio.stop) end
   end
   M.apply_volume()
   if on then M.play("click") end
 end
 
 function M.set_master(v)
-  state.masterVol = math.max(0, math.min(1, v))
+  local mv = tonumber(v)
+  if not mv or mv ~= mv then return end
+  state.masterVol = math.max(0, math.min(1, mv))
+  if state.masterVol <= 0 then stop_active_sfx() end
   M.apply_volume()
 end
 
 function M.toggle_sfx()
   state.sfxEnabled = not state.sfxEnabled
-  if state.sfxEnabled then M.play("click") end
+  if not state.sfxEnabled then stop_active_sfx() else M.play("click") end
   return state.sfxEnabled
 end
 

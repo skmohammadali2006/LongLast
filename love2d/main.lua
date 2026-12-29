@@ -11,13 +11,15 @@ local last_vx, last_vy = 480, 270
 
 local function recalc_viewport()
   local ww, wh = love.graphics.getDimensions()
-  scale = math.min(ww / VW, wh / VH)
+  ww = math.max(1, ww or VW)
+  wh = math.max(1, wh or VH)
+  scale = math.max(0.001, math.min(ww / VW, wh / VH))
   offset_x = math.floor((ww - VW * scale) / 2)
   offset_y = math.floor((wh - VH * scale) / 2)
-  full_x = -offset_x / math.max(0.001, scale)
-  full_y = -offset_y / math.max(0.001, scale)
-  full_w = ww / math.max(0.001, scale)
-  full_h = wh / math.max(0.001, scale)
+  full_x = -offset_x / scale
+  full_y = -offset_y / scale
+  full_w = ww / scale
+  full_h = wh / scale
 end
 
 local function to_virtual(x, y)

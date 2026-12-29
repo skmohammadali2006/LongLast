@@ -8,6 +8,7 @@ on:
       - 'love2d/**'
       - 'android-res/**'
       - 'icons/**'
+      - '.github/love-android-landscape.patch'
       - '.github/workflows/build-love2d-android.yml'
     tags:
       - 'v*'

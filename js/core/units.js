@@ -55,8 +55,8 @@ export function rollImprint(rng) {
 
 /** Computes effective combat stats after Evolution, Stars, Bonus/Absorb stats, Equipment, and Relics. */
 export function computeEffectiveStats(unit, relics = []) {
-  const base = UNITS[unit.baseId];
-  const evo = unit.evolutionId ? EVOLUTIONS[unit.evolutionId] : null;
+  const base = UNITS[unit?.baseId] || UNITS.vanguard;
+  const evo = unit?.evolutionId ? EVOLUTIONS[unit.evolutionId] : null;
   const mult = evo?.statMult || {};
   const eq = unit.equipmentId ? EQUIPMENT[unit.equipmentId] : null;
 
@@ -134,6 +134,7 @@ export function previewAbsorb(targetUnit, fodderUnit, hasForgeCore = false) {
   if (fodderUnit.locked) return { ok: false, reason: `${fodderUnit.name} is LOCKED. Unlock it first.` };
 
   const fodderDef = UNITS[fodderUnit.baseId];
+  if (!fodderDef) return { ok: false, reason: 'Invalid fodder unit.' };
   const coreMult = hasForgeCore ? 1.35 : 1.0;
   const sameFamily = targetUnit.baseId === fodderUnit.baseId;
   const familyBonus = sameFamily ? 1.25 : 1.0;
@@ -212,7 +213,8 @@ export function applyAbsorb(targetUnit, fodderUnit, hasForgeCore = false, invent
     inventoryEquipment.push(fodderUnit.equipmentId);
   }
 
-  targetUnit.currentHp += Math.round(prev.gain.maxHp * statBoost);
+  const newEff = computeEffectiveStats(targetUnit, []);
+  targetUnit.currentHp = Math.min(newEff.maxHp, (targetUnit.currentHp || newEff.maxHp) + Math.round(prev.gain.maxHp * statBoost));
   return { ok: true, gain: prev.gain, imprint: gainedImprint, element: gainedElement, mode };
 }
 

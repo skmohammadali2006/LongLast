@@ -260,7 +260,10 @@ test('Reel Nudge, Advanced Imprints, Forge Shop & Meta-Progression Tree all work
   const su = signUp('Tester', 'pass123', aMock);
   assert.equal(su.ok, true);
   assert.notEqual(su.account.passHash, 'pass123');
-  assert.equal(su.account.passHash, hashSecret('pass123'));
+  assert.ok(su.account.passHash.startsWith('ff2$'));
+  const [, storedSalt] = su.account.passHash.split('$');
+  assert.equal(su.account.passHash, hashSecret('pass123', storedSalt));
+  assert.notEqual(su.account.passHash, hashSecret('pass123'));
   assert.equal(signIn('Tester', 'wrong', aMock).ok, false);
   assert.equal(signIn('Tester', 'pass123', aMock).ok, true);
   const lvl = grantXp(su.account, 150);

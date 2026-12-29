@@ -125,15 +125,18 @@ export function getDailyChallenge(dateObj = new Date()) {
 
 /** Deterministic per-level escalation factor strictly in [1.10, 1.20] (+10% to +20% harder every level!). */
 export function getInfiniteStepMult(waveNum) {
-  if (waveNum <= 1) return 1.0;
-  const pct = 10 + ((Math.floor(waveNum) * 7 + 3) % 11); // 10..20% deterministic
+  const n = Number(waveNum);
+  if (!Number.isFinite(n) || n <= 1) return 1.0;
+  const pct = 10 + ((Math.floor(n) * 7 + 3) % 11); // 10..20% deterministic
   return 1 + pct / 100;
 }
 
 /** Compounding difficulty scale across infinite levels (Level 1 = 1.00, each next level is +10% to +20% harder). */
 export function getInfiniteScale(waveNum) {
+  const n = Number(waveNum);
+  if (!Number.isFinite(n) || n <= 1) return 1.0;
   let scale = 1.0;
-  const target = Math.max(1, Math.min(250, Math.floor(waveNum)));
+  const target = Math.max(1, Math.min(250, Math.floor(n)));
   for (let w = 2; w <= target; w++) {
     scale *= getInfiniteStepMult(w);
   }
@@ -142,7 +145,8 @@ export function getInfiniteScale(waveNum) {
 
 /** Builds an infinite escalating wave for ANY level (1, 2, 3, ... ∞) where each level is 10–20% harder! */
 export function buildEndlessWave(waveNum, preferredBiome = null) {
-  const lvl = Math.max(1, Math.floor(waveNum));
+  const n = Number(waveNum);
+  const lvl = Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1;
   const stepMult = getInfiniteStepMult(lvl);
   const stepPct = Math.round((stepMult - 1) * 100);
   const scale = getInfiniteScale(lvl);

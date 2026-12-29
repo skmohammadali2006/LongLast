@@ -105,17 +105,25 @@ function M.default_meta()
   }
 end
 
-function M.load_battle_reports()
+function M.load_battle_reports(account_id)
   local raw = read_raw("fateforge_battle_reports_v2.json")
+  local list = {}
   if raw then
     local data = json.decode(raw)
-    if type(data) == "table" then return data end
+    if type(data) == "table" then list = data end
   end
-  return {}
+  if not account_id then return list end
+  local out = {}
+  for _, r in ipairs(list) do
+    if type(r) == "table" and (not r.accountId or r.accountId == account_id) then
+      out[#out + 1] = r
+    end
+  end
+  return out
 end
 
 function M.save_battle_report(report)
-  local list = M.load_battle_reports()
+  local list = M.load_battle_reports(nil)
   report.id = report.id or ("br_" .. tostring(os.time()) .. "_" .. tostring(math.random(100, 999)))
   report.savedAt = os.time()
   table.insert(list, 1, report)
@@ -124,9 +132,19 @@ function M.save_battle_report(report)
   return report
 end
 
-function M.clear_battle_reports()
-  remove_raw("fateforge_battle_reports_v2.json")
-  return {}
+function M.clear_battle_reports(account_id)
+  if not account_id then
+    remove_raw("fateforge_battle_reports_v2.json")
+    return {}
+  end
+  local kept = {}
+  for _, r in ipairs(M.load_battle_reports(nil)) do
+    if type(r) == "table" and r.accountId and r.accountId ~= account_id then
+      kept[#kept + 1] = r
+    end
+  end
+  write_raw("fateforge_battle_reports_v2.json", json.encode(kept))
+  return kept
 end
 
 function M.load_meta()

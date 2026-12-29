@@ -97,7 +97,7 @@ export function getLegalHtml(tabId, context = {}) {
 
   // report tab
   const savedReports = loadBugReports();
-  const diag = `Build: Dev | Wave: ${context.wave || 'Menu'} | Mode: ${context.mode || 'menu'} | Screen: ${context.screen || 'menu'}`;
+  const diag = escapeHtml(`Build: Dev | Wave: ${context.wave || 'Menu'} | Mode: ${context.mode || 'menu'} | Screen: ${context.screen || 'menu'}`);
   return `
     <h3>Report a Bug / Issue</h3>
     <p>Submit an issue report locally. Your device snapshot is attached automatically so you can also copy &amp; send it.</p>
@@ -135,7 +135,9 @@ export function loadBugReports() {
   try {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(REPORT_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((r) => r && typeof r === 'object' && typeof r.desc === 'string');
   } catch {
     return [];
   }

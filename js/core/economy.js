@@ -27,8 +27,11 @@ export function createEconomy() {
 export const SHARDS_PER_SUMMON = 4;
 
 export function addShards(economy, unitId, amount = 1) {
-  if (!(unitId in economy.shards)) economy.shards[unitId] = 0;
-  economy.shards[unitId] += amount;
+  if (!unitId || unitId === '__proto__' || unitId === 'constructor' || unitId === 'prototype') return 0;
+  const amt = Math.floor(Number(amount));
+  if (!Number.isFinite(amt) || amt <= 0) return 0;
+  if (!Object.prototype.hasOwnProperty.call(economy.shards, unitId)) economy.shards[unitId] = 0;
+  economy.shards[unitId] += amt;
   let summons = 0;
   while (economy.shards[unitId] >= SHARDS_PER_SUMMON) {
     economy.shards[unitId] -= SHARDS_PER_SUMMON;
@@ -38,8 +41,10 @@ export function addShards(economy, unitId, amount = 1) {
 }
 
 export function spendGold(economy, amount) {
-  if (economy.gold < amount) return false;
-  economy.gold -= amount;
+  const amt = Math.floor(Number(amount));
+  if (!Number.isFinite(amt) || amt < 0) return false;
+  if ((Number(economy.gold) || 0) < amt) return false;
+  economy.gold -= amt;
   return true;
 }
 

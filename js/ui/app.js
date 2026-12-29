@@ -64,6 +64,14 @@ onHdSpritesReady((id) => {
   });
 });
 const hdImgAttr = (id) => `src="${getHdSpriteDataUrl(id)}" data-hd-portrait="${id}"`;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const safeColor = (c, fb = '#f6cf5e') => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : fb;
+const syncEmbersTo = (val) => {
+  const n = Math.max(0, Math.floor(Number(val) || 0));
+  meta.embers = n;
+  if (account) { account.embers = n; saveAccount(account); }
+  saveMeta(meta);
+};
 
 const root = document.getElementById('app');
 
@@ -1661,7 +1669,7 @@ function render() {
         <div class="title-overlay">
           <h1 class="title-logo">${win ? 'VICTORY' : 'DEFEAT'}</h1>
           <div class="title-card">
-            <div class="muted" style="font-size:13px;font-weight:700;color:#e2e8f0;">${state.resultReason}</div>
+            <div class="muted" style="font-size:13px;font-weight:700;color:#e2e8f0;">${esc(state.resultReason)}</div>
             <div class="stat-row" style="justify-content:center;">
               <span class="stat-pill">Wave <b>${state.wave}</b></span>
               <span class="stat-pill">Spins <b>${state.stats.spins}</b></span>
@@ -2066,7 +2074,7 @@ function refreshUI() {
         canEat ? 'absorb-target' : '',
         u.evolutionId ? 'evo' : (u.advanced ? 'adv' : ''),
       ].filter(Boolean).join(' ');
-      return `<div class="${cls}" data-ut="${u.uid}" title="${u.name}${isFighting ? ' (ACTIVE)' : ' (BENCH)'}${u.locked ? ' · LOCKED' : ''}">
+      return `<div class="${cls}" data-ut="${esc(u.uid)}" title="${esc(u.name)}${isFighting ? ' (ACTIVE)' : ' (BENCH)'}${u.locked ? ' · LOCKED' : ''}">
         <img src="${getSpriteDataUrl(u.evolutionId || u.baseId, 3)}" />
         ${u.stars > 1 ? `<span class="t-star">${'★'.repeat(u.stars)}</span>` : ''}
         ${!isFighting ? `<span class="t-bench">${canTagIn ? 'IN' : 'B'}</span>` : ''}
@@ -2126,7 +2134,7 @@ function refreshUI() {
         </div>`
       : `<div class="squad-bar">
           <span class="squad-lbl">SQUAD (${fightingCount} IN · ${benchedUnits.length} BENCH):</span>
-          ${benchedUnits.slice(0, 4).map((bu) => `<button class="btn-xs btn-sky" data-tag-swap="${bu.uid}">⇄ ${bu.name.split(' ')[0]}</button><button class="btn-xs btn-active" data-tag-dep="${bu.uid}">+</button>`).join('')}
+          ${benchedUnits.slice(0, 4).map((bu) => `<button class="btn-xs btn-sky" data-tag-swap="${esc(bu.uid)}">⇄ ${esc(String(bu.name || '').split(' ')[0])}</button><button class="btn-xs btn-active" data-tag-dep="${esc(bu.uid)}">+</button>`).join('')}
           ${!benchedUnits.length ? `<span class="muted" style="font-size:9.5px;">All fighting</span>` : ''}
         </div>`)
     : '';
@@ -2227,7 +2235,7 @@ function refreshUI() {
       <div class="ins-row">
         <div class="portrait"><img src="${getSpriteDataUrl(unit.evolutionId || unit.baseId, 3)}" /></div>
         <div style="flex:1;min-width:120px;">
-          <div style="font-weight:800;font-size:14px;color:${getUnitColor(unit)}">${unit.name} ${unit.advanced ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:#0c4a6e;color:#7dd3fc;">ADV</span>` : ''} <span style="color:var(--gold)">${'★'.repeat(unit.stars)}</span></div>
+          <div style="font-weight:800;font-size:14px;color:${getUnitColor(unit)}">${esc(unit.name)} ${unit.advanced ? `<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:#0c4a6e;color:#7dd3fc;">ADV</span>` : ''} <span style="color:var(--gold)">${'★'.repeat(Math.min(5, Math.max(0, unit.stars || 1)))}</span></div>
           <div class="muted">${ab.name} — ${ab.desc}</div>
           ${(unit.trait || unit.element) ? `<div style="display:flex;gap:4px;margin-top:2px;flex-wrap:wrap;">${unit.trait ? `<span style="font-size:9.5px;padding:1px 5px;border:1px solid #f0be48;color:#f6cf5e;">${TRAITS.find((t) => t.id === unit.trait)?.name || unit.trait}</span>` : ''}${unit.element ? `<span style="font-size:9.5px;padding:1px 5px;border:1px solid ${ELEMENTS.find((x) => x.id === unit.element)?.color || '#fff'};color:${ELEMENTS.find((x) => x.id === unit.element)?.color || '#fff'};">${ELEMENTS.find((x) => x.id === unit.element)?.name || unit.element}</span>` : ''}</div>` : ''}
           ${(unit.imprints || []).length ? `<div style="display:flex;gap:4px;margin-top:3px;flex-wrap:wrap;">${unit.imprints.map((id) => { const im = IMPRINTS.find((x) => x.id === id); return im ? `<span style="font-size:9.5px;padding:1px 5px;border-radius:4px;border:1px solid ${im.color};color:${im.color};">${im.name}</span>` : ''; }).join('')}</div>` : `<div class="muted" style="font-size:10px;">Imprint slots: 0/${unit.imprintSlots || 1} (absorb to roll)</div>`}
@@ -2384,11 +2392,12 @@ function renderModal() {
     host.querySelector('#btnLoadOpp').onclick = () => {
       try {
         const raw = host.querySelector('#oppArmyCode').value.trim();
-        if (!raw) throw new Error('empty');
+        if (!raw || raw.length > 2048) throw new Error('bad-length');
         const arr = raw.startsWith('[') ? JSON.parse(raw) : JSON.parse(atob(raw));
         if (!Array.isArray(arr) || !arr.length) throw new Error('bad');
+        const clipped = arr.slice(0, 8);
         if (!state) newRun(undefined, menuCommanderId, 'campaign');
-        const avgStars = arr.reduce((s, it) => s + (Number(it?.[3]) || 1), 0) / arr.length;
+        const avgStars = clipped.reduce((s, it) => s + Math.min(4, Math.max(1, Number(Array.isArray(it) ? it[3] : 1) || 1)), 0) / clipped.length;
         state.activeRivalWave = {
           wave: state.wave,
           biome: state.preferredBiome || 'ashen_sanctum',
@@ -2396,13 +2405,13 @@ function renderModal() {
           isJudgment: false, isBoss: false, isRival: true,
           goldReward: 70, rerollReward: 2,
           scale: Number((1.0 + avgStars * 0.14).toFixed(2)),
-          spawns: arr.slice(0, 8).map((entry) => {
+          spawns: clipped.map((entry) => {
             const [id, r, c] = Array.isArray(entry) ? entry : [entry, 1, 1];
-            const mapped = ENEMIES[id] ? id : (rivalMap[id] || 'obsidian_guard');
+            const mapped = (typeof id === 'string' && Object.prototype.hasOwnProperty.call(ENEMIES, id)) ? id : (rivalMap[id] || 'obsidian_guard');
             return {
               id: mapped,
-              row: Math.min(2, Math.max(0, Number(r) || 1)),
-              col: Math.min(4, Math.max(3, 4 - Math.min(1, Number(c) || 0))),
+              row: Math.min(2, Math.max(0, Math.floor(Number(r) || 1))),
+              col: Math.min(4, Math.max(3, 4 - Math.min(1, Math.max(0, Math.floor(Number(c) || 0))))),
             };
           }),
         };
@@ -2501,8 +2510,8 @@ function renderModal() {
         <div class="acc-hub-banner" style="border-color:${curFrame.hex};">
           <img ${hdImgAttr(curAvatar.id)} style="width:54px;height:54px;object-fit:contain;background:#0e1524;padding:2px;border:3px solid ${curFrame.hex};box-shadow:0 0 10px ${curFrame.hex}66;flex-shrink:0;" />
           <div style="flex:1;min-width:0;">
-            <div style="font-size:14px;font-weight:900;color:#fff6d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${account.username}<span class="acc-title-pill" style="border-color:${curFrame.hex};color:${curFrame.hex};">${curBadge}</span></div>
-            <div style="font-size:10px;color:${curFrame.hex};margin-top:2px;font-weight:700;">Lv.${account.level || 1} · ${meta.embers || 0}◆ · ${account.bio || 'Forge Challenger'}</div>
+            <div style="font-size:14px;font-weight:900;color:#fff6d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(account.username)}<span class="acc-title-pill" style="border-color:${curFrame.hex};color:${curFrame.hex};">${esc(curBadge)}</span></div>
+            <div style="font-size:10px;color:${curFrame.hex};margin-top:2px;font-weight:700;">Lv.${account.level || 1} · ${meta.embers || 0}◆ · ${esc(account.bio || 'Forge Challenger')}</div>
             <div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Best <b>W${meta.bestWave || account.stats?.bestWave || 0}</b> · Wins <b>${meta.wins || account.stats?.wins || 0}</b> · Battles <b>${allReports.length}</b> · Win Rate <b>${winRate}%</b></div>
           </div>
         </div>
@@ -2523,8 +2532,8 @@ function renderModal() {
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
           <img ${hdImgAttr(curAvatar.id)} style="width:54px;height:54px;object-fit:contain;background:#141c2e;padding:2px;border:3px solid ${curFrame.hex};box-shadow:0 0 10px ${curFrame.hex}66;" />
           <div style="flex:1;min-width:0;">
-            <div style="font-size:15px;font-weight:900;color:#f6cf5e;">${account.username}<span class="acc-title-pill" style="border-color:${curFrame.hex};color:${curFrame.hex};">${curBadge}</span> <span class="muted" style="font-size:10px;">${account.isGuest ? '(Guest)' : `Lv.${account.level}`}</span></div>
-            <div class="muted" style="font-size:10px;">${account.bio || 'Forge Challenger'} · Embers: <b>${account.embers || 0}◆</b></div>
+            <div style="font-size:15px;font-weight:900;color:#f6cf5e;">${esc(account.username)}<span class="acc-title-pill" style="border-color:${curFrame.hex};color:${curFrame.hex};">${esc(curBadge)}</span> <span class="muted" style="font-size:10px;">${account.isGuest ? '(Guest)' : `Lv.${account.level}`}</span></div>
+            <div class="muted" style="font-size:10px;">${esc(account.bio || 'Forge Challenger')} · Embers: <b>${meta.embers || 0}◆</b></div>
             <div class="xp-bar" style="margin-top:4px;"><div class="xp-fill" style="width:${pct}%"></div></div>
           </div>
         </div>
@@ -2549,14 +2558,14 @@ function renderModal() {
         <div class="form-field">
           <label>Change Username</label>
           <div style="display:flex;gap:5px;">
-            <input id="renameInput" type="text" maxlength="18" value="${account.username}" style="flex:1;" />
+            <input id="renameInput" type="text" maxlength="18" value="${esc(account.username)}" style="flex:1;" />
             <button id="btnRenameSave" class="btn-xs btn-spin" style="height:auto;padding:0 10px;">Save</button>
           </div>
         </div>
         <div class="form-field">
           <label>Profile Title / Bio</label>
           <div style="display:flex;gap:5px;">
-            <input id="bioInput" type="text" maxlength="48" value="${account.bio || ''}" placeholder="Slot Tactician" style="flex:1;" />
+            <input id="bioInput" type="text" maxlength="48" value="${esc(account.bio || '')}" placeholder="Slot Tactician" style="flex:1;" />
             <button id="btnBioSave" class="btn-xs btn-sky" style="height:auto;padding:0 10px;">Save</button>
           </div>
         </div>
@@ -2585,7 +2594,7 @@ function renderModal() {
         ${savedAccounts.length ? `
           <div class="muted" style="font-size:10px;font-weight:900;margin:6px 0 3px;">Switch Account on Device</div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
-            ${savedAccounts.map((sa) => `<button class="btn-xs ${sa.id === account.id ? 'btn-active' : 'btn-parch'}" data-sw-acc="${sa.id}">${sa.username}</button>`).join('')}
+            ${savedAccounts.map((sa) => `<button class="btn-xs ${sa.id === account.id ? 'btn-active' : 'btn-parch'}" data-sw-acc="${esc(sa.id)}">${esc(sa.username)}</button>`).join('')}
             ${!account.isGuest ? `<button id="btnLogout" class="btn-xs btn-fight">Guest</button>` : ''}
           </div>
         ` : ''}
@@ -2599,10 +2608,10 @@ function renderModal() {
         ${!customList.length ? '<p class="muted">No custom characters yet. Tap <b>+ Create Hero</b> to forge your own champion!</p>' : customList.map((h) => {
           const isActiveHero = account.activeCustomHeroId === h.id;
           return `<div class="report-card ${isActiveHero ? 'open' : ''}" style="display:flex;align-items:center;gap:8px;">
-            <div style="width:36px;height:36px;border:2px solid ${h.primary};background:${h.secondary};display:flex;align-items:center;justify-content:center;color:#140e14;font-weight:900;font-size:16px;">${h.crest || '★'}</div>
+            <div style="width:36px;height:36px;border:2px solid ${safeColor(h.primary)};background:${safeColor(h.secondary, '#38bdf8')};display:flex;align-items:center;justify-content:center;color:#140e14;font-weight:900;font-size:16px;">${esc(h.crest || '★')}</div>
             <div style="flex:1;min-width:0;">
-              <div style="font-weight:900;font-size:12px;color:#f6cf5e;">${h.name} ${isActiveHero ? '<span style="color:#4ade80;font-size:9px;">★ ACTIVE</span>' : ''}</div>
-              <div class="muted" style="font-size:9.5px;">${h.baseId.toUpperCase()} · ${h.element || 'Steel'} · HP+${h.stats?.hp || 0} ATK+${h.stats?.atk || 0} ARM+${h.stats?.arm || 0} SPD+${h.stats?.spd || 0}</div>
+              <div style="font-weight:900;font-size:12px;color:#f6cf5e;">${esc(h.name)} ${isActiveHero ? '<span style="color:#4ade80;font-size:9px;">★ ACTIVE</span>' : ''}</div>
+              <div class="muted" style="font-size:9.5px;">${esc(h.baseId.toUpperCase())} · ${esc(h.element || 'Steel')} · HP+${h.stats?.hp || 0} ATK+${h.stats?.atk || 0} ARM+${h.stats?.arm || 0} SPD+${h.stats?.spd || 0}</div>
             </div>
             <div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;">
               <button class="btn-xs ${isActiveHero ? 'btn-active' : 'btn-sky'}" data-acc-sw="${h.id}">${isActiveHero ? 'Active' : 'Switch'}</button>
@@ -2629,15 +2638,15 @@ function renderModal() {
             const isOpen = expandedReportId === r.id;
             const outNorm = normOut(r.outcome);
             const maxD = Math.max(1, ...(r.units || []).map((u) => u.damage || 0));
-            return `<div class="report-card ${outNorm === 'win' ? 'win' : 'lose'} ${isOpen ? 'open' : ''}" data-rep-id="${r.id}">
+            return `<div class="report-card ${outNorm === 'win' ? 'win' : 'lose'} ${isOpen ? 'open' : ''}" data-rep-id="${esc(r.id)}">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <b style="font-size:11px;color:${outNorm === 'win' ? '#4ade80' : '#fb7185'};">${outNorm === 'win' ? 'WIN' : 'LOSS'} · W${r.wave} ${r.waveName || ''}</b>
-                <span class="muted" style="font-size:9.5px;">Rank <b>${r.grade || 'B'}</b> · ${r.duration || 0}s ${isOpen ? '▾' : '▸'}</span>
+                <b style="font-size:11px;color:${outNorm === 'win' ? '#4ade80' : '#fb7185'};">${outNorm === 'win' ? 'WIN' : 'LOSS'} · W${esc(r.wave)} ${esc(r.waveName || '')}</b>
+                <span class="muted" style="font-size:9.5px;">Rank <b>${esc(r.grade || 'B')}</b> · ${esc(r.duration || 0)}s ${isOpen ? '▾' : '▸'}</span>
               </div>
-              <div class="muted" style="font-size:9.5px;margin-top:2px;">DMG <b>${r.totalDmg || 0}</b> · HEAL <b>+${r.totalHeal || 0}</b> · Squad ${r.squadCount || 0} · MVP <b>${r.mvpName || '—'}</b></div>
+              <div class="muted" style="font-size:9.5px;margin-top:2px;">DMG <b>${esc(r.totalDmg || 0)}</b> · HEAL <b>+${esc(r.totalHeal || 0)}</b> · Squad ${esc(r.squadCount || 0)} · MVP <b>${esc(r.mvpName || '—')}</b></div>
               ${isOpen && (r.units || []).length ? `<div style="margin-top:6px;border-top:1px solid #2b3854;padding-top:5px;">
                 ${r.units.map((u) => `<div class="dmg-bar-row" style="margin:2px 0;">
-                  <span style="display:flex;align-items:center;gap:3px;font-size:10px;"><img src="${getSpriteDataUrl(u.spriteId, 2)}" style="width:16px;height:16px;image-rendering:pixelated;" />${String(u.name || '').split(' ')[0]}</span>
+                  <span style="display:flex;align-items:center;gap:3px;font-size:10px;"><img src="${getSpriteDataUrl(u.spriteId, 2)}" style="width:16px;height:16px;image-rendering:pixelated;" />${esc(String(u.name || '').split(' ')[0])}</span>
                   <div class="dmg-track"><div class="dmg-fill" style="width:${Math.round(((u.damage || 0) / maxD) * 100)}%"></div></div>
                   <b style="text-align:right;font-size:10px;">${u.damage || 0}</b>
                 </div>`).join('')}
@@ -2649,7 +2658,7 @@ function renderModal() {
     }
 
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:520px;">
-      <h2 style="margin-bottom:6px;">Account · ${account.isGuest ? 'Guest' : account.username}</h2>
+      <h2 style="margin-bottom:6px;">Account · ${account.isGuest ? 'Guest' : esc(account.username)}</h2>
       <div class="acc-tabs">
         ${[['hub', 'Hub'], ['profile', 'Profile'], ['heroes', 'Heroes'], ['reports', `Reports (${allReports.length})`]].map(([k, l]) => `<button class="btn-xs ${accountTab === k ? 'btn-active' : 'btn-parch'}" data-acctab="${k}">${l}</button>`).join('')}
       </div>
@@ -2786,7 +2795,7 @@ function renderModal() {
     const deployedList = state?.deployedStoreHeroes || [];
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:680px;">
       <h2>Store · Heroes, Emotes &amp; Themes</h2>
-      <p class="muted">Balance: <b style="color:#a67119;">${account.embers || 0}◆</b> · Unlock with earned Embers (zero real money).</p>
+      <p class="muted">Balance: <b style="color:#a67119;">${meta.embers || 0}◆</b> · Unlock with earned Embers (zero real money).</p>
       <div class="muted" style="font-weight:900;margin:6px 0 4px;">Collectible Characters (${heroes.length})</div>
       <div class="choice-grid">${heroes.map((item) => {
         const owned = account.ownedItems?.includes(item.id);
@@ -2843,8 +2852,10 @@ function renderModal() {
     });
     host.querySelectorAll('[data-store]').forEach((el) => {
       el.onclick = () => {
+        account.embers = Math.max(0, Math.floor(Number(meta.embers) || 0));
         const res = buyStoreItem(account, el.getAttribute('data-store'));
         if (!res.ok) { showToast(res.reason); return; }
+        syncEmbersTo(account.embers);
         audio.coin();
         applyAccountTheme();
         showToast(res.bought ? 'Purchased!' : 'Equipped!');
@@ -2864,13 +2875,13 @@ function renderModal() {
     const liveSpd = (baseStats.attackSpeed + st.spd * 0.05).toFixed(2);
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:620px;">
       <h2>Hero Forge · Create Your Character</h2>
-      <div class="hf-preview" style="background:linear-gradient(125deg, ${heroDraft.primary}33 0%, ${heroDraft.secondary}33 100%), #141c2e;border-color:${heroDraft.primary};">
-        <div class="hf-avatar" style="border-color:${heroDraft.primary};box-shadow:0 0 0 2px ${heroDraft.secondary};">
+      <div class="hf-preview" style="background:linear-gradient(125deg, ${safeColor(heroDraft.primary)}33 0%, ${safeColor(heroDraft.secondary, '#38bdf8')}33 100%), #141c2e;border-color:${safeColor(heroDraft.primary)};">
+        <div class="hf-avatar" style="border-color:${safeColor(heroDraft.primary)};box-shadow:0 0 0 2px ${safeColor(heroDraft.secondary, '#38bdf8')};">
           <img ${hdImgAttr(heroDraft.baseId)} style="object-fit:contain;background:#141c2e;" />
-          <span class="hf-crest" style="color:${heroDraft.primary};">${heroDraft.crest}</span>
+          <span class="hf-crest" style="color:${safeColor(heroDraft.primary)};">${esc(heroDraft.crest)}</span>
         </div>
         <div style="flex:1;min-width:0;">
-          <div style="font-size:15px;font-weight:900;color:#fff4c2;">${heroDraft.name || 'Unnamed Hero'}</div>
+          <div style="font-size:15px;font-weight:900;color:#fff4c2;">${esc(heroDraft.name || 'Unnamed Hero')}</div>
           <div style="font-size:10.5px;color:#cbd5e1;">${CUSTOM_CLASSES.find((c) => c.id === heroDraft.baseId)?.label || 'Vanguard'} · ${CUSTOM_ELEMENTS.find((e) => e.id === heroDraft.element)?.label || 'Steel'} · ${CUSTOM_TRAITS.find((t) => t.id === heroDraft.trait)?.label || 'Loyal'}</div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:9.5px;font-weight:900;">
             <span style="background:#0f172a;border:1px solid #4ade80;color:#86efac;padding:1px 5px;">HP ${liveHp}</span>
@@ -2883,7 +2894,7 @@ function renderModal() {
       </div>
       <div class="form-field">
         <label>Hero Name</label>
-        <input id="hfName" maxlength="18" value="${heroDraft.name}" placeholder="Enter custom hero name..." />
+        <input id="hfName" maxlength="18" value="${esc(heroDraft.name)}" placeholder="Enter custom hero name..." />
       </div>
       <div class="muted" style="font-size:10px;margin:4px 0 3px;">Class</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px;">
@@ -2928,12 +2939,12 @@ function renderModal() {
       ${saved.length ? `
         <div class="muted" style="font-weight:900;margin:12px 0 5px;border-top:2px solid #c7b585;padding-top:8px;">Your Saved Heroes (${saved.length})</div>
         <div class="choice-grid">${saved.map((h) => `
-          <div class="choice-card" style="padding:8px;border-color:${h.primary};">
+          <div class="choice-card" style="padding:8px;border-color:${safeColor(h.primary)};">
             <div style="display:flex;align-items:center;gap:6px;">
-              <img ${hdImgAttr(h.baseId)} style="width:38px;height:38px;object-fit:contain;border:2px solid ${h.primary};background:#141c2e;" />
+              <img ${hdImgAttr(h.baseId)} style="width:38px;height:38px;object-fit:contain;border:2px solid ${safeColor(h.primary)};background:#141c2e;" />
               <div style="min-width:0;flex:1;">
-                <div class="choice-name">${h.crest} ${h.name}</div>
-                <div class="choice-desc">${h.baseId} · ${h.element || 'steel'} · ${h.trait}</div>
+                <div class="choice-name">${esc(h.crest)} ${esc(h.name)}</div>
+                <div class="choice-desc">${esc(h.baseId)} · ${esc(h.element || 'steel')} · ${esc(h.trait)}</div>
               </div>
             </div>
             <div style="display:flex;gap:4px;margin-top:5px;">
@@ -3156,7 +3167,7 @@ function renderModal() {
     });
     host.querySelector('#btnBuyNode').onclick = () => {
       if (isOwned || !reqMet || (meta.embers || 0) < curDef.cost) return;
-      meta.embers -= curDef.cost;
+      syncEmbersTo(Math.max(0, (meta.embers || 0) - curDef.cost));
       meta.unlocks = [...unlocked, curDef.id];
       if (state) {
         if (curDef.id === 'tactics_cap') state.armyCap = Math.min(9, state.armyCap + 1);
@@ -3503,7 +3514,7 @@ function renderModal() {
     const u = state.units.find((x) => x.uid === modal.unitUid);
     const branches = UNITS[u.baseId].evolutions.map((id) => EVOLUTIONS[id]);
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box">
-      <h2>Evolve ${u.name}</h2>
+      <h2>Evolve ${esc(u.name)}</h2>
       <div class="choice-grid">${branches.map((b) => `
         <div class="choice-card" data-ev="${b.id}">
           <img src="${getSpriteDataUrl(b.id, 3)}" />

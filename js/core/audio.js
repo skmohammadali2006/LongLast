@@ -229,7 +229,9 @@ class AudioManager {
   }
 
   setVolume(val) {
-    this.volume = Math.max(0, Math.min(1, Number(val)));
+    const n = Number(val);
+    if (!Number.isFinite(n)) return;
+    this.volume = Math.max(0, Math.min(1, n));
     if (this.volume <= 0) {
       this._stopAllWav();
       this._stopAllNodes();

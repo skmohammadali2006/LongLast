@@ -18,13 +18,54 @@ local function copy_list(src)
   return out
 end
 
-local function hash_secret(s)
+local ALLOWED_AVATARS = { vanguard = true, ironclad = true, skirmisher = true, arcanist = true, sunweaver = true, warg = true }
+local ALLOWED_TITLES = { ["Forge Knight"] = true, ["Slot Master"] = true, ["Boss Slayer"] = true, ["Arcane Ace"] = true, ["Mythic Hunter"] = true, ["Arena Legend"] = true }
+
+local function make_account_id(name)
+  local slug = tostring(name or ""):lower():gsub("[^a-z0-9_]", "")
+  if #slug < 2 or slug == "guest" then return nil end
+  return "acc_" .. slug
+end
+
+local function legacy_hash(s)
   local str = "FF_SALT::" .. tostring(s or "")
   local h = 2166136261
-  for i = 1, #str do
-    h = ((h * 33) + str:byte(i)) % 4294967296
-  end
+  for i = 1, #str do h = ((h * 33) + str:byte(i)) % 4294967296 end
   return string.format("%08x", h)
+end
+
+local function mix_round(str, salt)
+  local h1, h2 = 2166136261, 3141592653
+  local full = "LL2::" .. salt .. "::" .. str
+  for i = 1, #full do
+    local b = full:byte(i)
+    h1 = ((h1 * 16777619) + b + i) % 4294967296
+    h2 = ((h2 * 2246822519) + b + (h1 % 65537)) % 4294967296
+  end
+  return string.format("%08x%08x", h1, h2)
+end
+
+local function hash_secret(s, salt)
+  local use_salt = salt or string.format("%08x%08x", (os.time() * 1103515245) % 4294967296, math.floor((os.clock() * 1e6) + math.random(0, 65535)) % 4294967296)
+  local d = mix_round(tostring(s or ""), use_salt)
+  for r = 1, 32 do d = mix_round(d .. ":" .. r, use_salt) end
+  return "ll2$" .. use_salt .. "$" .. d
+end
+
+local function safe_eq(a, b)
+  a, b = tostring(a or ""), tostring(b or "")
+  if #a ~= #b then return false end
+  local diff = 0
+  for i = 1, #a do if a:byte(i) ~= b:byte(i) then diff = diff + 1 end end
+  return diff == 0
+end
+
+local function verify_secret(stored, pw)
+  local h = tostring(stored or "")
+  local salt = h:match("^ll2%$([^%$]+)%$")
+  if salt then return safe_eq(h, hash_secret(pw, salt)), false end
+  local ok = safe_eq(h, legacy_hash(pw))
+  return ok, ok
 end
 
 local function read_all()
@@ -99,10 +140,12 @@ function M.sign_up(username, password)
   local name = tostring(username or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if #name < 2 or #name > 18 then return false, "Username 2-18 chars" end
   if #tostring(password or "") < 3 then return false, "Password min 3 chars" end
+  local id = make_account_id(name)
+  if not id then return false, "Use 2+ letters/numbers" end
   local all = read_all()
-  local id = "acc_" .. name:lower():gsub("[^a-z0-9_]", "")
   if all[id] then return false, "Username already exists" end
   local acc = default_account(name, false)
+  acc.id = id
   acc.passHash = hash_secret(password)
   all[id] = acc
   write_all(all)
@@ -113,10 +156,18 @@ end
 
 function M.sign_in(username, password)
   local name = tostring(username or ""):gsub("^%s+", ""):gsub("%s+$", "")
-  local id = "acc_" .. name:lower():gsub("[^a-z0-9_]", "")
-  local acc = read_all()[id]
+  local id = make_account_id(name)
+  if not id then return false, "Account not found" end
+  local all = read_all()
+  local acc = all[id]
   if not acc then return false, "Account not found" end
-  if acc.passHash ~= hash_secret(password) then return false, "Wrong password" end
+  local ok, upgrade = verify_secret(acc.passHash, password)
+  if not ok then return false, "Wrong password" end
+  if upgrade then
+    acc.passHash = hash_secret(password)
+    all[id] = acc
+    write_all(all)
+  end
   mem_active = id
   if has_fs() then love.filesystem.write(ACT_FILE, id) end
   return true, hydrate(acc)
@@ -142,7 +193,8 @@ function M.rename(acc, new_name)
     acc.username = clean; M.save(acc); return true, acc
   end
   local all = read_all()
-  local new_id = "acc_" .. clean:lower():gsub("[^a-z0-9_]", "")
+  local new_id = make_account_id(clean)
+  if not new_id then return false, "Use 2+ letters/numbers" end
   if new_id ~= acc.id and all[new_id] then return false, "Name already taken" end
   all[acc.id] = nil
   acc.id = new_id
@@ -156,8 +208,13 @@ end
 
 function M.update_profile(acc, patch)
   if not acc then return false, "No account" end
-  if patch.avatar then acc.avatar = patch.avatar end
-  if patch.bio then acc.bio = tostring(patch.bio):sub(1, 48) end
+  if patch.avatar and ALLOWED_AVATARS[patch.avatar] then acc.avatar = patch.avatar end
+  if patch.frameColor then
+    local fc = math.floor(tonumber(patch.frameColor) or 1)
+    if fc >= 1 and fc <= 6 then acc.frameColor = fc end
+  end
+  if patch.titleBadge and ALLOWED_TITLES[patch.titleBadge] then acc.titleBadge = patch.titleBadge end
+  if patch.bio ~= nil then acc.bio = tostring(patch.bio):sub(1, 48) end
   if patch.activeCustomHeroId ~= nil then acc.activeCustomHeroId = patch.activeCustomHeroId end
   M.save(acc)
   return true, acc
@@ -165,7 +222,8 @@ end
 
 function M.change_password(acc, cur_pw, new_pw)
   if not acc or acc.isGuest then return false, "Create an account first" end
-  if acc.passHash ~= hash_secret(cur_pw) then return false, "Wrong current password" end
+  local ok = verify_secret(acc.passHash, cur_pw)
+  if not ok then return false, "Wrong current password" end
   if #tostring(new_pw or "") < 3 then return false, "New password min 3 chars" end
   acc.passHash = hash_secret(new_pw)
   M.save(acc)
@@ -189,8 +247,11 @@ function M.buy_item(acc, item_id)
     if item.type == "theme" then acc.equippedTheme = item_id; M.save(acc) end
     return true, "equipped"
   end
-  if (acc.embers or 0) < item.cost then return false, "Need " .. item.cost .. " Embers" end
-  acc.embers = acc.embers - item.cost
+  local cost = tonumber(item.cost) or 0
+  if cost < 0 then return false, "Invalid price" end
+  local bal = math.max(0, math.floor(tonumber(acc.embers) or 0))
+  if bal < cost then return false, "Need " .. cost .. " Embers" end
+  acc.embers = bal - cost
   acc.ownedItems[#acc.ownedItems + 1] = item_id
   if item.type == "theme" then acc.equippedTheme = item_id end
   M.save(acc)

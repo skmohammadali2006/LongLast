@@ -80,8 +80,73 @@ function getStore(custom) {
   return null;
 }
 
-/** Deterministic lightweight hash (FNV-1a double pass) for local offline passcode check. */
-export function hashSecret(str) {
+const hasOwn = (obj, k) => Boolean(obj) && Object.prototype.hasOwnProperty.call(obj, k);
+
+function randomHex(bytes = 8) {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      const buf = new Uint8Array(bytes);
+      crypto.getRandomValues(buf);
+      return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch { /* fallback below */ }
+  let out = '';
+  for (let i = 0; i < bytes; i++) out += Math.floor(Math.random() * 256).toString(16).padStart(2, '0');
+  return out;
+}
+
+/** Pure-JS SHA-256 (FIPS 180-4) — works synchronously in Node, Android WebView & file:// */
+const SHA_K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+];
+
+function sha256Hex(msg) {
+  const bytes = (typeof TextEncoder === 'function')
+    ? new TextEncoder().encode(String(msg))
+    : Array.from(unescape(encodeURIComponent(String(msg))), (c) => c.charCodeAt(0));
+  const bitLen = bytes.length * 8;
+  const padLen = ((56 - ((bytes.length + 1) % 64)) + 64) % 64;
+  const total = bytes.length + 1 + padLen + 8;
+  const buf = new Uint8Array(total);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, Math.floor(bitLen / 0x100000000), false);
+  dv.setUint32(total - 4, bitLen >>> 0, false);
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+  const w = new Uint32Array(64);
+  const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+  for (let i = 0; i < total; i += 64) {
+    for (let j = 0; j < 16; j++) w[j] = dv.getUint32(i + j * 4, false);
+    for (let j = 16; j < 64; j++) {
+      const s0 = rotr(7, w[j-15]) ^ rotr(18, w[j-15]) ^ (w[j-15] >>> 3);
+      const s1 = rotr(17, w[j-2]) ^ rotr(19, w[j-2]) ^ (w[j-2] >>> 10);
+      w[j] = (w[j-16] + s0 + w[j-7] + s1) >>> 0;
+    }
+    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for (let j = 0; j < 64; j++) {
+      const S1 = rotr(6,e) ^ rotr(11,e) ^ rotr(25,e);
+      const ch = (e & f) ^ ((~e) & g);
+      const t1 = (h + S1 + ch + SHA_K[j] + w[j]) >>> 0;
+      const S0 = rotr(2,a) ^ rotr(13,a) ^ rotr(22,a);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h=g; g=f; f=e; e=(d + t1) >>> 0; d=c; c=b; b=a; a=(t1 + t2) >>> 0;
+    }
+    h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+    h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+  }
+  return [h0,h1,h2,h3,h4,h5,h6,h7].map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+
+function legacyHashSecret(str) {
   const s = `FF_SALT_V1::${String(str || '')}`;
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -93,23 +158,58 @@ export function hashSecret(str) {
   return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }
 
+function safeEqual(a, b) {
+  const sa = String(a || ''), sb = String(b || '');
+  if (sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Per-account salted iterated SHA-256 hash (`ff2$<salt>$<hex>`). */
+export function hashSecret(str, salt = null) {
+  const useSalt = salt || randomHex(8);
+  let digest = sha256Hex(`FF_PW_V2::${useSalt}::${String(str || '')}`);
+  for (let i = 0; i < 64; i++) digest = sha256Hex(`${digest}:${useSalt}:${i}`);
+  return `ff2$${useSalt}$${digest}`;
+}
+
+function verifySecret(storedHash, password) {
+  const h = String(storedHash || '');
+  if (h.startsWith('ff2$')) {
+    const parts = h.split('$');
+    if (parts.length !== 3) return { ok: false, upgrade: false };
+    return { ok: safeEqual(h, hashSecret(password, parts[1])), upgrade: false };
+  }
+  const ok = safeEqual(h, legacyHashSecret(password));
+  return { ok, upgrade: ok };
+}
+
+function makeAccountId(username) {
+  const slug = String(username || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (slug.length < 2) return null;
+  if (slug === '__proto__' || slug === 'constructor' || slug === 'prototype' || slug === 'guest') return null;
+  return `acc_${slug}`;
+}
+
 export function xpForNextLevel(level) {
   return 100 + Math.max(0, level - 1) * 60;
 }
 
 export function grantXp(account, amount) {
-  if (!account || amount <= 0) return { leveledUp: false, levelsGained: 0, bonusEmbers: 0 };
-  account.xp = (account.xp || 0) + Math.round(amount);
-  account.level = account.level || 1;
+  const amt = Number(amount);
+  if (!account || !Number.isFinite(amt) || amt <= 0) return { leveledUp: false, levelsGained: 0, bonusEmbers: 0 };
+  account.xp = Math.max(0, Number(account.xp) || 0) + Math.round(amt);
+  account.level = Math.max(1, Math.floor(Number(account.level) || 1));
   let gained = 0;
   let bonusEmbers = 0;
-  while (account.xp >= xpForNextLevel(account.level)) {
+  while (account.xp >= xpForNextLevel(account.level) && gained < 100) {
     account.xp -= xpForNextLevel(account.level);
     account.level += 1;
     gained++;
     bonusEmbers += 15 + account.level * 2;
   }
-  if (bonusEmbers > 0) account.embers = (account.embers || 0) + bonusEmbers;
+  if (bonusEmbers > 0) account.embers = Math.max(0, Math.floor(Number(account.embers) || 0)) + bonusEmbers;
   return { leveledUp: gained > 0, levelsGained: gained, bonusEmbers };
 }
 
@@ -136,22 +236,41 @@ function defaultAccount(username, isGuest = false) {
 }
 
 function hydrateAccount(acc) {
-  if (!acc) return defaultAccount('Guest', true);
-  return {
-    ...defaultAccount(acc.username || 'Guest', Boolean(acc.isGuest)),
+  if (!acc || typeof acc !== 'object' || Array.isArray(acc)) return defaultAccount('Guest', true);
+  const base = defaultAccount(String(acc.username || 'Guest').slice(0, 18), Boolean(acc.isGuest));
+  const out = {
+    ...base,
     ...acc,
-    prefs: { ...DEFAULT_PREFS, ...(acc.prefs || {}) },
-    stats: { runs: 0, wins: 0, bestWave: 0, ...(acc.stats || {}) },
+    username: String(acc.username || 'Guest').trim().slice(0, 18) || 'Guest',
+    bio: String(acc.bio || 'Forge Challenger').slice(0, 48),
+    avatar: AVATAR_CHOICES.some((a) => a.id === acc.avatar) ? acc.avatar : 'vanguard',
+    frameColor: (Number.isInteger(acc.frameColor) && acc.frameColor >= 1 && acc.frameColor <= FRAME_COLORS.length) ? acc.frameColor : 1,
+    titleBadge: TITLE_BADGES.includes(acc.titleBadge) ? acc.titleBadge : 'Forge Knight',
+    level: Math.max(1, Math.floor(Number(acc.level) || 1)),
+    xp: Math.max(0, Math.floor(Number(acc.xp) || 0)),
+    embers: Math.max(0, Math.floor(Number.isFinite(Number(acc.embers)) ? Number(acc.embers) : base.embers)),
+    ownedItems: Array.isArray(acc.ownedItems) ? acc.ownedItems.filter((x) => typeof x === 'string') : base.ownedItems,
+    prefs: { ...DEFAULT_PREFS, ...(acc.prefs && typeof acc.prefs === 'object' ? acc.prefs : {}) },
+    stats: { runs: 0, wins: 0, bestWave: 0, ...(acc.stats && typeof acc.stats === 'object' ? acc.stats : {}) },
   };
+  return out;
 }
 
 function readAll(store) {
-  if (!store) return {};
+  const map = Object.create(null);
+  if (!store) return map;
   try {
     const raw = store.getItem(ACCOUNTS_KEY);
-    return raw ? JSON.parse(raw) : {};
+    if (!raw) return map;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return map;
+    for (const k of Object.keys(parsed)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      map[k] = parsed[k];
+    }
+    return map;
   } catch {
-    return {};
+    return map;
   }
 }
 
@@ -167,7 +286,7 @@ export function getActiveAccount(customStore = null) {
   const all = readAll(store);
   let activeId = null;
   try { activeId = store?.getItem(ACTIVE_KEY); } catch { /* ignore */ }
-  if (activeId && all[activeId]) return hydrateAccount(all[activeId]);
+  if (activeId && hasOwn(all, activeId)) return hydrateAccount(all[activeId]);
   return defaultAccount('Guest', true);
 }
 
@@ -180,7 +299,7 @@ export function switchAccount(accountId, customStore = null) {
   const store = getStore(customStore);
   const all = readAll(store);
   if (accountId === 'guest') return signOutToGuest(customStore);
-  if (!all[accountId]) return { ok: false, reason: 'Account not found.' };
+  if (!hasOwn(all, accountId)) return { ok: false, reason: 'Account not found.' };
   try { store?.setItem(ACTIVE_KEY, accountId); } catch { /* ignore */ }
   return { ok: true, account: hydrateAccount(all[accountId]) };
 }
@@ -198,15 +317,17 @@ export function renameAccount(account, newName, customStore = null) {
     saveAccount(account, customStore);
     return { ok: true, account };
   }
-  const newId = `acc_${clean.toLowerCase().replace(/[^a-z0-9_]/g, '')}`;
-  if (newId !== oldId && all[newId]) {
+  const newId = makeAccountId(clean);
+  if (!newId) {
+    return { ok: false, reason: 'Use at least 2 letters or numbers (reserved names blocked).' };
+  }
+  if (newId !== oldId && hasOwn(all, newId)) {
     return { ok: false, reason: 'That username is already taken on this device.' };
   }
   account.username = clean;
   account.id = newId;
   if (newId !== oldId) {
     delete all[oldId];
-    // Migrate saved battle reports to new accountId
     const reports = loadBattleReports(null, customStore).map((r) => r.accountId === oldId ? { ...r, accountId: newId } : r);
     _writeReports(reports, store);
   }
@@ -242,7 +363,8 @@ export function updateAccountProfile(account, patch = {}, customStore = null) {
 
 export function changeAccountPassword(account, currentPw, newPw, customStore = null) {
   if (!account || account.isGuest) return { ok: false, reason: 'Sign in or create an account first.' };
-  if (account.passHash !== hashSecret(currentPw)) return { ok: false, reason: 'Current password is incorrect.' };
+  const check = verifySecret(account.passHash, currentPw);
+  if (!check.ok) return { ok: false, reason: 'Current password is incorrect.' };
   const next = String(newPw || '');
   if (next.length < 3) return { ok: false, reason: 'New password must be at least 3 characters.' };
   account.passHash = hashSecret(next);
@@ -334,10 +456,12 @@ export function signUp(username, password, customStore = null) {
 
   const store = getStore(customStore);
   const all = readAll(store);
-  const id = `acc_${name.toLowerCase().replace(/[^a-z0-9_]/g, '')}`;
-  if (all[id]) return { ok: false, reason: 'Username already exists. Sign in instead.' };
+  const id = makeAccountId(name);
+  if (!id) return { ok: false, reason: 'Use at least 2 letters or numbers (reserved names blocked).' };
+  if (hasOwn(all, id)) return { ok: false, reason: 'Username already exists. Sign in instead.' };
 
   const acc = defaultAccount(name, false);
+  acc.id = id;
   acc.passHash = hashSecret(pw);
   all[id] = acc;
   writeAll(store, all);
@@ -350,10 +474,16 @@ export function signIn(username, password, customStore = null) {
   const pw = String(password || '');
   const store = getStore(customStore);
   const all = readAll(store);
-  const id = `acc_${name.toLowerCase().replace(/[^a-z0-9_]/g, '')}`;
-  const acc = all[id];
-  if (!acc) return { ok: false, reason: 'Account not found.' };
-  if (acc.passHash !== hashSecret(pw)) return { ok: false, reason: 'Incorrect password.' };
+  const id = makeAccountId(name);
+  if (!id || !hasOwn(all, id)) return { ok: false, reason: 'Account not found.' };
+  const acc = hydrateAccount(all[id]);
+  const check = verifySecret(acc.passHash, pw);
+  if (!check.ok) return { ok: false, reason: 'Incorrect password.' };
+  if (check.upgrade) {
+    acc.passHash = hashSecret(pw);
+    all[id] = acc;
+    writeAll(store, all);
+  }
   try { store?.setItem(ACTIVE_KEY, id); } catch { /* ignore */ }
   return { ok: true, account: acc };
 }
@@ -375,10 +505,12 @@ export function buyStoreItem(account, itemId, customStore = null) {
     }
     return { ok: true, equipped: item.type === 'theme' };
   }
-  if ((account.embers || 0) < item.cost) {
+  if (!Number.isFinite(item.cost) || item.cost < 0) return { ok: false, reason: 'Invalid price.' };
+  const bal = Math.max(0, Math.floor(Number(account.embers) || 0));
+  if (bal < item.cost) {
     return { ok: false, reason: `Need ${item.cost} Embers.` };
   }
-  account.embers -= item.cost;
+  account.embers = bal - item.cost;
   account.ownedItems.push(itemId);
   if (item.type === 'theme') account.equippedTheme = itemId;
   saveAccount(account, customStore);

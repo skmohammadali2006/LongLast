@@ -49,6 +49,29 @@ function getStore(custom) {
   return null;
 }
 
+const safeHex = (c, fb = '#f6cf5e') => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : fb;
+const sanitizeHero = (h) => {
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return null;
+  const name = String(h.name || '').trim().slice(0, 18);
+  if (name.length < 2) return null;
+  const st = h.stats && typeof h.stats === 'object' ? h.stats : {};
+  const hp = Math.max(0, Math.min(MAX_STAT_POINTS, Math.floor(Number(st.hp) || 0)));
+  const atk = Math.max(0, Math.min(MAX_STAT_POINTS, Math.floor(Number(st.atk) || 0)));
+  const arm = Math.max(0, Math.min(MAX_STAT_POINTS, Math.floor(Number(st.arm) || 0)));
+  const spd = Math.max(0, Math.min(MAX_STAT_POINTS, Math.floor(Number(st.spd) || 0)));
+  return {
+    id: String(h.id || `ch_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || `ch_${Date.now()}`,
+    name,
+    baseId: CUSTOM_CLASSES.some((c) => c.id === h.baseId) ? h.baseId : 'vanguard',
+    element: CUSTOM_ELEMENTS.some((e) => e.id === h.element) ? h.element : '',
+    trait: CUSTOM_TRAITS.some((t) => t.id === h.trait) ? h.trait : 'loyal',
+    primary: safeHex(h.primary, '#f6cf5e'),
+    secondary: safeHex(h.secondary, '#38bdf8'),
+    crest: CUSTOM_CRESTS.includes(h.crest) ? h.crest : '★',
+    stats: { hp, atk, arm, spd },
+  };
+};
+
 export function loadCustomHeroes(customStore = null) {
   const store = getStore(customStore);
   if (!store) return customStore ? [] : [..._memHeroes];
@@ -57,8 +80,9 @@ export function loadCustomHeroes(customStore = null) {
     if (!raw) return customStore ? [] : [..._memHeroes];
     const list = JSON.parse(raw);
     if (Array.isArray(list)) {
-      if (!customStore) _memHeroes = list;
-      return list;
+      const clean = list.map(sanitizeHero).filter(Boolean).slice(0, 12);
+      if (!customStore) _memHeroes = clean;
+      return clean;
     }
     return customStore ? [] : [..._memHeroes];
   } catch {
@@ -95,7 +119,7 @@ export function saveCustomHero(hero, customStore = null) {
 
   const list = loadCustomHeroes(customStore);
   const id = hero.id || `ch_${Date.now()}`;
-  const entry = {
+  const entry = sanitizeHero({
     id,
     name,
     baseId,
@@ -105,7 +129,8 @@ export function saveCustomHero(hero, customStore = null) {
     secondary: hero.secondary || '#38bdf8',
     crest: hero.crest || '★',
     stats,
-  };
+  });
+  if (!entry) return { ok: false, reason: 'Invalid hero data.' };
   const idx = list.findIndex((h) => h.id === id);
   if (idx >= 0) list[idx] = entry;
   else list.unshift(entry);

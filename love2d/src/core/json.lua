@@ -6,7 +6,9 @@ local function escape_str(s)
     ['"'] = '\\"', ['\\'] = '\\\\', ['\b'] = '\\b',
     ['\f'] = '\\f', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t',
   }
-  return '"' .. s:gsub('[\\"\b\f\n\r\t]', function(c) return map[c] end) .. '"'
+  return '"' .. s:gsub('[%z\1-\31\\"]', function(c)
+    return map[c] or string.format('\\u%04x', c:byte())
+  end) .. '"'
 end
 
 local function is_array(t)
@@ -61,6 +63,7 @@ function json.decode(str)
   if type(str) ~= "string" then return nil, "expected string" end
   local pos = 1
   local len = #str
+  local MAX_DEPTH = 64
 
   local function skip_ws()
     while pos <= len do
@@ -125,13 +128,14 @@ function json.decode(str)
     return n
   end
 
-  local function parse_array()
+  local function parse_array(depth)
+    if depth > MAX_DEPTH then error("max nesting depth exceeded") end
     pos = pos + 1 -- skip [
     local arr = {}
     skip_ws()
     if str:sub(pos, pos) == "]" then pos = pos + 1; return arr end
     while pos <= len do
-      arr[#arr + 1] = parse_value()
+      arr[#arr + 1] = parse_value(depth + 1)
       skip_ws()
       local ch = str:sub(pos, pos)
       if ch == "]" then pos = pos + 1; return arr end
@@ -141,7 +145,8 @@ function json.decode(str)
     error("unterminated array")
   end
 
-  local function parse_object()
+  local function parse_object(depth)
+    if depth > MAX_DEPTH then error("max nesting depth exceeded") end
     pos = pos + 1 -- skip {
     local obj = {}
     skip_ws()
@@ -153,7 +158,7 @@ function json.decode(str)
       skip_ws()
       if str:sub(pos, pos) ~= ":" then error("expected : at " .. pos) end
       pos = pos + 1
-      obj[key] = parse_value()
+      obj[key] = parse_value(depth + 1)
       skip_ws()
       local ch = str:sub(pos, pos)
       if ch == "}" then pos = pos + 1; return obj end
@@ -163,12 +168,13 @@ function json.decode(str)
     error("unterminated object")
   end
 
-  parse_value = function()
+  parse_value = function(depth)
+    depth = depth or 0
     skip_ws()
     local ch = str:sub(pos, pos)
     if ch == '"' then return parse_string() end
-    if ch == "[" then return parse_array() end
-    if ch == "{" then return parse_object() end
+    if ch == "[" then return parse_array(depth) end
+    if ch == "{" then return parse_object(depth) end
     if ch == "-" or ch:match("[0-9]") then return parse_number() end
     if str:sub(pos, pos + 3) == "true" then pos = pos + 4; return true end
     if str:sub(pos, pos + 4) == "false" then pos = pos + 5; return false end
@@ -176,7 +182,12 @@ function json.decode(str)
     error("unexpected token at " .. pos)
   end
 
-  local ok, result = pcall(parse_value)
+  local ok, result = pcall(function()
+    local val = parse_value(0)
+    skip_ws()
+    if pos <= len then error("trailing characters at " .. pos) end
+    return val
+  end)
   if not ok then return nil, result end
   return result
 end

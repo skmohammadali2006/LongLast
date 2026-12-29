@@ -94,9 +94,12 @@ function M.init()
     print("Content registry warnings:")
     for _, e in ipairs(check.errors) do print("  - " .. e) end
   end
+  if type(os) == "table" and os.time then math.randomseed(os.time()) end
   ctx.meta = save.load_meta()
-  if (ctx.meta.embers or 0) < 0 then ctx.meta.embers = 0 end
   ctx.account = accounts.get_active()
+  local init_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0), math.floor(tonumber(ctx.account.embers) or 0))
+  ctx.meta.embers = init_emb
+  ctx.account.embers = init_emb
   P.apply_theme(store_cat.get_theme(ctx.account.equippedTheme))
   ctx.inputs.rename = ctx.account.username or "Guest"
   ctx.inputs.bio = ctx.account.bio or "Forge Challenger"
@@ -387,6 +390,7 @@ function M.update(dt)
         units_rep[#units_rep + 1] = { name = a.name, damage = d }
       end
       save.save_battle_report({
+        accountId = ctx.account and ctx.account.id or "guest",
         wave = ctx.state.wave,
         mode = ctx.state.mode or "campaign",
         outcome = outcome,
@@ -395,6 +399,10 @@ function M.update(dt)
         units = units_rep,
       })
       local res = run_mgr.finish_combat(ctx.state, ctx.meta, ctx.combatSim)
+      if ctx.account and res.embers and res.embers > 0 then
+        ctx.account.embers = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
+        accounts.save(ctx.account)
+      end
       if res.status == "victory" then audio.set_track("menu"); audio.play("victory"); ctx.screen = "results"
       elseif res.status == "defeat" then audio.set_track("menu"); audio.play("defeat"); ctx.screen = "results"
       elseif res.status == "reward" then audio.set_track("prep"); audio.play("match"); ctx.screen = "prep"; ctx.modal = { type = "reward" }
@@ -966,6 +974,7 @@ local function draw_modal(fx, fy, fw, fh)
           notify("Need " .. cur.cost .. " Embers!"); return
         end
         ctx.meta.embers = math.max(0, (ctx.meta.embers or 0) - cur.cost)
+        if ctx.account then ctx.account.embers = ctx.meta.embers; accounts.save(ctx.account) end
         ctx.meta.unlocks[#ctx.meta.unlocks + 1] = cur.id
         save.save_meta(ctx.meta); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
       end,
@@ -1083,7 +1092,7 @@ local function draw_modal(fx, fy, fw, fh)
 
     if ctx.accTab == "hub" or not ctx.accTab then
       ctx.accTab = "hub"
-      local saved_r = save.load_battle_reports()
+      local saved_r = save.load_battle_reports(acc.id)
       local wins_r = 0
       for _, r in ipairs(saved_r) do if r.outcome == "win" then wins_r = wins_r + 1 end end
       local wr = (#saved_r > 0) and math.floor((wins_r / #saved_r) * 100 + 0.5) or 0
@@ -1151,12 +1160,12 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(col); love.graphics.rectangle("fill", fx_c, fy_c, 34, 22)
         love.graphics.setColor((acc.frameColor or 1) == idx and { 1, 1, 1 } or P.plumDark)
         love.graphics.setLineWidth((acc.frameColor or 1) == idx and 3 or 1); love.graphics.rectangle("line", fx_c, fy_c, 34, 22)
-        ui_w.hitbox(ctx.ui, "fc_" .. idx, fx_c, fy_c, 34, 22, function() acc.frameColor = idx; accounts.save(acc); audio.play("click") end)
+        ui_w.hitbox(ctx.ui, "fc_" .. idx, fx_c, fy_c, 34, 22, function() accounts.update_profile(acc, { frameColor = idx }); audio.play("click") end)
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Badge:", mx + 24, my + 216)
       for idx, tt in ipairs(titles) do
-        ui_w.button(ctx.ui, "tb_" .. idx, mx + 90 + ((idx - 1) % 3) * 168, my + 210 + math.floor((idx - 1) / 3) * 26, 160, 22, tt, { active = (acc.titleBadge or "Forge Knight") == tt, style = "parch", onClick = function() acc.titleBadge = tt; accounts.save(acc); audio.play("click") end })
+        ui_w.button(ctx.ui, "tb_" .. idx, mx + 90 + ((idx - 1) % 3) * 168, my + 210 + math.floor((idx - 1) / 3) * 26, 160, 22, tt, { active = (acc.titleBadge or "Forge Knight") == tt, style = "parch", onClick = function() accounts.update_profile(acc, { titleBadge = tt }); audio.play("click") end })
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Name:", mx + 24, my + 276)
@@ -1177,7 +1186,7 @@ local function draw_modal(fx, fy, fw, fh)
       for idx = 1, math.min(4, #list) do
         local sa = list[idx]
         ui_w.button(ctx.ui, "swa_" .. sa.id, mx + 24 + (idx - 1) * 146, my + 96, 138, 28, sa.username, { active = sa.id == acc.id, style = "sky", onClick = function()
-          local ok, res = accounts.switch(sa.id); if ok then ctx.account = res; ctx.inputs.rename = res.username; notify("Switched: " .. res.username) end
+          local ok, res = accounts.switch(sa.id); if ok then ctx.account = res; ctx.meta.embers = res.embers or ctx.meta.embers; save.save_meta(ctx.meta); ctx.inputs.rename = res.username; notify("Switched: " .. res.username) end
         end })
       end
       if not acc.isGuest then
@@ -1224,7 +1233,7 @@ local function draw_modal(fx, fy, fw, fh)
       if #chs == 0 then love.graphics.setColor(P.inkSoft); love.graphics.print("No custom heroes saved yet. Tap '+ Create Hero'!", mx + 24, my + 130) end
 
     elseif ctx.accTab == "reports" then
-      local saved = save.load_battle_reports()
+      local saved = save.load_battle_reports(acc.id)
       local filtered = {}
       for _, r in ipairs(saved) do
         local oc = tostring(r.outcome or ""):lower()
@@ -1237,7 +1246,7 @@ local function draw_modal(fx, fy, fw, fh)
       ui_w.button(ctx.ui, "rf_win", mx + 112, my + 72, 66, 24, "Wins", { active = ctx.reportFilter == "win", style = "parch", onClick = function() ctx.reportFilter = "win" end })
       ui_w.button(ctx.ui, "rf_los", mx + 184, my + 72, 74, 24, "Losses", { active = ctx.reportFilter == "loss", style = "parch", onClick = function() ctx.reportFilter = "loss" end })
       ui_w.button(ctx.ui, "ar_bug", mx + mw - 238, my + 72, 108, 24, "Bug Report", { style = "sky", onClick = function() ctx.legalTab = "report"; ctx.modal = { type = "legal" } end })
-      ui_w.button(ctx.ui, "ar_clr", mx + mw - 124, my + 72, 100, 24, "Clear All", { style = "crimson", onClick = function() save.clear_battle_reports(); ctx.expandedReportId = nil; notify("Reports cleared") end })
+      ui_w.button(ctx.ui, "ar_clr", mx + mw - 124, my + 72, 100, 24, "Clear All", { style = "crimson", onClick = function() save.clear_battle_reports(acc.id); ctx.expandedReportId = nil; notify("Reports cleared") end })
       if #filtered == 0 then
         ui_w.rect_bevel(mx + 24, my + 116, mw - 48, 90, { 0.96, 0.93, 0.84, 1 }, P.parchLight, P.parchShade, P.plumDark)
         love.graphics.setColor(P.inkSoft)
@@ -1312,8 +1321,11 @@ local function draw_modal(fx, fy, fw, fh)
           ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = it.id
           ctx.selectedUid = u.uid; audio.play("evolve"); notify(it.name .. " deployed!"); return
         end
+        acc.embers = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
         local ok, res = accounts.buy_item(acc, it.id)
         if ok then
+          ctx.meta.embers = math.max(0, math.floor(tonumber(acc.embers) or 0))
+          save.save_meta(ctx.meta)
           if it.type == "theme" then P.apply_theme(store_cat.get_theme(it.id)) end
           audio.play("evolve"); notify(res == "bought" and ("Unlocked " .. it.name .. "!") or ("Equipped " .. it.name))
         else notify(res) end
@@ -1878,10 +1890,13 @@ function M.mousereleased()
   end
 end
 
+local INPUT_MAX = { rename = 18, authUser = 18, heroName = 18, authPass = 32, pwCur = 32, pwNew = 32, bio = 48, armyCode = 120, bugText = 240 }
+
 function M.textinput(t)
   if ctx.textFocus and ctx.inputs[ctx.textFocus] ~= nil then
     local cur = ctx.inputs[ctx.textFocus]
-    if #cur < 48 then ctx.inputs[ctx.textFocus] = cur .. t end
+    local lim = INPUT_MAX[ctx.textFocus] or 48
+    if #cur + #t <= lim then ctx.inputs[ctx.textFocus] = cur .. t end
   end
 end
 
@@ -1889,14 +1904,25 @@ function M.keypressed(key)
   if ctx.textFocus then
     if key == "backspace" then
       local cur = ctx.inputs[ctx.textFocus] or ""
-      if #cur > 0 then ctx.inputs[ctx.textFocus] = cur:sub(1, #cur - 1) end
+      if #cur > 0 then
+        -- UTF-8 safe single codepoint removal
+        local i = #cur
+        while i > 1 do
+          local b = cur:byte(i)
+          if b >= 128 and b <= 191 then i = i - 1 else break end
+        end
+        ctx.inputs[ctx.textFocus] = cur:sub(1, i - 1)
+      end
       return
     elseif key == "return" or key == "escape" then
       set_text_focus(nil); return
     end
     return
   end
-  if ctx.screen == "splash" then ctx.screen = "menu"; return end
+  if ctx.screen == "splash" then
+    if hd.is_ready() then ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end
+    return
+  end
   if key == "escape" then
     if ctx.modal then ctx.modal = nil; ctx.paused = false
     else ctx.absorbMode, ctx.wildMode, ctx.nudgeMode, ctx.rotateMode = false, false, false, false end

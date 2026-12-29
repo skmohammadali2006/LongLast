@@ -143,7 +143,7 @@ function M.reroll_column(slot, col, rng, opts)
 end
 
 -- Shift a column downward by 1 cell (wraps bottom -> top)
-function M.nudge_column(slot, cell_idx)
+function M.nudge_column(slot, cell_idx, opts)
   if cell_idx < 1 or cell_idx > 9 then return { ok = false, reason = "Invalid cell." } end
   local col = ((cell_idx - 1) % 3) + 1
   local i1, i2, i3 = col, col + 3, col + 6
@@ -154,13 +154,13 @@ function M.nudge_column(slot, cell_idx)
   slot.grid[i3] = slot.grid[i2]
   slot.grid[i2] = slot.grid[i1]
   slot.grid[i1] = top
-  local eval = payline.evaluate_grid(slot.grid)
+  local eval = payline.evaluate_grid(slot.grid, opts)
   slot.lastEvaluation = eval
   return { ok = true, col = col, evaluation = eval }
 end
 
 -- Rotate a 2x2 sub-block clockwise (top-left in {1,2,4,5})
-function M.rotate_2x2(slot, tl)
+function M.rotate_2x2(slot, tl, opts)
   local valid = { [1] = true, [2] = true, [4] = true, [5] = true }
   if not valid[tl] then return { ok = false, reason = "Invalid 2x2 anchor." } end
   local a, b, c, d = tl, tl + 1, tl + 4, tl + 3
@@ -172,16 +172,16 @@ function M.rotate_2x2(slot, tl)
   slot.grid[c] = slot.grid[b]
   slot.grid[b] = slot.grid[a]
   slot.grid[a] = tmp
-  local eval = payline.evaluate_grid(slot.grid)
+  local eval = payline.evaluate_grid(slot.grid, opts)
   slot.lastEvaluation = eval
   return { ok = true, evaluation = eval }
 end
 
-function M.convert_to_wild(slot, idx)
+function M.convert_to_wild(slot, idx, opts)
   if idx < 1 or idx > 9 then return { ok = false, reason = "Invalid cell." } end
   if slot.grid[idx] == "wild" then return { ok = false, reason = "Already Wild." } end
   slot.grid[idx] = "wild"
-  local eval = payline.evaluate_grid(slot.grid)
+  local eval = payline.evaluate_grid(slot.grid, opts)
   slot.lastEvaluation = eval
   return { ok = true, evaluation = eval }
 end

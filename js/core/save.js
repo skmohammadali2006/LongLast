@@ -68,9 +68,11 @@ export function clearRun(customStorage = null) {
 
 // Multi-slot helpers (Brief Section 12.6)
 export function saveRunSlot(slot = 1, runSnapshot, customStorage = null) {
+  const s = Math.floor(Number(slot));
+  if (s < 1 || s > 3) return { ok: false, reason: 'Invalid save slot.' };
   const store = getStorage(customStorage);
   if (!store) return { ok: false, reason: 'Storage unavailable' };
-  const key = `fateforge_slot_${slot}_v2`;
+  const key = `fateforge_slot_${s}_v2`;
   const bak = `${key}_bak`;
   try {
     const prev = store.getItem(key);
@@ -83,9 +85,11 @@ export function saveRunSlot(slot = 1, runSnapshot, customStorage = null) {
 }
 
 export function loadRunSlot(slot = 1, customStorage = null) {
+  const s = Math.floor(Number(slot));
+  if (s < 1 || s > 3) return null;
   const store = getStorage(customStorage);
   if (!store) return null;
-  const key = `fateforge_slot_${slot}_v2`;
+  const key = `fateforge_slot_${s}_v2`;
   for (const k of [key, `${key}_bak`]) {
     try {
       const raw = store.getItem(k);
@@ -145,7 +149,23 @@ export function loadMeta(customStorage = null) {
   try {
     const raw = store.getItem(META_KEY);
     if (!raw) return empty;
-    return { ...empty, ...JSON.parse(raw) };
+    const p = JSON.parse(raw);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return empty;
+    const strArr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+    return {
+      runsPlayed: Math.max(0, Math.floor(Number(p.runsPlayed) || 0)),
+      wins: Math.max(0, Math.floor(Number(p.wins) || 0)),
+      bestWave: Math.max(0, Math.floor(Number(p.bestWave) || 0)),
+      embers: Math.max(0, Math.floor(Number.isFinite(Number(p.embers)) ? Number(p.embers) : empty.embers)),
+      unlocks: strArr(p.unlocks),
+      achievements: strArr(p.achievements),
+      discoveredUnits: strArr(p.discoveredUnits),
+      discoveredEvolutions: strArr(p.discoveredEvolutions),
+      discoveredCores: strArr(p.discoveredCores),
+      discoveredRelics: strArr(p.discoveredRelics),
+      discoveredEquipment: strArr(p.discoveredEquipment),
+      discoveredBosses: strArr(p.discoveredBosses),
+    };
   } catch {
     return empty;
   }

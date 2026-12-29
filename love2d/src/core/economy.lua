@@ -18,8 +18,10 @@ function M.create_economy()
 end
 
 function M.spend_gold(eco, amount)
-  amount = math.floor(amount or 0)
-  if eco.gold < amount then return false end
+  local n = tonumber(amount)
+  if not n or n ~= n or n < 0 then return false end
+  amount = math.floor(n)
+  if (eco.gold or 0) < amount then return false end
   eco.gold = eco.gold - amount
   return true
 end
@@ -36,7 +38,10 @@ function M.spend_col_reroll(eco)
 end
 
 function M.add_shards(eco, unit_id, count)
-  eco.shards[unit_id] = (eco.shards[unit_id] or 0) + (count or 1)
+  if not unit_id then return 0 end
+  local n = tonumber(count)
+  if not n or n ~= n or n <= 0 then return 0 end
+  eco.shards[unit_id] = (eco.shards[unit_id] or 0) + math.floor(n)
   local spawns = 0
   while eco.shards[unit_id] >= M.SHARDS_PER_SUMMON do
     eco.shards[unit_id] = eco.shards[unit_id] - M.SHARDS_PER_SUMMON

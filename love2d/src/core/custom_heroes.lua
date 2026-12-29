@@ -18,13 +18,23 @@ M.MAX_POINTS = 10
 
 local function has_fs() return type(love) == "table" and love.filesystem ~= nil end
 
+local function in_list(list, val)
+  for i = 1, #list do if list[i] == val then return true end end
+  return false
+end
+
 function M.load_all()
+  local src = mem_heroes
   if has_fs() and love.filesystem.getInfo(FILE) then
     local raw = love.filesystem.read(FILE)
     local parsed = raw and json.decode(raw)
-    if type(parsed) == "table" then mem_heroes = parsed; return parsed end
+    if type(parsed) == "table" then mem_heroes = parsed; src = parsed end
   end
-  return mem_heroes
+  local copy = {}
+  for i, h in ipairs(src) do
+    if type(h) == "table" then copy[#copy + 1] = h end
+  end
+  return copy
 end
 
 local function write_all(list)
@@ -35,16 +45,25 @@ end
 function M.save(hero)
   local name = tostring(hero.name or ""):gsub("^%s+", ""):gsub("%s+$", "")
   if #name < 2 or #name > 18 then return false, "Name must be 2-18 chars" end
-  local st = hero.stats or {}
-  local hp, atk, arm, spd = math.max(0, st.hp or 0), math.max(0, st.atk or 0), math.max(0, st.arm or 0), math.max(0, st.spd or 0)
+  local st = type(hero.stats) == "table" and hero.stats or {}
+  local hp  = math.max(0, math.min(M.MAX_POINTS, math.floor(tonumber(st.hp)  or 0)))
+  local atk = math.max(0, math.min(M.MAX_POINTS, math.floor(tonumber(st.atk) or 0)))
+  local arm = math.max(0, math.min(M.MAX_POINTS, math.floor(tonumber(st.arm) or 0)))
+  local spd = math.max(0, math.min(M.MAX_POINTS, math.floor(tonumber(st.spd) or 0)))
   if hp + atk + arm + spd > M.MAX_POINTS then return false, "Max " .. M.MAX_POINTS .. " stat points" end
   local list = M.load_all()
+  local pIdx = math.floor(tonumber(hero.primaryIdx) or 1)
+  local sIdx = math.floor(tonumber(hero.secondaryIdx) or 2)
+  if pIdx < 1 or pIdx > #M.COLORS then pIdx = 1 end
+  if sIdx < 1 or sIdx > #M.COLORS then sIdx = 2 end
   local entry = {
     id = hero.id or ("ch_" .. tostring(os.time()) .. "_" .. tostring(math.random(10, 99))),
-    name = name, baseId = hero.baseId or "vanguard",
-    element = hero.element or "", trait = hero.trait or "loyal",
-    primaryIdx = hero.primaryIdx or 1, secondaryIdx = hero.secondaryIdx or 2,
-    crest = hero.crest or "*",
+    name = name,
+    baseId = in_list(M.CLASSES, hero.baseId) and hero.baseId or "vanguard",
+    element = in_list(M.ELEMENTS, hero.element) and hero.element or "",
+    trait = in_list(M.TRAITS, hero.trait) and hero.trait or "loyal",
+    primaryIdx = pIdx, secondaryIdx = sIdx,
+    crest = in_list(M.CRESTS, hero.crest) and hero.crest or "*",
     stats = { hp = hp, atk = atk, arm = arm, spd = spd },
   }
   local replaced = false
