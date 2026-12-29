@@ -30,7 +30,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y lua5.1 zip p7zip-full python3-pil
 
-      - name: Generate crisp LongLast Android launcher icons (drawable + all mipmap densities)
+      - name: Generate crisp LongLast Android launcher icons (ALL love.png + mipmap densities)
         run: |
           python3 - <<'PY'
           import os
@@ -39,11 +39,19 @@ jobs:
           im = Image.open(src).convert("RGBA")
           targets = [
               ("android-res/drawable/love.png", 512),
-              ("android-res/mipmap-xxxhdpi/ic_launcher.png", 192),
-              ("android-res/mipmap-xxhdpi/ic_launcher.png", 144),
-              ("android-res/mipmap-xhdpi/ic_launcher.png", 96),
-              ("android-res/mipmap-hdpi/ic_launcher.png", 72),
+              ("android-res/drawable-ldpi/love.png", 36),
+              ("android-res/drawable-mdpi/love.png", 48),
+              ("android-res/drawable-hdpi/love.png", 72),
+              ("android-res/drawable-xhdpi/love.png", 96),
+              ("android-res/drawable-xxhdpi/love.png", 144),
+              ("android-res/drawable-xxxhdpi/love.png", 192),
               ("android-res/mipmap-mdpi/ic_launcher.png", 48),
+              ("android-res/mipmap-hdpi/ic_launcher.png", 72),
+              ("android-res/mipmap-xhdpi/ic_launcher.png", 96),
+              ("android-res/mipmap-xxhdpi/ic_launcher.png", 144),
+              ("android-res/mipmap-xxxhdpi/ic_launcher.png", 192),
+              ("android-res/mipmap-mdpi/love.png", 48),
+              ("android-res/mipmap-hdpi/love.png", 72),
           ]
           for path, sz in targets:
               os.makedirs(os.path.dirname(path), exist_ok=True)

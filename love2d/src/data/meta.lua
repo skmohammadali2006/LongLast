@@ -127,21 +127,22 @@ M.ACHIEVEMENTS = {
 }
 
 M.META_UPGRADES = {
-  -- Economy Branch (Gold)
-  { id = "start_gold",      branch = "economy", req = nil,             x = 12, y = 50, name = "Guild Purse",      cost = 25, desc = "+22 starting Gold." },
-  { id = "start_essence",   branch = "economy", req = "start_gold",    x = 37, y = 20, name = "Aether Flask",     cost = 35, desc = "+2 starting Essence." },
-  { id = "shop_slot",       branch = "economy", req = "start_essence", x = 63, y = 20, name = "Extra Stall",      cost = 45, desc = "+1 Forge Shop slot." },
-  { id = "lucky_dividend",  branch = "economy", req = "shop_slot",     x = 88, y = 20, name = "War Dividend",     cost = 55, desc = "+12g after each win." },
-  -- Combat Branch (Crimson)
-  { id = "combat_might",    branch = "combat",  req = "start_gold",    x = 37, y = 50, name = "Forged Blades",    cost = 30, desc = "+15% ATK & MAG." },
-  { id = "combat_iron",     branch = "combat",  req = "combat_might",  x = 63, y = 44, name = "Tempered Mail",    cost = 40, desc = "+15% HP & +10 ARM." },
-  { id = "combat_crit",     branch = "combat",  req = "combat_might",  x = 63, y = 62, name = "Keen Edge",        cost = 50, desc = "+10% Crit & +25% DMG." },
-  { id = "combat_surge",    branch = "combat",  req = "combat_iron",   x = 88, y = 50, name = "Forge Conduit",    cost = 60, desc = "50% start Surge." },
-  -- Tactics Branch (Cyan)
-  { id = "start_nudge",     branch = "tactics", req = "start_gold",    x = 37, y = 80, name = "Brass Nudge",      cost = 30, desc = "+1 Nudge & +1 Rotate." },
-  { id = "shop_discount",   branch = "tactics", req = "start_nudge",   x = 63, y = 80, name = "Trade Charter",    cost = 45, desc = "-15% Shop cost." },
-  { id = "tactics_cap",     branch = "tactics", req = "start_nudge",   x = 88, y = 68, name = "War Banner",       cost = 55, desc = "+1 Army Cap." },
-  { id = "unlock_frost",    branch = "tactics", req = "shop_discount", x = 88, y = 86, name = "Frost Key",        cost = 60, desc = "+1 Wild & Frostveil." },
+  -- Clean 3-lane layout (ZERO vertical overlap!)
+  -- Economy Branch (Gold — top lane y=18)
+  { id = "start_gold",      branch = "economy", req = nil,             x = 12, y = 50, name = "Guild Purse",      cost = 25, bonus = "+22g Start",  desc = "+22 starting Gold every run." },
+  { id = "start_essence",   branch = "economy", req = "start_gold",    x = 34, y = 18, name = "Aether Flask",     cost = 35, bonus = "+2 Essence",  desc = "+2 starting Essence every run." },
+  { id = "shop_slot",       branch = "economy", req = "start_essence", x = 60, y = 18, name = "Extra Stall",      cost = 45, bonus = "+1 Shop",     desc = "+1 Forge Shop offer slot." },
+  { id = "lucky_dividend",  branch = "economy", req = "shop_slot",     x = 86, y = 18, name = "War Dividend",     cost = 55, bonus = "+12g/Win",    desc = "+12 Gold after every win." },
+  -- Combat Branch (Crimson — middle lane y=50)
+  { id = "combat_might",    branch = "combat",  req = "start_gold",    x = 34, y = 50, name = "Forged Blades",    cost = 30, bonus = "+15% ATK",    desc = "+15% ATK & MAG to all allies." },
+  { id = "combat_iron",     branch = "combat",  req = "combat_might",  x = 53, y = 50, name = "Tempered Mail",    cost = 40, bonus = "+15% HP",     desc = "+15% Max HP & +10 ARM." },
+  { id = "combat_crit",     branch = "combat",  req = "combat_iron",   x = 71, y = 50, name = "Keen Edge",        cost = 50, bonus = "+10% Crit",   desc = "+10% Crit Chance & +25% DMG." },
+  { id = "combat_surge",    branch = "combat",  req = "combat_crit",   x = 89, y = 50, name = "Forge Conduit",    cost = 60, bonus = "50% Surge",   desc = "Begin battle at 50% Surge." },
+  -- Tactics Branch (Cyan — bottom lane y=82)
+  { id = "start_nudge",     branch = "tactics", req = "start_gold",    x = 34, y = 82, name = "Brass Nudge",      cost = 30, bonus = "+1 Nudge",    desc = "+1 Nudge & +1 Rotate charge." },
+  { id = "shop_discount",   branch = "tactics", req = "start_nudge",   x = 53, y = 82, name = "Trade Charter",    cost = 45, bonus = "-15% Shop",   desc = "-15% Forge Shop prices." },
+  { id = "tactics_cap",     branch = "tactics", req = "shop_discount", x = 71, y = 82, name = "War Banner",       cost = 55, bonus = "+1 Cap",      desc = "+1 Max Army Cap." },
+  { id = "unlock_frost",    branch = "tactics", req = "tactics_cap",   x = 89, y = 82, name = "Frost Key",        cost = 60, bonus = "+1 Wild",     desc = "+1 Wild Token & Frostveil." },
 }
 
 return M

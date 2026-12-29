@@ -95,11 +95,13 @@ function M.init()
     for _, e in ipairs(check.errors) do print("  - " .. e) end
   end
   ctx.meta = save.load_meta()
+  if (ctx.meta.embers or 0) < 0 then ctx.meta.embers = 0 end
   ctx.account = accounts.get_active()
   P.apply_theme(store_cat.get_theme(ctx.account.equippedTheme))
   ctx.inputs.rename = ctx.account.username or "Guest"
   ctx.inputs.bio = ctx.account.bio or "Forge Challenger"
-  hd.init()
+  -- Fast splash boot: ONLY cover art + fonts load immediately (ZERO black screen!)
+  hd.init_fast()
   audio.init(ctx.meta.settings)
   ctx.sv = slot_view.new()
   ctx.bv = battle_view.new()
@@ -334,8 +336,11 @@ function M.update(dt)
     if ctx.toastTimer == 0 then ctx.toast = nil end
   end
   if ctx.screen == "splash" then
+    local done = hd.load_next_step()
     ctx.splashTimer = ctx.splashTimer - dt
-    if ctx.splashTimer <= 0 then ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end
+    if done and ctx.splashTimer <= 0.25 then
+      ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume()
+    end
     return
   end
 
@@ -706,11 +711,18 @@ local function draw_modal(fx, fy, fw, fh)
         local gx, gy = lp_x + 10 + col_i * (cell_w + 4), lp_y + 12 + row_i * (cell_h + 6)
         local active = (uid == sel_id)
         ui_w.rect_bevel(gx, gy, cell_w, cell_h, active and { 1.0, 0.94, 0.68, 1 } or { 0.14, 0.18, 0.28, 1 }, active and P.gold or (disc and { 0.30, 0.85, 0.48, 1 } or P.plumDark), P.plumDark, active and P.gold or P.plumDark)
-        draw_hd_or_px(uid, gx + cell_w / 2, gy + 44, 52, disc and 1 or 0.72, disc and { 1, 1, 1 } or { 0.16, 0.18, 0.24 })
-        love.graphics.setColor(active and P.ink or { 0.94, 0.92, 0.86, 1 })
-        love.graphics.printf(u.name:sub(1, 9), gx + 2, gy + 84, cell_w - 4, "center")
-        love.graphics.setColor(disc and { 0.22, 0.78, 0.40, 1 } or P.textDim)
-        love.graphics.printf(disc and "FOUND" or "LOCK", gx + 2, gy + 98, cell_w - 4, "center")
+        -- Brightened recognizable HD portrait (vibrant when found, soft dusk tint when locked!)
+        draw_hd_or_px(uid, gx + cell_w / 2, gy + 46, 52, disc and 1 or 0.88, disc and { 1, 1, 1 } or { 0.56, 0.60, 0.70 })
+        -- Top-right status pill so it NEVER overlaps the unit name below!
+        love.graphics.setColor(disc and { 0.14, 0.56, 0.28, 0.95 } or { 0.10, 0.13, 0.20, 0.88 })
+        love.graphics.rectangle("fill", gx + cell_w - 28, gy + 3, 25, 11)
+        love.graphics.setColor(disc and { 0.78, 1.0, 0.84, 1 } or { 0.76, 0.80, 0.88, 1 })
+        love.graphics.printf(disc and "OK" or "LCK", gx + cell_w - 28, gy + 2, 25, "center")
+        -- Clean single-line unit name box at bottom (zero overlap!)
+        local short_name = (u.name:find(" ")) and u.name:match("^([^ ]+)") or u.name
+        if #short_name > 8 then short_name = short_name:sub(1, 7) .. "." end
+        love.graphics.setColor(active and P.ink or { 0.95, 0.93, 0.88, 1 })
+        love.graphics.printf(short_name, gx + 1, gy + 90, cell_w - 2, "center")
         local pick = uid
         ui_w.hitbox(ctx.ui, "cxu_" .. uid, gx, gy, cell_w, cell_h, function() ctx.codexSel = pick; audio.play("click") end)
       end
@@ -718,7 +730,7 @@ local function draw_modal(fx, fy, fw, fh)
       local su = content.UNITS[sel_id]
       local sdisc = has(disc_u, sel_id)
       ui_w.rect_bevel(rp_x + 12, rp_y + 12, 62, 62, { 0.10, 0.14, 0.22, 1 }, sdisc and { 0.30, 0.85, 0.48, 1 } or P.gold, P.plumDark, P.plumDark)
-      draw_hd_or_px(sel_id, rp_x + 43, rp_y + 43, 54, sdisc and 1 or 0.85, sdisc and { 1, 1, 1 } or { 0.22, 0.25, 0.32 })
+      draw_hd_or_px(sel_id, rp_x + 43, rp_y + 43, 54, 1, sdisc and { 1, 1, 1 } or { 0.78, 0.82, 0.90 })
       love.graphics.setColor(P.ink); love.graphics.print(su.name, rp_x + 82, rp_y + 18)
       love.graphics.setColor(P.inkSoft); love.graphics.print(string.upper(su.role) .. "  ·  " .. string.upper(su.family), rp_x + 82, rp_y + 38)
       love.graphics.setColor(sdisc and { 0.14, 0.56, 0.28, 1 } or P.inkSoft); love.graphics.print(sdisc and "Discovered" or "Undiscovered", rp_x + 82, rp_y + 56)
@@ -879,27 +891,58 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.line(x1, y1, x2, y2)
       end
     end
+    local function draw_sk_icon(id, nx, ny, col)
+      love.graphics.setColor(col[1], col[2], col[3], 1)
+      if id == "start_gold" or id == "lucky_dividend" then
+        love.graphics.circle("fill", nx, ny, 7)
+        love.graphics.setColor(0.08, 0.10, 0.16, 1); love.graphics.circle("line", nx, ny, 4)
+      elseif id == "start_essence" then
+        love.graphics.polygon("fill", nx, ny - 8, nx + 7, ny, nx, ny + 8, nx - 7, ny)
+      elseif id == "shop_slot" or id == "shop_discount" then
+        love.graphics.rectangle("fill", nx - 6, ny - 7, 12, 14)
+        love.graphics.setColor(0.08, 0.10, 0.16, 1); love.graphics.line(nx - 4, ny - 2, nx + 4, ny - 2); love.graphics.line(nx - 4, ny + 2, nx + 4, ny + 2)
+      elseif id == "combat_might" or id == "combat_crit" then
+        love.graphics.setLineWidth(2.5); love.graphics.line(nx - 6, ny + 6, nx + 6, ny - 6)
+        love.graphics.line(nx - 3, ny + 1, nx + 2, ny + 6)
+      elseif id == "combat_iron" or id == "tactics_cap" then
+        love.graphics.polygon("fill", nx - 6, ny - 6, nx + 6, ny - 6, nx + 6, ny + 1, nx, ny + 8, nx - 6, ny + 1)
+      elseif id == "combat_surge" then
+        love.graphics.polygon("fill", nx + 2, ny - 8, nx - 5, ny + 1, nx + 1, ny + 1, nx - 2, ny + 8, nx + 6, ny - 1, nx, ny - 1)
+      elseif id == "start_nudge" then
+        love.graphics.setLineWidth(2); love.graphics.circle("line", nx, ny, 6)
+        love.graphics.polygon("fill", nx + 5, ny - 4, nx + 9, ny + 1, nx + 2, ny + 1)
+      else
+        love.graphics.setLineWidth(2)
+        love.graphics.line(nx, ny - 7, nx, ny + 7); love.graphics.line(nx - 7, ny, nx + 7, ny)
+        love.graphics.line(nx - 5, ny - 5, nx + 5, ny + 5); love.graphics.line(nx + 5, ny - 5, nx - 5, ny + 5)
+      end
+      love.graphics.setLineWidth(2)
+    end
+
     for _, u in ipairs(meta_data.META_UPGRADES) do
       local own = has(unlocked, u.id)
       local ok_req = (not u.req) or has(unlocked, u.req)
       local is_sel = (u.id == sel_id)
       local nx = cx0 + (u.x / 100) * cw0
       local ny = cy0 + (u.y / 100) * ch0
-      local ring = own and { 0.29, 0.87, 0.50, 1 } or (ok_req and bcol[u.branch] or { 0.32, 0.37, 0.46, 1 })
+      local ring = own and { 0.29, 0.87, 0.50, 1 } or (ok_req and bcol[u.branch] or { 0.34, 0.40, 0.50, 1 })
       if is_sel then
-        love.graphics.setColor(1.0, 0.94, 0.58, 0.95)
-        love.graphics.circle("line", nx, ny, 23)
+        love.graphics.setBlendMode("add")
+        love.graphics.setColor(ring[1], ring[2], ring[3], 0.28)
+        love.graphics.circle("fill", nx, ny, 24)
+        love.graphics.setBlendMode("alpha")
+        love.graphics.setColor(1.0, 0.94, 0.58, 0.98)
+        love.graphics.setLineWidth(2.5)
+        love.graphics.circle("line", nx, ny, 21)
       end
-      love.graphics.setColor(own and { 0.11, 0.30, 0.20, 1 } or ok_req and { 0.12, 0.17, 0.28, 1 } or { 0.08, 0.10, 0.16, 1 })
-      love.graphics.circle("fill", nx, ny, 19)
-      love.graphics.setColor(ring); love.graphics.setLineWidth(is_sel and 3 or 2); love.graphics.circle("line", nx, ny, 19)
-      -- Crisp branch tag initial + cost underneath
-      love.graphics.setColor(own and { 0.55, 0.96, 0.68, 1 } or ring)
-      love.graphics.printf(u.name:sub(1, 2):upper(), nx - 16, ny - 6, 32, "center")
-      love.graphics.setColor(0.88, 0.91, 0.96, 0.95)
-      love.graphics.printf(own and "ON" or tostring(u.cost), nx - 20, ny + 21, 40, "center")
+      love.graphics.setColor(own and { 0.11, 0.30, 0.20, 1 } or ok_req and { 0.12, 0.18, 0.30, 1 } or { 0.08, 0.11, 0.18, 1 })
+      love.graphics.circle("fill", nx, ny, 16)
+      love.graphics.setColor(ring); love.graphics.setLineWidth(is_sel and 2.5 or 2); love.graphics.circle("line", nx, ny, 16)
+      draw_sk_icon(u.id, nx, ny, own and { 0.55, 0.96, 0.68 } or ring)
+      love.graphics.setColor(own and { 0.55, 0.96, 0.68, 1 } or { 0.88, 0.91, 0.96, 0.95 })
+      love.graphics.printf(own and "ON" or tostring(u.cost), nx - 20, ny + 18, 40, "center")
       local pick = u.id
-      ui_w.hitbox(ctx.ui, "skn_" .. u.id, nx - 22, ny - 22, 44, 48, function() ctx.selMetaNode = pick; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "skn_" .. u.id, nx - 22, ny - 22, 44, 46, function() ctx.selMetaNode = pick; audio.play("click") end)
     end
 
     -- Right Inspector Card
@@ -919,7 +962,10 @@ local function draw_modal(fx, fy, fw, fh)
       style = cur_own and "parch" or (cur_req and "gold" or "plum"),
       disabled = cur_own or not cur_req or (ctx.meta.embers or 0) < cur.cost,
       onClick = function()
-        ctx.meta.embers = ctx.meta.embers - cur.cost
+        if (ctx.meta.embers or 0) < cur.cost or has(ctx.meta.unlocks, cur.id) then
+          notify("Need " .. cur.cost .. " Embers!"); return
+        end
+        ctx.meta.embers = math.max(0, (ctx.meta.embers or 0) - cur.cost)
         ctx.meta.unlocks[#ctx.meta.unlocks + 1] = cur.id
         save.save_meta(ctx.meta); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
       end,
@@ -1390,17 +1436,13 @@ function M.draw(mx, my, fx, fy, fw, fh)
     -- Full-bleed warm dusk scrim so yellow-orange LongLast pops cleanly across ANY aspect ratio!
     love.graphics.setColor(0.06, 0.05, 0.08, 0.44); love.graphics.rectangle("fill", fx, fy, fw, fh)
     hd.draw_longlast_logo(0, 140, VW, ctx.bv.time, "splash")
-    do
-      local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
-      local sf = hd.get_sub_font()
-      if sf and love.graphics.setFont then love.graphics.setFont(sf) end
-      love.graphics.setColor(1.0, 0.90, 0.56, 0.96); love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", 0, 246, VW, "center")
-      if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
-    end
-    ui_w.rect_bevel(VW / 2 - 140, 276, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
-    love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 278, 276 * (1 - math.max(0, ctx.splashTimer)), 10)
-    love.graphics.setColor(0.98, 0.94, 0.80, 0.95); love.graphics.printf("TAP TO START", 0, 304, VW, "center")
-    ui_w.hitbox(ctx.ui, "splash_skip", fx, fy, fw, fh, function() ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end)
+    local prog = hd.get_load_progress()
+    ui_w.rect_bevel(VW / 2 - 140, 256, 280, 14, P.plumDark, P.parch, P.parch, P.parch)
+    love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 138, 258, 276 * math.max(0.08, prog), 10)
+    love.graphics.setColor(0.98, 0.94, 0.80, 0.95); love.graphics.printf(prog < 1 and ("LOADING " .. math.floor(prog * 100) .. "%") or "TAP TO START", 0, 282, VW, "center")
+    ui_w.hitbox(ctx.ui, "splash_skip", fx, fy, fw, fh, function()
+      if hd.is_ready() then ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end
+    end)
     return
   end
 
@@ -1433,39 +1475,26 @@ function M.draw(mx, my, fx, fy, fw, fh)
       love.graphics.setLineWidth(3)
       love.graphics.rectangle("line", fx + 1.5, fy + 1.5, fw - 3, fh - 3)
 
-      -- Exact HTML Preview Title Screen: Top Bar spans full physical width!
+      -- Top Bar: Square Avatar button ONLY (no "Account" text!) + Embers + Gear icon ONLY
       local acc = ctx.account or accounts.get_active()
-      ui_w.rect_bevel(fx + 14, fy + 12, 152, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
-      ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 152, 30, function() ctx.accTab = "profile"; ctx.modal = { type = "account" }; audio.play("click") end)
+      ui_w.rect_bevel(fx + 14, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
       do
         local av_sp = hd.get_avatar(acc.avatar)
-        ui_w.rect_bevel(fx + 20, fy + 17, 20, 20, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.gold)
         if av_sp then
-          local af = 17 / math.max(av_sp.w, av_sp.h)
+          local af = 24 / math.max(av_sp.w, av_sp.h)
           love.graphics.setColor(1, 1, 1)
           love.graphics.draw(av_sp.img, av_sp.quad, fx + 30 - av_sp.w * af / 2, fy + 27 - av_sp.h * af / 2, 0, af, af)
         end
-        love.graphics.setColor(0.96, 0.93, 0.86, 1)
-        love.graphics.printf(acc.isGuest and "Account" or acc.username, fx + 44, fy + 20, 118, "left")
       end
+      ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 32, 30, function() ctx.accTab = "profile"; ctx.modal = { type = "account" }; audio.play("click") end)
       ui_w.rect_bevel(fx + fw - 140, fy + 12, 86, 30, { 0.05, 0.07, 0.12, 0.86 }, th.accent, P.plumDark, th.accent)
       love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", fx + fw - 140, fy + 20, 86, "center")
       ui_w.rect_bevel(fx + fw - 46, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
       hd.draw_gear_icon(fx + fw - 30, fy + 27, 8, { 0.96, 0.93, 0.86, 1 })
       ui_w.hitbox(ctx.ui, "t_set", fx + fw - 46, fy + 12, 32, 30, function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end)
 
-      -- Title Emblem (Anime + Slotbound hybrid L-ONG-L-AS-T — Yellow-Orange gradient!)
-      hd.draw_longlast_logo(0, 74, VW, ctx.bv.time, "title")
-      ui_w.rect_bevel(VW / 2 - 166, 174, 332, 26, { 0.05, 0.07, 0.12, 0.84 }, th.accent, P.plumDark, th.accent)
-      do
-        local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
-        local sf = hd.get_sub_font()
-        if sf and love.graphics.setFont then love.graphics.setFont(sf) end
-        love.graphics.setColor(1.0, 0.90, 0.48)
-        local sy_off = sf and sf.getHeight and math.floor((26 - sf:getHeight()) / 2) or 6
-        love.graphics.printf("SLOT  ·  TACTICS  ·  CONQUER", VW / 2 - 166, 174 + sy_off, 332, "center")
-        if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
-      end
+      -- Title Emblem (Anime + Slotbound hybrid L-ONG-L-AS-T — Yellow-Orange gradient, NO subtitle!)
+      hd.draw_longlast_logo(0, 88, VW, ctx.bv.time, "title")
 
       -- Main PLAY button (bold larger Cinzel PLAY text — ZERO change to button dimensions/radius!)
       ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 300, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })

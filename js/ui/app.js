@@ -1621,7 +1621,7 @@ function render() {
         <canvas id="coverFxCanvas" class="title-cover-fx"></canvas>
         <div class="title-vignette"></div>
         <div class="title-top-bar">
-          <button id="btnAccount" class="title-chip-btn"><img class="acc-chip-avatar" ${hdImgAttr((AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).id)} alt="" />${account.isGuest ? 'Account' : account.username}</button>
+          <button id="btnAccount" class="title-chip-btn title-icon-btn" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;" ${hdImgAttr((AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).id)} alt="Account" /></button>
           <div style="display:flex;gap:5px;align-items:center;">
             <span class="badge" style="color:#f6cf5e;background:rgba(12,18,30,0.82);border-color:#d4a64a;">${meta.embers || 0}◆</span>
             <button id="btnSettings" class="title-chip-btn title-icon-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
@@ -1630,7 +1630,6 @@ function render() {
         <div class="title-overlay">
           <div class="title-emblem">
             <h1 class="title-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></h1>
-            <div class="title-sub">SLOT · TACTICS · CONQUER</div>
           </div>
           <div class="hero-menu-stack">
             <button id="btnPlay" class="hero-play-btn">PLAY</button>

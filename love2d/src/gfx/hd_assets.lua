@@ -327,45 +327,105 @@ local function load_chroma_sprite(path)
   return { img = img, quad = quad, w = cw, h = ch }
 end
 
-function M.init()
-  if initialized or not has_love_gfx() then return end
-  initialized = true
-  cover_img = load_image_safe("assets/cover_art.jpg")
+-- Fast progressive splash loader: shows cover art & LongLast logo on frame 1 (zero black screen!)
+local load_queue = nil
+local load_index = 0
+local fast_inited = false
+
+local function ensure_queue()
+  if load_queue then return end
+  load_queue = {}
+  local seen = {}
   for _, path in pairs(BG_FILES) do
-    if not bg_cache[path] then
-      bg_cache[path] = load_image_safe(path) or false
+    if not seen[path] then
+      seen[path] = true
+      load_queue[#load_queue + 1] = { kind = "bg", path = path }
     end
   end
   for _, path in pairs(SPRITE_FILES) do
-    if not raw_sprite_cache[path] then
-      raw_sprite_cache[path] = load_chroma_sprite(path) or false
+    if not seen[path] then
+      seen[path] = true
+      load_queue[#load_queue + 1] = { kind = "sprite", path = path }
     end
   end
 end
 
+function M.init_fast()
+  if fast_inited then return end
+  fast_inited = true
+  ensure_fonts()
+  if has_love_gfx() and not cover_img then
+    cover_img = load_image_safe("assets/cover_art.jpg")
+  end
+  ensure_queue()
+end
+
+function M.load_next_step()
+  if not fast_inited then M.init_fast() end
+  if not has_love_gfx() then initialized = true; return true, 1 end
+  ensure_queue()
+  if load_index >= #load_queue then initialized = true; return true, 1 end
+  load_index = load_index + 1
+  local job = load_queue[load_index]
+  if job.kind == "bg" and not bg_cache[job.path] then
+    bg_cache[job.path] = load_image_safe(job.path) or false
+  elseif job.kind == "sprite" and not raw_sprite_cache[job.path] then
+    raw_sprite_cache[job.path] = load_chroma_sprite(job.path) or false
+  end
+  local done = load_index >= #load_queue
+  if done then initialized = true end
+  return done, load_index / math.max(1, #load_queue)
+end
+
+function M.get_load_progress()
+  if initialized then return 1 end
+  if not load_queue or #load_queue == 0 then return 0 end
+  return load_index / #load_queue
+end
+
+function M.is_ready()
+  return initialized
+end
+
+function M.init()
+  if initialized or not has_love_gfx() then return end
+  M.init_fast()
+  while not M.load_next_step() do end
+  initialized = true
+end
+
 function M.get_cover()
-  if not initialized then M.init() end
+  if not fast_inited then M.init_fast() end
   return cover_img
 end
 
 function M.get_bg(biome_id)
-  if not initialized then M.init() end
+  if not has_love_gfx() then return nil end
   local path = BG_FILES[biome_id] or "assets/bg_meadow.jpg"
+  if bg_cache[path] == nil then
+    bg_cache[path] = load_image_safe(path) or false
+  end
   local v = bg_cache[path]
   return v ~= false and v or nil
 end
 
 function M.get_sprite(id)
-  if not initialized then M.init() end
+  if not has_love_gfx() then return nil end
   local path = SPRITE_FILES[id]
   if not path then return nil end
+  if raw_sprite_cache[path] == nil then
+    raw_sprite_cache[path] = load_chroma_sprite(path) or false
+  end
   local v = raw_sprite_cache[path]
   return v ~= false and v or nil
 end
 
 function M.get_avatar(id)
-  if not initialized then M.init() end
+  if not has_love_gfx() then return nil end
   local path = M.AVATAR_FILES[id] or M.AVATAR_FILES.vanguard
+  if raw_sprite_cache[path] == nil then
+    raw_sprite_cache[path] = load_chroma_sprite(path) or false
+  end
   local v = raw_sprite_cache[path]
   return v ~= false and v or nil
 end
