@@ -23,6 +23,21 @@ function dist(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+/** Computes a single unit's combat Power rating from its effective stats. */
+export function computeUnitPower(u) {
+  if (!u) return 0;
+  const hp = Math.max(0, Number(u.maxHp) || 0);
+  const off = Math.max(Number(u.attack) || 0, Number(u.magicPower) || 0);
+  const def = (Number(u.armor) || 0) + (Number(u.resist) || 0);
+  const spd = Math.max(0.25, Number(u.attackSpeed) || 1);
+  const crit = Math.max(0, Math.min(1, Number(u.critChance) || 0));
+  return Math.round(hp * 0.30 + off * 4.6 + def * 2.2 + spd * 36 + crit * 130);
+}
+
+export function computeArmyPower(list = []) {
+  return list.reduce((sum, u) => sum + computeUnitPower(u), 0);
+}
+
 /** Creates a self-contained deterministic combat simulation snapshot. */
 export function createCombatSim(playerUnits, waveDef, relics, rng, options = {}) {
   const { overclockDebt = 0, order = 'balanced', cores = [], destinyMod = null, fateDebt = 0, gold = 0, metaUnlocks = [], morale = 0, runLevel = 1 } = options;
@@ -231,8 +246,12 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
     const def = sp.isBoss ? (BOSSES[sp.id] || BOSSES.gatebreaker) : ENEMIES[sp.id];
     const s = def.stats;
     const hpPace = sp.isBoss ? 2.1 : 1.65;
-    const maxHp = Math.round(s.maxHp * (sp.isBoss ? 1 + totalDebt : enemyScale) * hpPace);
-    const attack = Math.round(s.attack * (sp.isBoss ? 1 + totalDebt * 0.6 : enemyScale));
+    // JS boss base stats already escalate (2250..5600 HP, 54..96 ATK); add gentle wave + debt scaling!
+    const hpMult = sp.isBoss ? (1 + totalDebt + Math.max(0, enemyScale - 1) * 0.10) : enemyScale;
+    const atkMult = sp.isBoss ? (1 + totalDebt * 0.6 + Math.max(0, enemyScale - 1) * 0.08) : Math.max(1, 0.55 + enemyScale * 0.52);
+    const tierDefBonus = Math.min(35, Math.round(Math.max(0, enemyScale - 1) * 4));
+    const maxHp = Math.round(s.maxHp * hpMult * hpPace);
+    const attack = Math.round(s.attack * atkMult);
     return {
       uid: `e_${eCounter++}`,
       team: 'enemy',
@@ -248,8 +267,8 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       shield: 0,
       attack,
       magicPower: 0,
-      armor: s.armor,
-      resist: s.resist,
+      armor: s.armor + tierDefBonus,
+      resist: s.resist + tierDefBonus,
       attackSpeed: s.attackSpeed * 0.80 * (destinyMod === 'glacial' ? 0.78 : 1.0),
       critChance: s.critChance,
       critDamage: s.critDamage,
@@ -269,6 +288,25 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       summonedPhase2: false,
     };
   });
+
+  // Adaptive Opponent Power Scaling: prevents over-geared/full-squad runs from trivializing battles!
+  const allyPower = computeArmyPower(allies);
+  let enemyPower = computeArmyPower(enemies);
+  const waveNum = Math.max(1, Number(waveDef.wave) || 1);
+  const targetRatio = 0.80 + Math.min(0.45, (waveNum - 1) * 0.04);
+  if (allyPower > 0 && enemyPower > 0 && enemyPower < allyPower * targetRatio) {
+    const boost = Math.min(2.6, (allyPower * targetRatio) / enemyPower);
+    const atkBoost = Math.pow(boost, 0.72);
+    const defAdd = Math.min(24, Math.round((boost - 1) * 14));
+    for (const e of enemies) {
+      e.maxHp = Math.round(e.maxHp * boost);
+      e.hp = e.maxHp;
+      e.attack = Math.round(e.attack * atkBoost);
+      e.armor += defAdd;
+      e.resist += defAdd;
+    }
+    enemyPower = computeArmyPower(enemies);
+  }
 
   // Deterministic interactive Terrain Power Tiles (stand on them during combat for live buffs!)
   const tileTypes = ['aether', 'bastion', 'haste'];
@@ -297,6 +335,8 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
     maxTime: 135,
     order,
     focusEnemyUid: null,
+    allyPower,
+    enemyPower,
     allies,
     enemies,
     events: [],

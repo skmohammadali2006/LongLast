@@ -1751,6 +1751,22 @@ function M.draw(mx, my, fx, fy, fw, fh)
   love.graphics.setColor(P.parchLight); love.graphics.printf(bname, bx + 20, by + 18, 150, "center")
   ui_w.rect_bevel(bx + bw / 2 - 64, by + 14, 128, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight); love.graphics.printf(wdef.name:sub(1, 18), bx + bw / 2 - 64, by + 18, 128, "center")
+  do
+    local apwr, epwr = 0, 0
+    if ctx.screen == "combat" and ctx.combatSim and ctx.combatSim.allyPower then
+      apwr, epwr = ctx.combatSim.allyPower, ctx.combatSim.enemyPower
+    else
+      local effs = {}
+      for i, u in ipairs(st.units) do effs[i] = units_mod.compute_effective_stats(u, st.relics) end
+      apwr = combat_mod.compute_army_power(effs)
+      local raw_e = math.floor(#(wdef.spawns or {}) * 185 * (wdef.scale or 1) + 0.5)
+      local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
+      epwr = math.max(raw_e, tgt_e)
+    end
+    ui_w.rect_bevel(bx + bw / 2 + 72, by + 14, 158, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
+    love.graphics.setColor(epwr > apwr and P.crimson or P.goldLight)
+    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), bx + bw / 2 + 72, by + 18, 158, "center")
+  end
   if ctx.screen == "prep" then
     -- Crisp vector play triangle (default bitmap font lacked Unicode ▶ glyph!)
     ui_w.button(ctx.ui, "ov_play", bx + bw - 56, by + 14, 42, 28, "", { style = "gold", onClick = start_combat })

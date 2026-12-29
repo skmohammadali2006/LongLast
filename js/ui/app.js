@@ -28,7 +28,7 @@ import {
 import { createEconomy, addShards, spendGold, spendGems, spendCoins, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js';
 import { generateRewardChoices } from '../core/rewards.js';
 import { generateShopOffers } from '../core/shop.js';
-import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, DT } from '../core/combat.js';
+import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, computeArmyPower, DT } from '../core/combat.js';
 import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js';
 import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js';
 import {
@@ -1991,8 +1991,17 @@ function refreshUI() {
   const foesLeft = screen === 'combat' && combatSim
     ? combatSim.enemies.filter((e) => e.alive).length
     : (waveDef.spawns?.length || 0);
+  const pwrText = (screen === 'combat' && combatSim?.allyPower)
+    ? `PWR ${combatSim.allyPower}v${combatSim.enemyPower}`
+    : (() => {
+        const aPwr = computeArmyPower(state.units.map((u) => computeEffectiveStats(u, state.relics)));
+        const rawE = Math.round((waveDef.spawns?.length || 1) * 185 * (waveDef.scale || 1));
+        const targetE = Math.round(aPwr * (0.80 + Math.min(0.45, ((state.wave || 1) - 1) * 0.04)));
+        return `PWR ${aPwr}v${Math.max(rawE, targetE)}`;
+      })();
   wo.innerHTML = `
     <span class="badge ${waveDef.isBoss || waveDef.isJudgment ? 'boss' : ''}">${destinyObj ? destinyObj.name : biome.name}${waveDef.stepPct ? ` · +${waveDef.stepPct}% (×${waveDef.scale})` : ''}</span>
+    <span class="badge" style="color:#ffd166;border-color:#d4a64a;">${pwrText}</span>
     <span class="wave-timeline">${timeline.join(' ')} <span style="margin-left:6px;color:#ffd4cc;font-size:9.5px;">${foesLeft} foes</span></span>
     <button id="btnPlayOverlay" class="overlay-play-btn ${screen === 'prep' ? '' : 'is-combat'}" title="Start Battle" ${screen !== 'prep' ? 'disabled' : ''}>▶</button>
   `;

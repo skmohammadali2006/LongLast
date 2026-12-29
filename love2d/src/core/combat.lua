@@ -12,6 +12,22 @@ local function dist(a, b)
   return math.hypot and math.hypot(a.x - b.x, a.y - b.y) or math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
 end
 
+function M.compute_unit_power(u)
+  if not u then return 0 end
+  local hp = math.max(0, tonumber(u.maxHp) or 0)
+  local off = math.max(tonumber(u.attack) or 0, tonumber(u.magicPower) or 0)
+  local def = (tonumber(u.armor) or 0) + (tonumber(u.resistance or u.resist) or 0)
+  local spd = math.max(0.25, tonumber(u.attackSpeed) or 1)
+  local crit = math.max(0, math.min(1, tonumber(u.critChance) or 0))
+  return math.floor(hp * 0.30 + off * 4.6 + def * 2.2 + spd * 36 + crit * 130 + 0.5)
+end
+
+function M.compute_army_power(list)
+  local sum = 0
+  for i = 1, #(list or {}) do sum = sum + M.compute_unit_power(list[i]) end
+  return sum
+end
+
 local function has_item(list, id)
   for i = 1, #(list or {}) do if list[i] == id then return true end end
   return false
@@ -125,16 +141,19 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
     local mult = custom_mult or foe_mult
     local def = is_boss and (content.BOSSES[def_id] or content.BOSSES.gatebreaker) or (content.ENEMIES[def_id] or content.ENEMIES.swarmer)
     local hp_pace = is_boss and 2.1 or 1.65
-    local hp = math.floor(def.stats.maxHp * mult * hp_pace)
+    local hp_mult = is_boss and math.max(1.0, 0.55 + mult * 0.45) or mult
+    local atk_mult = is_boss and math.max(1.0, 0.62 + mult * 0.38) or math.max(1.0, 0.55 + mult * 0.52)
+    local tier_def = math.min(35, math.floor(math.max(0, mult - 1) * 4))
+    local hp = math.floor(def.stats.maxHp * hp_mult * hp_pace)
     enemies[#enemies + 1] = {
       uid = "e_" .. tostring(e_uid), team = "enemy", enemyId = def.id,
       name = def.name, archetype = is_boss and "boss" or def.archetype,
       isBoss = is_boss and true or false, mechanic = def.mechanic,
       x = col, y = row, homeX = col, homeY = row,
       maxHp = hp, hp = hp, shield = 0,
-      attack = math.floor(def.stats.attack * (0.72 + mult * 0.28)),
-      magicPower = math.floor((def.stats.magicPower or 0) * (0.72 + mult * 0.28)),
-      attackSpeed = math.max(0.32, def.stats.attackSpeed * 0.80), armor = def.stats.armor, resistance = def.stats.resistance,
+      attack = math.floor(def.stats.attack * atk_mult),
+      magicPower = math.floor((def.stats.magicPower or 0) * atk_mult),
+      attackSpeed = math.max(0.32, def.stats.attackSpeed * 0.80), armor = def.stats.armor + tier_def, resistance = def.stats.resistance + tier_def,
       critChance = 0.05, critDamage = 1.45, range = def.stats.range, moveSpeed = def.stats.moveSpeed,
       cd = 0.45 + (e_uid % 3) * 0.12, alive = true, flashTimer = 0,
       phase = 1, specialTimer = 4.5, telegraphActive = false, telegraphTimer = 0, telegraphRows = {},
@@ -153,10 +172,30 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
     spawn_enemy("assassin", 1, 4.3, false, foe_mult * 0.95)
   end
 
+  -- Adaptive Opponent Power Scaling: prevents over-geared / full-squad runs from auto-winning!
+  local ally_power = M.compute_army_power(allies)
+  local enemy_power = M.compute_army_power(enemies)
+  local wave_num = math.max(1, tonumber(wave_def.wave) or 1)
+  local target_ratio = 0.80 + math.min(0.45, (wave_num - 1) * 0.04)
+  if ally_power > 0 and enemy_power > 0 and enemy_power < ally_power * target_ratio then
+    local boost = math.min(2.6, (ally_power * target_ratio) / enemy_power)
+    local atk_boost = boost ^ 0.72
+    local def_add = math.min(24, math.floor((boost - 1) * 14 + 0.5))
+    for _, e in ipairs(enemies) do
+      e.maxHp = math.floor(e.maxHp * boost + 0.5)
+      e.hp = e.maxHp
+      e.attack = math.floor(e.attack * atk_boost + 0.5)
+      e.armor = (e.armor or 0) + def_add
+      e.resistance = (e.resistance or 0) + def_add
+    end
+    enemy_power = M.compute_army_power(enemies)
+  end
+
   return {
     time = 0, done = false, outcome = nil,
     biomeId = biome_id, biomeEffect = biome.effect,
     order = opts.order or "balanced", focusEnemyUid = nil,
+    allyPower = ally_power, enemyPower = enemy_power,
     cores = cores, relics = relics or {}, destinyMod = destiny,
     allies = allies, enemies = enemies, activeBonds = active_bonds,
     burningTiles = {}, -- list of { row, timer }
