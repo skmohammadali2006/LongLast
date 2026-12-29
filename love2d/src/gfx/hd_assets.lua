@@ -4,6 +4,7 @@ local M = {}
 local bg_cache = {}
 local raw_sprite_cache = {}
 local cover_img = nil
+local splash_img = nil
 local initialized = false
 
 local BG_FILES = {
@@ -354,8 +355,9 @@ function M.init_fast()
   if fast_inited then return end
   fast_inited = true
   ensure_fonts()
-  if has_love_gfx() and not cover_img then
-    cover_img = load_image_safe("assets/cover_art.jpg")
+  if has_love_gfx() then
+    if not splash_img then splash_img = load_image_safe("assets/splash_cover.jpg") end
+    if not cover_img then cover_img = load_image_safe("assets/cover_art.jpg") end
   end
   ensure_queue()
 end
@@ -397,6 +399,11 @@ end
 function M.get_cover()
   if not fast_inited then M.init_fast() end
   return cover_img
+end
+
+function M.get_splash()
+  if not fast_inited then M.init_fast() end
+  return splash_img or cover_img
 end
 
 function M.get_bg(biome_id)
@@ -458,13 +465,59 @@ function M.draw_cover(img, x, y, w, h, alpha)
   return true
 end
 
--- Animated cover-art atmosphere overlay (sunbeams, rotating Sorceress rune circle, Ranger bow glint, motes)
+-- Animated breathing cover-art renderer (gentle living parallax + slow zoom sway)
+function M.draw_cover_animated(img, x, y, w, h, time, alpha)
+  if not img or not has_love_gfx() then return false end
+  local iw, ih = img:getDimensions()
+  local breath = 1.018 + 0.018 * math.sin((time or 0) * 0.65)
+  local sc = math.max(w / iw, h / ih) * breath
+  local dw, dh = iw * sc, ih * sc
+  local ox = math.sin((time or 0) * 0.42) * w * 0.008
+  local oy = math.cos((time or 0) * 0.58) * h * 0.006
+  love.graphics.push()
+  if love.graphics.setScissor then
+    if love.graphics.transformPoint then
+      local x1, y1 = love.graphics.transformPoint(x, y)
+      local x2, y2 = love.graphics.transformPoint(x + w, y + h)
+      love.graphics.setScissor(math.floor(math.min(x1, x2)), math.floor(math.min(y1, y2)), math.max(1, math.ceil(math.abs(x2 - x1))), math.max(1, math.ceil(math.abs(y2 - y1))))
+    else
+      love.graphics.setScissor(x, y, w, h)
+    end
+  end
+  love.graphics.setColor(1, 1, 1, alpha or 1)
+  love.graphics.draw(img, x + (w - dw) / 2 + ox, y + (h - dh) / 2 + oy, 0, sc, sc)
+  if love.graphics.setScissor then love.graphics.setScissor() end
+  love.graphics.pop()
+  return true
+end
+
+-- Atmospheric splash particles for the NEW frame-1 loading key art
+function M.draw_splash_fx(time, x, y, w, h)
+  if not has_love_gfx() then return end
+  love.graphics.setBlendMode("add")
+  for i = 0, 2 do
+    local bx = x + w * (0.50 + i * 0.16) + math.sin(time * 0.5 + i * 1.7) * w * 0.03
+    love.graphics.setColor(1.0, 0.82, 0.40, 0.07 + 0.03 * math.sin(time * 0.9 + i))
+    love.graphics.polygon("fill", bx - 22, y, bx + 44, y, bx - w * 0.12, y + h * 0.9, bx - w * 0.28, y + h * 0.9)
+  end
+  for i = 1, 24 do
+    local mx = x + ((i * 0.173 + time * (0.01 + (i % 3) * 0.004)) % 1) * w
+    local my = y + ((i * 0.291 - time * (0.018 + (i % 4) * 0.005)) % 1) * h
+    local tw = 0.45 + 0.55 * math.sin(time * 3.2 + i)
+    love.graphics.setColor(1.0, 0.80, 0.34, 0.65 * tw)
+    love.graphics.circle("fill", mx, my, 1.5 + (i % 3) * 0.7)
+  end
+  love.graphics.setBlendMode("alpha")
+end
+
+-- Animated cover-art atmosphere overlay: brings EVERY painted character alive!
+-- (Paladin shield gleam, Knight sword shimmer, Sorceress rune circle + staff orb, Ranger cyan arrow glint, Colossus molten core, sunbeams & motes)
 local cover_motes = nil
 function M.draw_cover_fx(time, x, y, w, h)
   if not has_love_gfx() then return end
   if not cover_motes then
     cover_motes = {}
-    for i = 1, 32 do
+    for i = 1, 36 do
       cover_motes[i] = {
         x = (i * 0.137) % 1, y = (i * 0.241) % 1,
         vx = 0.008 + (i % 4) * 0.004, vy = -0.012 - (i % 3) * 0.007,
@@ -473,16 +526,30 @@ function M.draw_cover_fx(time, x, y, w, h)
     end
   end
   love.graphics.setBlendMode("add")
-  -- 1. Diagonal golden sunbeams from upper-right sky
+  -- 1. Diagonal golden sunbeams sweeping upper-right sky
   for i = 0, 2 do
     local sway = math.sin(time * 0.55 + i * 1.9) * w * 0.03
-    local a = 0.06 + 0.03 * math.sin(time * 0.8 + i * 2.1)
+    local a = 0.055 + 0.025 * math.sin(time * 0.8 + i * 2.1)
     local bx = x + w * (0.58 + i * 0.14) + sway
     love.graphics.setColor(1.0, 0.88, 0.55, a)
     love.graphics.polygon("fill", bx - 28, y, bx + 42, y, bx - w * 0.16, y + h * 0.84, bx - w * 0.34, y + h * 0.84)
   end
-  -- 2. Rotating golden arcane rune circle at Sorceress casting hand
-  local rcx, rcy, rr = x + w * 0.48, y + h * 0.45, math.max(18, h * 0.068)
+  -- 2. Lionheart Paladin golden shield breath gleam (left hero)
+  local sx, sy = x + w * 0.21, y + h * 0.58 + math.sin(time * 1.7) * 2
+  local sp = 0.55 + 0.45 * math.sin(time * 2.4)
+  love.graphics.setColor(1.0, 0.82, 0.30, 0.14 * sp)
+  love.graphics.circle("fill", sx, sy, math.max(16, h * 0.06))
+  -- 3. Knight broadsword traveling specular shimmer
+  local st = (time * 0.55) % 1
+  local kx, ky = x + w * (0.29 + st * 0.05), y + h * (0.48 - st * 0.19)
+  love.graphics.setColor(0.86, 0.94, 1.0, 0.55 * math.sin(st * math.pi))
+  love.graphics.circle("fill", kx, ky, 9)
+  -- 4. Sorceress staff glowing tip pulse
+  local tx, ty = x + w * 0.375, y + h * 0.365 + math.sin(time * 2.2) * 1.5
+  love.graphics.setColor(1.0, 0.86, 0.42, 0.28 + 0.18 * math.sin(time * 4.0))
+  love.graphics.circle("fill", tx, ty, 15)
+  -- 5. Rotating golden arcane rune circle at Sorceress casting hand
+  local rcx, rcy, rr = x + w * 0.485, y + h * 0.46 + math.sin(time * 1.9) * 1.5, math.max(18, h * 0.068)
   local pulse = 0.72 + 0.28 * math.sin(time * 4.2)
   love.graphics.setColor(1.0, 0.82, 0.32, 0.22 * pulse)
   love.graphics.circle("fill", rcx, rcy, rr * 1.65)
@@ -492,18 +559,25 @@ function M.draw_cover_fx(time, x, y, w, h)
   love.graphics.setColor(0.98, 0.58, 0.16, 0.62 * pulse)
   love.graphics.circle("line", rcx, rcy, rr * 0.72)
   for i = 0, 5 do
-    local ang = time * 0.9 + (i / 6) * math.pi * 2
-    love.graphics.setColor(1.0, 0.96, 0.76, 0.9)
+    local ang = time * 1.1 + (i / 6) * math.pi * 2
+    love.graphics.setColor(1.0, 0.96, 0.76, 0.92)
     love.graphics.circle("fill", rcx + math.cos(ang) * rr, rcy + math.sin(ang) * rr, 2.5)
   end
-  -- 3. Cyan glint on Ranger arrow tip
-  local ax, ay = x + w * 0.615, y + h * 0.51
+  -- 6. Ranger cyan enchanted arrow tip glint
+  local ax, ay = x + w * 0.625, y + h * 0.525 + math.sin(time * 2.1 + 1.0) * 1.5
   local ap = 0.55 + 0.45 * math.sin(time * 5.2)
   love.graphics.setColor(0.22, 0.74, 0.97, 0.42 * ap)
   love.graphics.circle("fill", ax, ay, 18)
   love.graphics.setColor(0.88, 0.97, 1.0, 0.85 * ap)
   love.graphics.circle("fill", ax, ay, 6)
-  -- 4. Drifting golden ember & pollen motes
+  -- 7. Colossus golem pulsing molten furnace core (right background)
+  local gx, gy = x + w * 0.70, y + h * 0.35 + math.sin(time * 1.4) * 1.5
+  local gp = 0.5 + 0.5 * math.sin(time * 2.8)
+  love.graphics.setColor(1.0, 0.48, 0.14, 0.24 + 0.20 * gp)
+  love.graphics.circle("fill", gx, gy, 18)
+  love.graphics.setColor(1.0, 0.82, 0.36, 0.58 * gp)
+  love.graphics.circle("fill", gx, gy, 6)
+  -- 8. Drifting golden ember & pollen motes
   for _, m in ipairs(cover_motes) do
     local mx = x + ((m.x + m.vx * time) % 1) * w
     local my = y + ((m.y + m.vy * time) % 1) * h

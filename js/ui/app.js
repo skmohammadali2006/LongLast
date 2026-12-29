@@ -1590,7 +1590,7 @@ function render() {
     applyAccountTheme();
     root.innerHTML = `
       <div class="splash-screen" id="splashSkip">
-        <img class="splash-bg" src="assets/cover_art.jpg" alt="" />
+        <img class="splash-bg" src="assets/splash_cover.jpg" alt="" />
         <div class="splash-inner">
           <div class="splash-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></div>
           <div class="splash-bar"><div class="splash-fill"></div></div>
@@ -1639,13 +1639,6 @@ function render() {
               <button id="btnCodex">Collection</button>
               <button id="btnStore">Store</button>
             </div>
-            <div class="title-legal-bar">
-              <button id="btnAbout">About</button><span class="title-legal-sep">·</span>
-              <button id="btnPrivacy">Privacy</button><span class="title-legal-sep">·</span>
-              <button id="btnTerms">Terms</button><span class="title-legal-sep">·</span>
-              <button id="btnContact">Contact</button><span class="title-legal-sep">·</span>
-              <button id="btnReport">Report</button>
-            </div>
             <div class="title-foot">Best W${meta.bestWave} · Wins ${meta.wins}</div>
           </div>
         </div>
@@ -1666,11 +1659,6 @@ function render() {
     document.getElementById('btnPlay').onclick = () => { audio.click(); openModal('run_select'); };
     document.getElementById('btnCodex').onclick = () => { audio.click(); openModal('codex'); };
     document.getElementById('btnSettings').onclick = () => { audio.click(); accountTab = 'settings'; openModal('account'); };
-    document.getElementById('btnAbout').onclick = () => { audio.click(); legalTab = 'about'; openModal('legal'); };
-    document.getElementById('btnPrivacy').onclick = () => { audio.click(); legalTab = 'privacy'; openModal('legal'); };
-    document.getElementById('btnTerms').onclick = () => { audio.click(); legalTab = 'terms'; openModal('legal'); };
-    document.getElementById('btnContact').onclick = () => { audio.click(); legalTab = 'contact'; openModal('legal'); };
-    document.getElementById('btnReport').onclick = () => { audio.click(); legalTab = 'report'; openModal('legal'); };
     renderModal();
     return;
   }

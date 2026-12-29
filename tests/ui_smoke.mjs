@@ -73,16 +73,6 @@ els.get('togSfx').onclick();
 els.get('btnTestSfx').onclick();
 els.get('btnOpenLegal').onclick();
 els.get('mClose').onclick();
-els.get('btnAbout').onclick();
-els.get('mClose').onclick();
-els.get('btnPrivacy').onclick();
-els.get('mClose').onclick();
-els.get('btnTerms').onclick();
-els.get('mClose').onclick();
-els.get('btnContact').onclick();
-els.get('mClose').onclick();
-els.get('btnReport').onclick();
-els.get('mClose').onclick();
 
 // 1. Menu -> Meta Upgrades -> PLAY
 els.get('btnMetaTree').onclick();

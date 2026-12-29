@@ -1430,8 +1430,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
   love.graphics.clear(P.bgOuter[1], P.bgOuter[2], P.bgOuter[3], 1)
 
   if ctx.screen == "splash" then
-    local cov = hd.get_cover()
-    if cov then hd.draw_cover(cov, fx, fy, fw, fh, 0.92); hd.draw_cover_fx(ctx.bv.time, fx, fy, fw, fh)
+    local cov = hd.get_splash() or hd.get_cover()
+    if cov then hd.draw_cover_animated(cov, fx, fy, fw, fh, ctx.bv.time, 0.94); hd.draw_splash_fx(ctx.bv.time, fx, fy, fw, fh)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
     -- Full-bleed warm dusk scrim so yellow-orange LongLast pops cleanly across ANY aspect ratio!
     love.graphics.setColor(0.06, 0.05, 0.08, 0.44); love.graphics.rectangle("fill", fx, fy, fw, fh)
@@ -1450,7 +1450,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
     local th = store_cat.get_theme(ctx.account and ctx.account.equippedTheme)
     local cov = hd.get_cover()
     if cov then
-      hd.draw_cover(cov, fx, fy, fw, fh, 1.0)
+      hd.draw_cover_animated(cov, fx, fy, fw, fh, ctx.bv.time, 1.0)
       hd.draw_cover_fx(ctx.bv.time, fx, fy, fw, fh)
     else
       battle_view.draw(ctx.bv, ctx.ui, fx, fy, fw, fh, { mode = "title", units = ctx.previewUnits, waveDef = director.get_wave_def(4, "campaign"), biomeId = "ancient_forest" })
@@ -1508,38 +1508,20 @@ function M.draw(mx, my, fx, fy, fw, fh)
         if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
       end
 
-      -- Framed 4-Dock matching HTML .hero-dock
+      -- Framed 4-Dock matching HTML .hero-dock (Legal links live cleanly inside Settings!)
       ui_w.rect_bevel(VW / 2 - 230, 362, 460, 44, { 0.05, 0.07, 0.12, 0.88 }, { 0.83, 0.65, 0.29, 0.88 }, P.plumDark, { 0.83, 0.65, 0.29, 0.92 })
       ui_w.button(ctx.ui, "m_up", VW / 2 - 220, 368, 104, 32, "SKILL TREE", { style = "plum", onClick = function() ctx.modal = { type = "meta_tree" }; audio.play("click") end })
       ui_w.button(ctx.ui, "m_hf", VW / 2 - 108, 368, 104, 32, "HERO FORGE", { style = "plum", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
       ui_w.button(ctx.ui, "m_cx", VW / 2 + 4,   368, 104, 32, "COLLECTION", { style = "plum", onClick = function() ctx.modal = { type = "codex" }; audio.play("click") end })
       ui_w.button(ctx.ui, "m_st", VW / 2 + 116, 368, 104, 32, "STORE",      { style = "plum", onClick = function() ctx.modal = { type = "store" }; audio.play("click") end })
 
-      -- Sleek translucent Legal Bar matching HTML .title-legal-bar (text links with · separators)
-      love.graphics.setColor(0.04, 0.06, 0.10, 0.80)
-      love.graphics.rectangle("fill", VW / 2 - 208, 420, 416, 24)
-      love.graphics.setColor(0.83, 0.65, 0.29, 0.45)
-      love.graphics.setLineWidth(1)
-      love.graphics.rectangle("line", VW / 2 - 208, 420, 416, 24)
-      local ltabs = { { "about", "About" }, { "privacy", "Privacy" }, { "terms", "Terms" }, { "contact", "Contact" }, { "report", "Report" } }
-      for i, lt in ipairs(ltabs) do
-        local lx = VW / 2 - 200 + (i - 1) * 82
-        love.graphics.setColor(0.80, 0.84, 0.90, 0.95)
-        love.graphics.printf(lt[2], lx, 425, 72, "center")
-        if i < #ltabs then
-          love.graphics.setColor(0.42, 0.47, 0.56, 0.9)
-          love.graphics.printf("·", lx + 70, 425, 14, "center")
-        end
-        ui_w.hitbox(ctx.ui, "lg_" .. lt[1], lx, 420, 74, 24, function() ctx.legalTab = lt[1]; ctx.modal = { type = "legal" }; audio.play("click") end)
-      end
-
-      -- Footer stats pill matching HTML .title-foot
-      love.graphics.setColor(0.04, 0.06, 0.10, 0.72)
-      love.graphics.rectangle("fill", VW / 2 - 96, 456, 192, 22)
-      love.graphics.setColor(0.42, 0.47, 0.56, 0.48)
-      love.graphics.rectangle("line", VW / 2 - 96, 456, 192, 22)
-      love.graphics.setColor(0.82, 0.86, 0.92, 0.96)
-      love.graphics.printf("Best W" .. (ctx.meta.bestWave or 0) .. "  ·  Wins " .. (ctx.meta.wins or 0), VW / 2 - 96, 460, 192, "center")
+      -- Footer stats pill positioned cleanly below 4-dock
+      love.graphics.setColor(0.04, 0.06, 0.10, 0.76)
+      love.graphics.rectangle("fill", VW / 2 - 96, 422, 192, 22)
+      love.graphics.setColor(0.42, 0.47, 0.56, 0.55)
+      love.graphics.rectangle("line", VW / 2 - 96, 422, 192, 22)
+      love.graphics.setColor(0.86, 0.89, 0.94, 0.96)
+      love.graphics.printf("Best W" .. (ctx.meta.bestWave or 0) .. "  ·  Wins " .. (ctx.meta.wins or 0), VW / 2 - 96, 426, 192, "center")
     end
     draw_modal(fx, fy, fw, fh)
     return
