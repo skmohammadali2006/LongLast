@@ -528,13 +528,15 @@ end
 function M.draw_splash_fx(time, x, y, w, h)
   if not has_love_gfx() then return end
   love.graphics.setBlendMode("add")
-  -- Center golden-vs-crimson clash pulse
+  -- Center golden-vs-crimson-and-emerald clash pulse (matches Plague Doctor poison stream!)
   local cx, cy = x + w * 0.50, y + h * 0.515
   local cp = 0.55 + 0.45 * math.sin(time * 4.2)
   love.graphics.setColor(1.0, 0.86, 0.48, 0.24 * cp)
   love.graphics.circle("fill", cx, cy, 26 + 8 * cp)
-  love.graphics.setColor(0.96, 0.26, 0.34, 0.16 * cp)
-  love.graphics.circle("fill", cx + 14, cy - 2, 22 + 6 * cp)
+  love.graphics.setColor(0.96, 0.26, 0.34, 0.14 * cp)
+  love.graphics.circle("fill", cx + 14, cy - 4, 22 + 6 * cp)
+  love.graphics.setColor(0.28, 0.96, 0.38, 0.18 * cp)
+  love.graphics.circle("fill", x + w * 0.862, y + h * 0.525, 16 + 5 * cp)
   -- Castle floating golden rune ring subtle twinkle sparks
   for i = 0, 7 do
     local a = time * 0.8 + (i / 8) * math.pi * 2
@@ -543,12 +545,14 @@ function M.draw_splash_fx(time, x, y, w, h)
     love.graphics.setColor(1.0, 0.94, 0.65, 0.55 + 0.4 * math.sin(time * 3 + i))
     love.graphics.circle("fill", rx, ry, 1.8)
   end
-  -- Drifting clash embers
-  for i = 1, 20 do
+  -- Drifting gold, crimson & emerald clash embers
+  for i = 1, 22 do
     local mx = x + ((i * 0.173 + time * (0.01 + (i % 3) * 0.004)) % 1) * w
     local my = y + ((i * 0.291 - time * (0.018 + (i % 4) * 0.005)) % 1) * h
     local tw = 0.45 + 0.55 * math.sin(time * 3.2 + i)
-    love.graphics.setColor(i % 2 == 0 and 1.0 or 0.98, i % 2 == 0 and 0.80 or 0.32, i % 2 == 0 and 0.34 or 0.38, 0.60 * tw)
+    if i % 3 == 0 then love.graphics.setColor(0.38, 0.98, 0.46, 0.62 * tw)
+    elseif i % 2 == 0 then love.graphics.setColor(1.0, 0.80, 0.34, 0.60 * tw)
+    else love.graphics.setColor(0.98, 0.32, 0.38, 0.56 * tw) end
     love.graphics.circle("fill", mx, my, 1.4 + (i % 3) * 0.6)
   end
   love.graphics.setBlendMode("alpha")
@@ -612,17 +616,19 @@ function M.draw_cover_fx(time, x, y, w, h)
   love.graphics.setColor(1.0, 0.52, 0.16, 0.18 * op)
   love.graphics.circle("fill", x + w * 0.558, y + h * 0.618, math.max(8, h * 0.024))
 
-  -- 6. Shadow Necromancer (supporting caster — calm crimson-violet void orb)
+  -- 6. Plague Doctor (supporting alchemist — glowing emerald green potion flask & vapor + belt vials)
   do
-    local ox, oy = x + w * 0.922, y + h * 0.415
-    local np = 0.60 + 0.40 * math.sin(time * 2.6)
-    love.graphics.setColor(0.94, 0.22, 0.50, 0.22 * np)
-    love.graphics.circle("fill", ox, oy, math.max(9, h * 0.028))
-    love.graphics.setColor(1.0, 0.62, 0.82, 0.50 * np)
+    local ox, oy = x + w * 0.858, y + h * 0.568
+    local np = 0.58 + 0.42 * math.sin(time * 2.8)
+    love.graphics.setColor(0.28, 0.96, 0.36, 0.28 * np)
+    love.graphics.circle("fill", ox, oy, math.max(10, h * 0.030))
+    love.graphics.setColor(0.55, 1.0, 0.58, 0.42 * np)
+    love.graphics.circle("fill", x + w * 0.878, y + h * 0.695, math.max(4, h * 0.013))
+    love.graphics.circle("fill", x + w * 0.902, y + h * 0.720, math.max(3.5, h * 0.011))
     for k = 0, 2 do
-      local ang = time * 1.9 + (k / 3) * math.pi * 2
-      local rr = math.max(5, h * 0.018)
-      love.graphics.circle("fill", ox + math.cos(ang) * rr, oy + math.sin(ang) * rr, 1.4)
+      local ang = time * 1.7 + (k / 3) * math.pi * 2
+      local rr = math.max(5, h * 0.017)
+      love.graphics.circle("fill", ox + math.cos(ang) * rr, oy - h * 0.01 + math.sin(ang) * rr * 0.7, 1.4)
     end
   end
 
@@ -642,21 +648,20 @@ function M.draw_cover_fx(time, x, y, w, h)
       love.graphics.setColor(1.0, 0.46, 0.14, 0.54 * fade)
       love.graphics.circle("fill", x + w * (0.735 + math.sin(m.phase + t * 3) * 0.024), y + h * (0.40 - t * 0.17), m.r + 0.3)
     else
-      love.graphics.setColor(0.92, 0.28, 0.52, 0.40 * fade)
-      love.graphics.circle("fill", x + w * (0.922 + math.cos(m.phase + t * 4) * 0.026), y + h * (0.415 - t * 0.09), m.r)
+      love.graphics.setColor(0.36, 0.97, 0.42, 0.44 * fade)
+      love.graphics.circle("fill", x + w * (0.858 + math.cos(m.phase + t * 4) * 0.020), y + h * (0.55 - t * 0.10), m.r)
     end
   end
   love.graphics.setBlendMode("alpha")
 
-  -- Seamlessly paint out the tiny baked dark spot on top-right of the PLAY > button
-  -- using exact cover-fit image-space projection (1495x672 source art).
+  -- Seamlessly cover the tiny baked dark mark on the right side of PLAY > (no black spot!)
   do
     local iw, ih = 1495, 672
     local sc = math.max(w / iw, h / ih)
     local dw, dh = iw * sc, ih * sc
     local ox, oy = x + (w - dw) * 0.5, y + (h - dh) * 0.5
-    local px, py = ox + dw * 0.940, oy + dh * 0.865
-    local pw, ph = dw * 0.034, dh * 0.039
+    local px, py = ox + dw * 0.938, oy + dh * 0.865
+    local pw, ph = dw * 0.036, dh * 0.042
     love.graphics.setColor(1.00, 0.83, 0.13, 1.0)
     love.graphics.rectangle("fill", px, py, pw, ph * 0.55)
     love.graphics.setColor(0.97, 0.68, 0.03, 1.0)

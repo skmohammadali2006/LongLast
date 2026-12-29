@@ -99,17 +99,19 @@ export class CoverFx {
     const op = 0.58 + 0.42 * Math.sin(t * 2.9 + 0.4);
     glow(0.558, 0.618, Math.max(11, h * 0.034), `rgba(255, 162, 54, ${(0.24 * op).toFixed(2)})`, 'rgba(249, 115, 22, 0)');
 
-    // 6. Shadow Necromancer (supporting caster — calm crimson-violet void orb)
+    // 6. Plague Doctor (supporting alchemist — glowing emerald green potion flask & vapor + belt vials)
     {
-      const nx = 0.922, ny = 0.415;
-      const np = 0.60 + 0.40 * Math.sin(t * 2.6);
-      glow(nx, ny, Math.max(13, h * 0.042), `rgba(240, 68, 136, ${(0.30 * np).toFixed(2)})`, 'rgba(168, 25, 92, 0)');
-      const rr = Math.max(5, h * 0.018);
-      ctx.fillStyle = `rgba(255, 180, 220, ${(0.55 * np).toFixed(2)})`;
+      const nx = 0.858, ny = 0.568;
+      const np = 0.58 + 0.42 * Math.sin(t * 2.8);
+      glow(nx, ny, Math.max(14, h * 0.044), `rgba(74, 245, 92, ${(0.34 * np).toFixed(2)})`, 'rgba(22, 163, 74, 0)');
+      glow(0.878, 0.695, Math.max(6, h * 0.018), `rgba(110, 255, 118, ${(0.36 * np).toFixed(2)})`, 'rgba(22, 163, 74, 0)');
+      glow(0.902, 0.720, Math.max(5, h * 0.015), `rgba(110, 255, 118, ${(0.30 * np).toFixed(2)})`, 'rgba(22, 163, 74, 0)');
+      const rr = Math.max(5, h * 0.017);
+      ctx.fillStyle = `rgba(167, 255, 174, ${(0.55 * np).toFixed(2)})`;
       for (let k = 0; k < 3; k++) {
-        const ang = t * 1.9 + (k / 3) * Math.PI * 2;
+        const ang = t * 1.7 + (k / 3) * Math.PI * 2;
         ctx.beginPath();
-        ctx.arc(w * nx + Math.cos(ang) * rr, h * ny + Math.sin(ang) * rr, 1.4, 0, Math.PI * 2);
+        ctx.arc(w * nx + Math.cos(ang) * rr, h * (ny - 0.01) + Math.sin(ang) * rr * 0.7, 1.4, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -123,7 +125,7 @@ export class CoverFx {
       ctx.fill();
     }
 
-    // Rising embers from Sorceress staff, Golem furnace & Necromancer void aura
+    // Rising embers from Sorceress staff, Golem furnace & Plague Doctor emerald vapor
     for (const m of this.motes) {
       const u = (t * 0.24 + m.phase * 0.17) % 1;
       const fade = Math.sin(u * Math.PI);
@@ -134,23 +136,22 @@ export class CoverFx {
         ctx.fillStyle = `rgba(255, 118, 36, ${(0.56 * fade).toFixed(2)})`;
         ctx.beginPath(); ctx.arc(w * (0.735 + Math.sin(m.phase + u * 3) * 0.024), h * (0.40 - u * 0.17), m.r + 0.3, 0, Math.PI * 2); ctx.fill();
       } else {
-        ctx.fillStyle = `rgba(232, 72, 138, ${(0.42 * fade).toFixed(2)})`;
-        ctx.beginPath(); ctx.arc(w * (0.922 + Math.cos(m.phase + u * 4) * 0.026), h * (0.415 - u * 0.09), m.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(92, 248, 108, ${(0.44 * fade).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(w * (0.858 + Math.cos(m.phase + u * 4) * 0.020), h * (0.55 - u * 0.10), m.r, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
 
-    // Seamlessly paint out the tiny baked dark spot on top-right of the PLAY > button
-    // using exact object-fit:cover image-space projection (1495x672 source art).
+    // Seamlessly cover the tiny baked dark mark on the right side of PLAY > (no black spot!)
     {
       const iw = 1495, ih = 672;
       const sc = Math.max(w / iw, h / ih);
       const dw = iw * sc, dh = ih * sc;
       const ox = (w - dw) * 0.5, oy = (h - dh) * 0.5;
-      const px = ox + dw * 0.940;
+      const px = ox + dw * 0.938;
       const py = oy + dh * 0.865;
-      const pw = dw * 0.034;
-      const ph = dh * 0.039;
+      const pw = dw * 0.036;
+      const ph = dh * 0.042;
       ctx.save();
       const grad = ctx.createLinearGradient(0, py, 0, py + ph);
       grad.addColorStop(0, '#ffd422');

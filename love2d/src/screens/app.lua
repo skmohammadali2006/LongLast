@@ -2296,18 +2296,18 @@ function M.draw(mx, my, fx, fy, fw, fh)
         { 0.30, 0.86, 0.50 }, { 0.74, 0.48, 0.98 }, { 0.82, 0.86, 0.92 },
       }
       local afc = fcols[acc.frameColor or 1] or th.accent
-      love.graphics.setColor(0, 0, 0, 0.58)
-      love.graphics.rectangle("fill", fx + 8, fy + 8, 54, 52, 5, 5)
-      ui_w.rect_bevel(fx + 10, fy + 10, 50, 48, { 0.06, 0.09, 0.14, 0.96 }, afc, P.plumDark, afc)
+      love.graphics.setColor(0, 0, 0, 0.65)
+      love.graphics.rectangle("fill", fx + 4, fy + 4, 60, 58, 5, 5)
+      ui_w.rect_bevel(fx + 6, fy + 6, 56, 54, { 0.06, 0.09, 0.14, 0.98 }, afc, P.plumDark, afc)
       do
         local av_sp = hd.get_avatar(acc.avatar)
         if av_sp then
-          local af = 40 / math.max(av_sp.w, av_sp.h)
+          local af = 44 / math.max(av_sp.w, av_sp.h)
           love.graphics.setColor(1, 1, 1)
-          love.graphics.draw(av_sp.img, av_sp.quad, fx + 35 - av_sp.w * af / 2, fy + 34 - av_sp.h * af / 2, 0, af, af)
+          love.graphics.draw(av_sp.img, av_sp.quad, fx + 34 - av_sp.w * af / 2, fy + 33 - av_sp.h * af / 2, 0, af, af)
         end
       end
-      ui_w.hitbox(ctx.ui, "t_acc", fx + 8, fy + 8, 54, 52, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_acc", fx + 4, fy + 4, 60, 58, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
 
       -- Clean transparent hitboxes aligned directly to the uploaded homepage artwork's Embers, Settings & PLAY > controls
       ui_w.hitbox(ctx.ui, "t_emb", fx + fw * 0.835, fy + fh * 0.015, fw * 0.115, fh * 0.082, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
