@@ -1736,7 +1736,11 @@ function render() {
     applyAccountTheme();
     root.innerHTML = `
       <div class="splash-screen" id="splashSkip">
-        <img class="splash-bg" src="assets/cover_art.jpg" alt="" />
+        <img class="splash-bg" src="assets/splash_cover.jpg" alt="" />
+        <div class="splash-opponents" aria-hidden="true">
+          <img class="splash-opp opp-orc" data-hd-portrait="obsidian_guard" src="${getHdSpriteDataUrl('obsidian_guard')}" alt="" />
+          <img class="splash-opp opp-boss" data-hd-portrait="gatebreaker" src="${getHdSpriteDataUrl('gatebreaker')}" alt="" />
+        </div>
         <div class="splash-inner">
           <div class="splash-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></div>
           <div class="splash-bottom">
@@ -2170,7 +2174,7 @@ function refreshUI() {
   sc.innerHTML = `
     <div class="slot-right-ctrl">
       <div class="primary-row" style="grid-template-columns:1fr;">
-        <button id="btnFight" class="btn-fight" style="width:100%;" ${screen !== 'prep' ? 'disabled' : ''}>${mpState && mpState.turn === 1 ? 'P1 → P2' : `FIGHT · Lever Spins (${spinCost}g)`}</button>
+        <button id="btnFight" class="btn-fight" style="width:100%;" ${screen !== 'prep' ? 'disabled' : ''}>${mpState && mpState.turn === 1 ? 'P1 → P2' : 'FIGHT'}</button>
       </div>
       <div class="fortune-wrap">
         <div class="fortune-bar ${fortunePct >= 100 ? 'ready' : ''}" style="width:${fortunePct}%"></div>

@@ -491,7 +491,7 @@ body.theme-ivory .hud-chip { color: #1a2233; background: #fffdf8; border-color: 
 .wm-veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(8, 12, 22, 0.62) 0%, rgba(10, 16, 28, 0.40) 48%, rgba(8, 12, 22, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.04) 50%, rgba(0, 0, 0, 0.22) 100%);
   pointer-events: none;
 }
 .wm-lines {
@@ -1214,9 +1214,39 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---------- MAIN GAME SHELL (EXACT TABLETOP COMPARTMENTS) ---------- */
 #app {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 6px;
+  max-width: 100vw;
+  width: 100%;
+  margin: 0;
+  padding: 4px;
+}
+.splash-opponents {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+.splash-opp {
+  position: absolute;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.72));
+  animation: oppBreathe 3.2s ease-in-out infinite alternate;
+}
+.splash-opp.opp-boss {
+  right: 4%;
+  bottom: 8%;
+  height: 58%;
+  filter: drop-shadow(0 0 26px rgba(249, 115, 22, 0.55)) drop-shadow(0 14px 28px rgba(0, 0, 0, 0.8));
+}
+.splash-opp.opp-orc {
+  right: 24%;
+  bottom: 6%;
+  height: 36%;
+  animation-delay: 0.7s;
+}
+@keyframes oppBreathe {
+  from { transform: translateY(0px) scale(1); }
+  to { transform: translateY(-6px) scale(1.025); }
 }
 .game-shell {
   display: flex;

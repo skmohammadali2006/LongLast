@@ -389,8 +389,11 @@ function M.init_fast()
   fast_inited = true
   ensure_fonts()
   if has_love_gfx() then
+    if not splash_img then splash_img = load_image_safe("assets/splash_cover.jpg") end
     if not cover_img then cover_img = load_image_safe("assets/cover_art.jpg") end
-    if not splash_img then splash_img = cover_img or load_image_safe("assets/splash_cover.jpg") end
+    -- Preload opponent sprites immediately so Splash screen frame #1 displays them!
+    if not raw_sprite_cache["assets/gatebreaker.jpg"] then raw_sprite_cache["assets/gatebreaker.jpg"] = load_chroma_sprite("assets/gatebreaker.jpg") or false end
+    if not raw_sprite_cache["assets/orc.jpg"] then raw_sprite_cache["assets/orc.jpg"] = load_chroma_sprite("assets/orc.jpg") or false end
   end
   ensure_queue()
 end

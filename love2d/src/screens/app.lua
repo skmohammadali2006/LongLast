@@ -378,7 +378,8 @@ end
 
 local function drain_events()
   if not ctx.combatSim then return end
-  local bx, by, bw, bh = 280, 54, 606, 278
+  local ar = ctx.arenaRect or { x = 280, y = 54, w = 606, h = 278 }
+  local bx, by, bw, bh = ar.x, ar.y, ar.w, ar.h
   while #ctx.combatSim.events > 0 do
     local ev = table.remove(ctx.combatSim.events, 1)
     local px, py = battle_view.cell_center(bx, by, bw, bh, ev.x or 2, ev.y or 1)
@@ -1948,7 +1949,15 @@ local function draw_modal(fx, fy, fw, fh)
     end
     local map_x, map_y, map_w, map_h = mx + 24, my + 52, mw - 48, mh - 140
     local bg = hd.get_bg(prog.biomeId)
-    if bg then hd.draw_cover(bg, map_x, map_y, map_w, map_h, 0.45) else love.graphics.setColor(0.1, 0.14, 0.22); love.graphics.rectangle("fill", map_x, map_y, map_w, map_h) end
+    if bg then
+      hd.draw_cover(bg, map_x, map_y, map_w, map_h, 1.0)
+      -- Subtle neutral vignette for crisp node contrast (ZERO blue wash!)
+      love.graphics.setColor(0, 0, 0, 0.14)
+      love.graphics.rectangle("fill", map_x, map_y, map_w, map_h)
+    else
+      love.graphics.setColor(0.20, 0.18, 0.14)
+      love.graphics.rectangle("fill", map_x, map_y, map_w, map_h)
+    end
     -- Ornate golden Compass Rose & pulsing beacon rings on World Map!
     local comp_x, comp_y = map_x + map_w - 38, map_y + 38
     love.graphics.setColor(0.06, 0.08, 0.14, 0.72); love.graphics.circle("fill", comp_x, comp_y, 22)
@@ -2150,10 +2159,41 @@ function M.draw(mx, my, fx, fy, fw, fh)
 
   if ctx.screen == "splash" then
     local cov = hd.get_splash() or hd.get_cover()
-    if cov then hd.draw_cover_animated(cov, fx, fy, fw, fh, ctx.bv.time, 0.94); hd.draw_splash_fx(ctx.bv.time, fx, fy, fw, fh)
+    if cov then hd.draw_cover_animated(cov, fx, fy, fw, fh, ctx.bv.time, 0.96); hd.draw_splash_fx(ctx.bv.time, fx, fy, fw, fh)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
-    -- Full-bleed warm dusk scrim so yellow-orange LongLast pops cleanly across ANY aspect ratio!
-    love.graphics.setColor(0.06, 0.05, 0.08, 0.44); love.graphics.rectangle("fill", fx, fy, fw, fh)
+    -- Render Opponent characters (Gatebreaker boss + Orc warrior) facing the 3 heroes on the right ridge!
+    do
+      local gb = hd.get_sprite("gatebreaker")
+      local orc = hd.get_sprite("orc")
+      local bob = math.sin(ctx.bv.time * 2.2) * 3.5
+      local pulse = 0.5 + 0.5 * math.sin(ctx.bv.time * 3.5)
+      if gb then
+        local gh = fh * 0.50
+        local sf = gh / math.max(gb.w, gb.h)
+        local gx = fx + fw * 0.80
+        local gy = fy + fh * 0.64 + bob
+        love.graphics.setBlendMode("add")
+        love.graphics.setColor(0.98, 0.36, 0.12, 0.22 + 0.14 * pulse)
+        love.graphics.circle("fill", gx, gy - gh * 0.1, gh * 0.44)
+        love.graphics.setBlendMode("alpha")
+        love.graphics.setColor(0, 0, 0, 0.36)
+        love.graphics.ellipse("fill", gx, gy + gh * 0.42, gb.w * sf * 0.42, 10)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(gb.img, gb.quad, gx - gb.w * sf / 2, gy - gb.h * sf / 2, 0, sf, sf)
+      end
+      if orc then
+        local oh = fh * 0.31
+        local sf = oh / math.max(orc.w, orc.h)
+        local ox = fx + fw * 0.66
+        local oy = fy + fh * 0.72 - bob * 0.7
+        love.graphics.setColor(0, 0, 0, 0.32)
+        love.graphics.ellipse("fill", ox, oy + oh * 0.44, orc.w * sf * 0.40, 7)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(orc.img, orc.quad, ox - orc.w * sf / 2, oy - orc.h * sf / 2, 0, sf, sf)
+      end
+    end
+    -- Light warm dusk scrim so yellow-orange LongLast pops cleanly without hiding the art!
+    love.graphics.setColor(0.06, 0.05, 0.08, 0.26); love.graphics.rectangle("fill", fx, fy, fw, fh)
     hd.draw_longlast_logo(0, 96, VW, ctx.bv.time, "splash")
     local prog = hd.get_load_progress()
     ui_w.rect_bevel(VW / 2 - 150, 456, 300, 14, P.plumDark, P.parch, P.parch, P.parch)
@@ -2295,46 +2335,56 @@ function M.draw(mx, my, fx, fy, fw, fh)
   ui_w.hitbox(ctx.ui, "hud_aud", fx + fw - 126, 10, 28, 22, function() ctx.modal = { type = "settings" } end)
   ui_w.button(ctx.ui, "hud_pau", fx + fw - 90,  10, 72, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
 
-  -- LEFT: Hanging Slot Cabinet
-  slot_view.draw(ctx.sv, ctx.ui, st.slot, 10, 48, 250, 224, tostring(spin_cost), ctx.wildMode, {
+  -- Dynamic FULL-WIDTH Edge-to-Edge Gameplay Layout (ZERO blank side space on 20:9 / ultrawide!)
+  local gpad = 8
+  local left_x = fx + gpad
+  local extra_w = math.max(0, fw - VW)
+  local left_w = 250 + math.floor(extra_w * 0.24)
+  local btn_gap = 6
+  local u_w = math.floor((left_w - btn_gap * 2) / 3)
+  local slot_w = left_w - 8
+
+  -- LEFT: Expanded Slot Cabinet
+  slot_view.draw(ctx.sv, ctx.ui, st.slot, left_x, 48, slot_w + 8, 224, tostring(spin_cost), ctx.wildMode, {
     onSpin = do_spin,
     onCell = handle_cell_click,
     onNudge = function(col) ctx.nudgeMode = true; ctx.rotateMode = false; ctx.wildMode = false; handle_cell_click(col) end,
   }, { nudge = ctx.nudgeMode, rotate = ctx.rotateMode })
-  -- SPIN button removed (slot lever handle + reel plaque spin directly!); FIGHT expanded full-width!
-  ui_w.button(ctx.ui, "btn_fgt", 10, 278, 242, 34, ctx.mpState and ctx.mpState.turn == 1 and "P1 -> P2 DRAFT" or ("FIGHT  (" .. tostring(spin_cost) .. "g LEVER)"), { style = "crimson", disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = start_combat })
+  -- Clean full-width FIGHT button (no "lever" / cost text!)
+  ui_w.button(ctx.ui, "btn_fgt", left_x, 278, left_w, 34, ctx.mpState and ctx.mpState.turn == 1 and "P1 -> P2 DRAFT" or "FIGHT", { style = "crimson", disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = start_combat })
 
   -- Fortune bar
   local fpct = math.min(1, st.slot.fortuneCharge / slot_engine.FORTUNE_THRESHOLD)
-  ui_w.rect_bevel(10, 318, 242, 16, P.plumDark, P.plumHi, P.plumDark, P.plumDark)
-  love.graphics.setColor(fpct >= 1 and P.gold or P.sky); love.graphics.rectangle("fill", 12, 320, 238 * fpct, 12)
-  love.graphics.setColor(P.textLight); love.graphics.printf(fpct >= 1 and "FORTUNE READY" or ("Fortune " .. math.floor(fpct * 100) .. "%"), 10, 319, 242, "center")
+  ui_w.rect_bevel(left_x, 318, left_w, 16, P.plumDark, P.plumHi, P.plumDark, P.plumDark)
+  love.graphics.setColor(fpct >= 1 and P.gold or P.sky); love.graphics.rectangle("fill", left_x + 2, 320, (left_w - 4) * fpct, 12)
+  love.graphics.setColor(P.textLight); love.graphics.printf(fpct >= 1 and "FORTUNE READY" or ("Fortune " .. math.floor(fpct * 100) .. "%"), left_x, 319, left_w, "center")
 
   -- 3x2 Utility Tools
-  ui_w.button(ctx.ui, "u_nd", 10, 340, 78, 24, "Nudge " .. (st.economy.nudges or 0), { active = ctx.nudgeMode, disabled = ctx.screen ~= "prep" or (st.economy.nudges or 0) <= 0, onClick = function()
+  ui_w.button(ctx.ui, "u_nd", left_x, 340, u_w, 24, "Nudge " .. (st.economy.nudges or 0), { active = ctx.nudgeMode, disabled = ctx.screen ~= "prep" or (st.economy.nudges or 0) <= 0, onClick = function()
     ctx.nudgeMode = not ctx.nudgeMode; ctx.rotateMode = false; ctx.wildMode = false; ctx.absorbMode = false; audio.play("click")
     notify(ctx.nudgeMode and "Tap a reel column to Nudge!" or "Nudge cancelled.", 1.5)
   end })
-  ui_w.button(ctx.ui, "u_rt", 92, 340, 78, 24, "Rot " .. (st.economy.rotates or 0), { active = ctx.rotateMode, disabled = ctx.screen ~= "prep" or (st.economy.rotates or 0) <= 0, onClick = function()
+  ui_w.button(ctx.ui, "u_rt", left_x + u_w + btn_gap, 340, u_w, 24, "Rot " .. (st.economy.rotates or 0), { active = ctx.rotateMode, disabled = ctx.screen ~= "prep" or (st.economy.rotates or 0) <= 0, onClick = function()
     ctx.rotateMode = not ctx.rotateMode; ctx.nudgeMode = false; ctx.wildMode = false; ctx.absorbMode = false; audio.play("click")
     notify(ctx.rotateMode and "Tap a reel cell to Rotate 2x2!" or "Rotate cancelled.", 1.5)
   end })
-  ui_w.button(ctx.ui, "u_oc", 174, 340, 78, 24, st.slot.overclockActive and "Boost ON" or "Boost", { active = st.slot.overclockActive, disabled = ctx.screen ~= "prep", onClick = function()
+  ui_w.button(ctx.ui, "u_oc", left_x + (u_w + btn_gap) * 2, 340, left_w - (u_w + btn_gap) * 2, 24, st.slot.overclockActive and "Boost ON" or "Boost", { active = st.slot.overclockActive, disabled = ctx.screen ~= "prep", onClick = function()
     st.slot.overclockActive = not st.slot.overclockActive
     st.economy.overclockDebt = st.slot.overclockActive and math.min(0.45, st.economy.overclockDebt + 0.18) or math.max(0, st.economy.overclockDebt - 0.18)
     audio.play("click"); save.save_run(st.saveSlot, st)
     notify(st.slot.overclockActive and "Boost ON! 2x Wild & +45% Coins (+18% debt)" or "Boost OFF — normal odds.", 1.8)
   end })
-  ui_w.button(ctx.ui, "u_wl", 10, 368, 78, 24, "Wild " .. st.economy.wildTokens, { active = ctx.wildMode, disabled = ctx.screen ~= "prep" or st.economy.wildTokens <= 0, onClick = function()
+  ui_w.button(ctx.ui, "u_wl", left_x, 368, u_w, 24, "Wild " .. st.economy.wildTokens, { active = ctx.wildMode, disabled = ctx.screen ~= "prep" or st.economy.wildTokens <= 0, onClick = function()
     ctx.wildMode = not ctx.wildMode; ctx.nudgeMode = false; ctx.rotateMode = false; ctx.absorbMode = false; audio.play("click")
     notify(ctx.wildMode and "Tap a reel cell to turn Wild!" or "Wild cancelled.", 1.5)
   end })
-  ui_w.button(ctx.ui, "u_db", 92, 368, 78, 24, "Debt", { onClick = function() audio.play("click"); ctx.modal = { type = "debt" } end })
-  ui_w.button(ctx.ui, "u_ds", 174, 368, 78, 24, "Destiny", { active = st.destinyMod ~= nil, onClick = function() audio.play("click"); ctx.modal = { type = "destiny" } end })
+  ui_w.button(ctx.ui, "u_db", left_x + u_w + btn_gap, 368, u_w, 24, "Debt", { onClick = function() audio.play("click"); ctx.modal = { type = "debt" } end })
+  ui_w.button(ctx.ui, "u_ds", left_x + (u_w + btn_gap) * 2, 368, left_w - (u_w + btn_gap) * 2, 24, "Destiny", { active = st.destinyMod ~= nil, onClick = function() audio.play("click"); ctx.modal = { type = "destiny" } end })
 
   -- Col Reroll row
   for c = 1, 3 do
-    ui_w.button(ctx.ui, "rr_" .. c, 10 + (c - 1) * 82, 396, 78, 22, "C" .. c .. (st.economy.rerolls > 0 and " 1R" or (" " .. st.economy.colRerollCost .. "g")), { disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = function()
+    local rw = (c == 3) and (left_w - (u_w + btn_gap) * 2) or u_w
+    ui_w.button(ctx.ui, "rr_" .. c, left_x + (c - 1) * (u_w + btn_gap), 396, rw, 22, "C" .. c .. (st.economy.rerolls > 0 and " 1R" or (" " .. st.economy.colRerollCost .. "g")), { disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = function()
       ctx.nudgeMode = false; ctx.rotateMode = false; ctx.wildMode = false; ctx.absorbMode = false
       local res = run_mgr.reroll_column(st, ctx.meta, c)
       if res.ok then
@@ -2345,14 +2395,15 @@ function M.draw(mx, my, fx, fy, fw, fh)
     end })
   end
 
-  -- Recessed Core / Relic / Equipment Square Tray
-  ui_w.rect_bevel(10, 424, 242, 104, { 0.14, 0.11, 0.14, 1 }, P.plumDark, P.plumDark, P.plumDark)
+  -- Recessed Core / Relic / Equipment Square Tray (expanded to left_w!)
+  ui_w.rect_bevel(left_x, 424, left_w, 104, { 0.14, 0.11, 0.14, 1 }, P.plumDark, P.plumDark, P.plumDark)
   local tray = {}
   for _, cid in ipairs(st.cores) do tray[#tray + 1] = { id = cid, label = items.CORES[cid].name, tip = items.CORES[cid].desc, col = P.sky } end
   for _, rid in ipairs(st.relics) do tray[#tray + 1] = { id = rid, label = items.RELICS[rid].name, tip = items.RELICS[rid].desc, col = P.gold } end
   for _, eid in ipairs(st.inventoryEquipment) do tray[#tray + 1] = { id = eid, label = items.EQUIPMENT[eid].name, tip = items.EQUIPMENT[eid].desc, col = P.violet, eqId = eid } end
+  local slot_step = math.floor((left_w - 12) / 5)
   for i = 1, math.min(10, #tray) do
-    local tx = 16 + ((i - 1) % 5) * 46
+    local tx = left_x + 6 + ((i - 1) % 5) * slot_step
     local ty = 432 + math.floor((i - 1) / 5) * 46
     local it = tray[i]
     ui_w.rect_bevel(tx, ty, 40, 40, { 0.22, 0.18, 0.24, 1 }, it.col, P.plumDark, P.plumDark)
@@ -2374,8 +2425,13 @@ function M.draw(mx, my, fx, fy, fw, fh)
     end)
   end
 
-  -- RIGHT: Cream-Parchment Framed Battlefield + Side Bookmark Tabs
-  local bx, by, bw, bh = 272, 46, 622, 294
+  -- RIGHT: Expanded Edge-to-Edge Parchment Battlefield + Side Bookmark Tabs!
+  local right_edge = fx + fw - gpad
+  local tab_w = 54
+  local bx = left_x + left_w + 12
+  local by, bh = 46, 294
+  local bw = right_edge - tab_w - 4 - bx
+  ctx.arenaRect = { x = bx + 8, y = by + 8, w = bw - 16, h = bh - 16 }
   ui_w.parch_panel(bx, by, bw, bh, true)
   local sel_u = nil
   for _, u in ipairs(st.units) do if u.uid == ctx.selectedUid then sel_u = u end end
@@ -2391,11 +2447,12 @@ function M.draw(mx, my, fx, fy, fw, fh)
     onCell = handle_board_click,
     onFocus = function(uid) if ctx.combatSim then ctx.combatSim.focusEnemyUid = uid; st.order = "focus"; ctx.combatSim.order = "focus"; notify("Focusing target!") end end,
   })
-  -- Live Owned Gear / Store Sword quick-cycle & Store Hero Deploy strip during gameplay!
+  -- Live Owned Gear / Store Sword quick-cycle & Store Hero Deploy strip aligned cleanly right!
   do
     local acc_g = ctx.account or accounts.get_active()
     local eq_sw = ctx.meta.equippedSword or store_cat.get_sword("sword_iron")
-    ui_w.button(ctx.ui, "btn_sw_cyc", 766, 348, 174, 22, "Blade: " .. (eq_sw and eq_sw.name:sub(1, 13) or "Iron"), { style = "plum", onClick = function()
+    local gx = right_edge - 178
+    ui_w.button(ctx.ui, "btn_sw_cyc", gx, 348, 178, 22, "Blade: " .. (eq_sw and eq_sw.name:sub(1, 14) or "Iron"), { style = "plum", onClick = function()
       local owned_sw = {}
       for _, it in ipairs(store_cat.by_type("sword")) do
         if it.id == "sword_iron" or accounts.owns(acc_g, it.id) then owned_sw[#owned_sw + 1] = it end
@@ -2415,7 +2472,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
         if accounts.owns(acc_g, it.id) and not has(st.deployedStoreHeroes, it.id) then dep_hero = it; break end
       end
       if dep_hero then
-        ui_w.button(ctx.ui, "btn_qdep", 766, 374, 174, 22, "+ Deploy " .. dep_hero.name:sub(1, 10), { style = "gold", onClick = function()
+        ui_w.button(ctx.ui, "btn_qdep", gx, 374, 178, 22, "+ Deploy " .. dep_hero.name:sub(1, 10), { style = "gold", onClick = function()
           if #st.units >= st.armyCap then notify("Army cap reached!"); return end
           local fr, fc = find_free_deploy_cell((dep_hero.unitId == "arcanist" or dep_hero.unitId == "skirmisher") and 0 or 2)
           local u = units_mod.create_unit(dep_hero.unitId or "vanguard", fr, fc, { advanced = true })
@@ -2503,7 +2560,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   for _, au in ipairs(get_active_units()) do active_set[au.uid] = true end
   local max_slots = math.min(9, math.max(#st.units, st.armyCap))
   for i = 1, max_slots do
-    local tx, ty = 272 + (i - 1) * 56, 348
+    local tx, ty = bx + (i - 1) * 56, 348
     local u = st.units[i]
     if u then
       local is_act = (active_set[u.uid] == true)
@@ -2528,28 +2585,28 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
   -- Inline Hero Forge quick-launch tile next to Army Bar
   if ctx.screen == "prep" and max_slots < 11 then
-    ui_w.button(ctx.ui, "btn_hf_in", 272 + max_slots * 56, 356, 74, 32, "Forge +", { style = "sky", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
+    ui_w.button(ctx.ui, "btn_hf_in", bx + max_slots * 56, 356, 74, 32, "Forge +", { style = "sky", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
   end
 
-  -- Tactical Orders Bar + Emote + Squad Switcher
+  -- Tactical Orders Bar + Emote + Squad Switcher (anchored to dynamic bx / right_edge!)
   local orders = { { "balanced", "Bal" }, { "aggressive", "Agg" }, { "hold", "Hold" }, { "protect", "Def" }, { "focus", "Foc" }, { "retreat", "Ret" } }
   for i, ord in ipairs(orders) do
-    ui_w.button(ctx.ui, "ord_" .. ord[1], 272 + (i - 1) * 56, 404, 52, 24, ord[2], { active = st.order == ord[1], onClick = function() st.order = ord[1]; if ctx.combatSim then ctx.combatSim.order = ord[1] end end })
+    ui_w.button(ctx.ui, "ord_" .. ord[1], bx + (i - 1) * 56, 404, 52, 24, ord[2], { active = st.order == ord[1], onClick = function() st.order = ord[1]; if ctx.combatSim then ctx.combatSim.order = ord[1] end end })
   end
-  ui_w.button(ctx.ui, "btn_emote", 614, 404, 64, 24, "Emote", { active = ctx.emoteOpen, style = "parch", onClick = function() ctx.emoteOpen = not ctx.emoteOpen; audio.play("click") end })
+  ui_w.button(ctx.ui, "btn_emote", bx + 342, 404, 64, 24, "Emote", { active = ctx.emoteOpen, style = "parch", onClick = function() ctx.emoteOpen = not ctx.emoteOpen; audio.play("click") end })
   if #st.units >= 2 and ctx.screen == "prep" then
-    love.graphics.setColor(P.goldLight); love.graphics.print("Fight:", 682, 409)
+    love.graphics.setColor(P.goldLight); love.graphics.print("Fight:", bx + 412, 409)
     local btn_count = math.min(4, #st.units - 1)
     for n = 1, btn_count do
-      ui_w.button(ctx.ui, "dl_" .. n, 722 + (n - 1) * 26, 404, 24, 24, tostring(n), { active = st.deployLimit == n, onClick = function() set_deploy_limit(n) end })
+      ui_w.button(ctx.ui, "dl_" .. n, bx + 452 + (n - 1) * 26, 404, 24, 24, tostring(n), { active = st.deployLimit == n, onClick = function() set_deploy_limit(n) end })
     end
-    ui_w.button(ctx.ui, "dl_all", 722 + btn_count * 26 + 4, 404, 62, 24, "ALL(" .. #st.units .. ")", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
+    ui_w.button(ctx.ui, "dl_all", bx + 452 + btn_count * 26 + 4, 404, 62, 24, "ALL(" .. #st.units .. ")", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
   elseif #st.units >= 2 and ctx.screen == "combat" and ctx.combatSim then
-    local bx_t = 686
+    local bx_t = bx + 414
     for _, u in ipairs(st.units) do
       local alive_in = false
       for _, a in ipairs(ctx.combatSim.allies) do if a.alive and a.uid == u.uid then alive_in = true end end
-      if not alive_in and bx_t < 750 then
+      if not alive_in and bx_t < right_edge - 150 then
         local target_u = u
         ui_w.button(ctx.ui, "tg_" .. u.uid, bx_t, 404, 56, 24, "IN:" .. u.name:sub(1, 3), { style = "sky", onClick = function() tag_in_reserve(target_u, "swap") end })
         bx_t = bx_t + 60
@@ -2560,7 +2617,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
     local has_fallen = false
     for _, a in ipairs(ctx.combatSim.allies or {}) do if not a.alive then has_fallen = true; break end end
     local bc = (st.economy.bandages or 0)
-    ui_w.button(ctx.ui, "btn_bnd", 808, 404, 86, 24, (has_fallen and "REV " or "HEAL ") .. bc, { style = has_fallen and "gold" or "sky", disabled = bc <= 0, onClick = function()
+    ui_w.button(ctx.ui, "btn_bnd", right_edge - 142, 404, 86, 24, (has_fallen and "REV " or "HEAL ") .. bc, { style = has_fallen and "gold" or "sky", disabled = bc <= 0, onClick = function()
       local ok, res = combat_mod.use_bandage(ctx.combatSim, ctx.selectedUid)
       if not ok then notify(res); return end
       economy.spend_bandages(st.economy, 1)
@@ -2574,7 +2631,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
       drain_events()
       save.save_run(st.saveSlot, st)
     end })
-    love.graphics.setColor(P.goldLight); love.graphics.print(string.format("%.1fs", ctx.combatSim.time), 900, 409)
+    love.graphics.setColor(P.goldLight); love.graphics.print(string.format("%.1fs", ctx.combatSim.time), right_edge - 48, 409)
   end
   if ctx.emoteOpen then
     local acc = ctx.account or accounts.get_active()
@@ -2622,37 +2679,38 @@ function M.draw(mx, my, fx, fy, fw, fh)
     end
   end
 
-  -- Bottom Unit Inspector Card
-  ui_w.rect_bevel(272, 434, 678, 94, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
+  -- Bottom Unit Inspector Card (expands edge-to-edge!)
+  local insp_w = right_edge - bx
+  ui_w.rect_bevel(bx, 434, insp_w, 94, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   if sel_u then
     local eff = units_mod.compute_effective_stats(sel_u, st.relics, { gold = st.economy.gold })
     local ab = units_mod.get_unit_ability(sel_u)
-    ui_w.rect_bevel(282, 444, 52, 52, P.parch, P.parchLight, P.parchShade, P.plumDark)
+    ui_w.rect_bevel(bx + 10, 444, 52, 52, P.parch, P.parchLight, P.parchShade, P.plumDark)
     local hd_sel = hd.get_sprite(sel_u.evolutionId or sel_u.baseId)
     if hd_sel then
       local s_fit = 46 / math.max(hd_sel.w, hd_sel.h)
       love.graphics.setColor(1, 1, 1)
-      love.graphics.draw(hd_sel.img, hd_sel.quad, 308 - hd_sel.w * s_fit / 2, 470 - hd_sel.h * s_fit / 2, 0, s_fit, s_fit)
+      love.graphics.draw(hd_sel.img, hd_sel.quad, bx + 36 - hd_sel.w * s_fit / 2, 470 - hd_sel.h * s_fit / 2, 0, s_fit, s_fit)
     else
-      love.graphics.setColor(1, 1, 1); love.graphics.draw(sprites.get(sel_u.evolutionId or sel_u.baseId), 288, 450, 0, 3.2, 3.2)
+      love.graphics.setColor(1, 1, 1); love.graphics.draw(sprites.get(sel_u.evolutionId or sel_u.baseId), bx + 16, 450, 0, 3.2, 3.2)
     end
     love.graphics.setColor(units_mod.get_unit_color(sel_u))
     local star_txt = string.rep("*", sel_u.stars or 1)
-    love.graphics.print(sel_u.name .. (sel_u.advanced and " [ADV]" or "") .. "  [" .. star_txt .. "]", 344, 446)
+    love.graphics.print(sel_u.name .. (sel_u.advanced and " [ADV]" or "") .. "  [" .. star_txt .. "]", bx + 72, 446)
     love.graphics.setColor(P.textDim)
-    love.graphics.print(ab.name .. ": " .. ab.desc, 344, 464)
+    love.graphics.print(ab.name .. ": " .. ab.desc, bx + 72, 464)
     love.graphics.setColor(P.goldLight)
-    love.graphics.print("HP " .. eff.maxHp .. "  ATK " .. eff.attack .. "  MAG " .. eff.magicPower .. "  ARM " .. eff.armor .. "  SPD " .. string.format("%.2f", eff.attackSpeed) .. "  CRIT " .. math.floor(eff.critChance * 100) .. "%", 344, 484)
+    love.graphics.print("HP " .. eff.maxHp .. "  ATK " .. eff.attack .. "  MAG " .. eff.magicPower .. "  ARM " .. eff.armor .. "  SPD " .. string.format("%.2f", eff.attackSpeed) .. "  CRIT " .. math.floor(eff.critChance * 100) .. "%", bx + 72, 484)
     if sel_u.trait or sel_u.element then
       love.graphics.setColor(P.sky)
-      love.graphics.print("Trait: " .. (sel_u.trait or "none") .. "   Elem: " .. (sel_u.element or "none") .. "   Log: " .. (st.logs[1] or ""), 284, 506)
+      love.graphics.print("Trait: " .. (sel_u.trait or "none") .. "   Elem: " .. (sel_u.element or "none") .. "   Log: " .. (st.logs[1] or ""), bx + 12, 506)
     else
-      love.graphics.setColor(P.textDim); love.graphics.print(st.logs[1] or "", 284, 506)
+      love.graphics.setColor(P.textDim); love.graphics.print(st.logs[1] or "", bx + 12, 506)
     end
-    ui_w.button(ctx.ui, "in_lk", 734, 446, 66, 26, sel_u.locked and "Unlock" or "Lock", { active = sel_u.locked, onClick = function() sel_u.locked = not sel_u.locked; audio.play("click") end })
-    ui_w.button(ctx.ui, "in_ab", 806, 446, 68, 26, ctx.absorbMode and "Cancel" or "Absorb", { active = ctx.absorbMode, disabled = ctx.screen ~= "prep" or #st.units < 2, onClick = function() ctx.absorbMode = not ctx.absorbMode; ctx.wildMode = false end })
+    ui_w.button(ctx.ui, "in_lk", right_edge - 216, 446, 66, 26, sel_u.locked and "Unlock" or "Lock", { active = sel_u.locked, onClick = function() sel_u.locked = not sel_u.locked; audio.play("click") end })
+    ui_w.button(ctx.ui, "in_ab", right_edge - 144, 446, 68, 26, ctx.absorbMode and "Cancel" or "Absorb", { active = ctx.absorbMode, disabled = ctx.screen ~= "prep" or #st.units < 2, onClick = function() ctx.absorbMode = not ctx.absorbMode; ctx.wildMode = false end })
     if sel_u.readyToEvolve and not sel_u.evolutionId then
-      ui_w.button(ctx.ui, "in_ev", 880, 446, 60, 26, "Evolve", { style = "gold", onClick = function() ctx.modal = { type = "evolve", unit = sel_u } end })
+      ui_w.button(ctx.ui, "in_ev", right_edge - 70, 446, 60, 26, "Evolve", { style = "gold", onClick = function() ctx.modal = { type = "evolve", unit = sel_u } end })
     end
   end
 
