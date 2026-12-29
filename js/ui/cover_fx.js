@@ -1,12 +1,12 @@
 /**
- * LongLast — Character-Only Animated Cover-Art Overlay.
- * Cover background stays static; ONLY subtle character glints/auras animate:
- *  - Paladin shield gleam
- *  - Knight greatsword shimmer
- *  - Rotating golden-amber arcane rune circle at the Sorceress's casting hand
- *  - Subtle cyan energy glimmer on the Ranger's arrow tip
- *  - Breathing amber core glow on the distant Colossus siege golem
- *  - Soft floating golden ember & arcane motes near the heroes
+ * LongLast — Individual Character-Only Animated Cover-Art Overlay.
+ * Aligned pixel-precisely to ALL 6 characters in the NEW homepage cover_art.jpg:
+ *  1. Sorceress (left) — staff flame pulse & right casting hand glow
+ *  2. Golden Knight (front-left) — traveling steel glint along rune sword
+ *  3. Elf Archer (mid-left) — enchanted icy-blue arrowhead shimmer
+ *  4. Siege Golem (top-right) — molten chest furnace, visor glow & hammer ember
+ *  5. Orc Raider (bottom-right) — glowing battleaxe edge flicker
+ *  6. Shadow Necromancer (far-right) — twin counter-rotating crimson-violet void orbs
  */
 
 export class CoverFx {
@@ -16,14 +16,10 @@ export class CoverFx {
     this.width = 640;
     this.height = 360;
     this.time = 0;
-    this.motes = Array.from({ length: 14 }, (_, i) => ({
-      x0: 0.72 + ((i * 0.031) % 0.24),
-      y0: 0.62 + ((i * 0.043) % 0.14),
-      dx: -0.025 - (i % 3) * 0.012,
-      dy: -0.022 - (i % 2) * 0.010,
-      spd: 0.18 + (i % 4) * 0.05,
-      r: 0.8 + (i % 2) * 0.45,
-      phase: i * 1.1,
+    this.motes = Array.from({ length: 18 }, (_, i) => ({
+      phase: i * 1.37,
+      r: 1.0 + (i % 2) * 0.6,
+      kind: i % 3,
     }));
   }
 
@@ -50,60 +46,95 @@ export class CoverFx {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
+    const t = this.time;
     ctx.clearRect(0, 0, w, h);
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // 1. Paladin lion shield subtle warm breathing sheen (far left)
-    const pPulse = 0.5 + 0.5 * Math.sin(this.time * 1.9);
-    const pg = ctx.createRadialGradient(w * 0.228, h * 0.565, 1, w * 0.228, h * 0.565, Math.max(12, h * 0.05));
-    pg.addColorStop(0, `rgba(255, 224, 128, ${(0.12 * pPulse).toFixed(3)})`);
-    pg.addColorStop(1, 'rgba(255, 196, 64, 0)');
-    ctx.fillStyle = pg;
-    ctx.beginPath(); ctx.ellipse(w * 0.228, h * 0.565, w * 0.032, h * 0.058, 0, 0, Math.PI * 2); ctx.fill();
+    const glow = (nx, ny, r, inner, outer) => {
+      const gx = w * nx;
+      const gy = h * ny;
+      const gr = ctx.createRadialGradient(gx, gy, 1, gx, gy, r);
+      gr.addColorStop(0, inner);
+      gr.addColorStop(1, outer);
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.arc(gx, gy, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
 
-    // 2. Knight greatsword razor-thin diagonal steel glint (never crosses plume!)
-    const kf = (this.time * 0.36) % 1;
-    const kx = w * (0.285 + kf * 0.032);
-    const ky = h * (0.435 - kf * 0.225);
+    // 1. Sorceress staff tip flame & casting hand warm breath
+    const sp = 0.55 + 0.45 * Math.sin(t * 3.6);
+    glow(0.148, 0.355, Math.max(18, h * 0.065), `rgba(255, 224, 128, ${(0.34 * sp).toFixed(2)})`, 'rgba(255, 160, 40, 0)');
+    const hp = 0.6 + 0.4 * Math.sin(t * 2.9 + 1.1);
+    glow(0.036, 0.562, Math.max(10, h * 0.035), `rgba(255, 212, 96, ${(0.30 * hp).toFixed(2)})`, 'rgba(255, 160, 40, 0)');
+
+    // 2. Golden Knight glowing rune sword traveling steel glint
+    const kf = (t * 0.42) % 1;
+    const kx = w * (0.145 + kf * 0.140);
+    const ky = h * (0.680 + kf * 0.098);
     const ka = Math.sin(kf * Math.PI);
-    ctx.strokeStyle = `rgba(224, 244, 255, ${(0.62 * ka).toFixed(2)})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(kx - 4, ky + 6); ctx.lineTo(kx + 4, ky - 6); ctx.stroke();
+    ctx.strokeStyle = `rgba(255, 245, 184, ${(0.82 * ka).toFixed(2)})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(kx - 5, ky + 4);
+    ctx.lineTo(kx + 5, ky - 4);
+    ctx.stroke();
+    glow(0.215, 0.730, Math.max(16, h * 0.048), `rgba(255, 210, 72, ${(0.22 * (0.55 + 0.45 * Math.sin(t * 3.1))).toFixed(2)})`, 'rgba(255, 180, 40, 0)');
 
-    // 3. Sorceress casting hand rotating thin golden rune arc (aligned strictly to painted circle)
-    const rcx = w * 0.486, rcy = h * 0.456, rr = Math.max(16, Math.min(30, h * 0.058));
-    const sp = 0.65 + 0.35 * Math.sin(this.time * 3.4);
-    ctx.strokeStyle = `rgba(255, 232, 118, ${(0.55 * sp).toFixed(2)})`;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(rcx, rcy, rr, 0, Math.PI * 2); ctx.stroke();
+    // 3. Elf Archer enchanted icy-blue arrowhead shimmer
+    const ap = 0.5 + 0.5 * Math.sin(t * 4.5);
+    glow(0.295, 0.484, Math.max(9, h * 0.028), `rgba(190, 248, 255, ${(0.62 * ap).toFixed(2)})`, 'rgba(56, 189, 248, 0)');
+
+    // 4. Siege Golem chest furnace, fiery visor eyes & hammer ember
+    const gp = 0.48 + 0.52 * Math.sin(t * 2.3);
+    glow(0.753, 0.402, Math.max(18, h * 0.058), `rgba(255, 130, 32, ${(0.34 * gp).toFixed(2)})`, 'rgba(249, 115, 22, 0)');
+    glow(0.742, 0.278, Math.max(7, h * 0.022), `rgba(255, 196, 64, ${(0.42 * gp).toFixed(2)})`, 'rgba(249, 115, 22, 0)');
+    const hmp = 0.5 + 0.5 * Math.sin(t * 2.8 + 0.9);
+    glow(0.840, 0.118, Math.max(13, h * 0.042), `rgba(255, 140, 36, ${(0.30 * hmp).toFixed(2)})`, 'rgba(239, 68, 68, 0)');
+
+    // 5. Orc Raider glowing molten battleaxe flicker
+    const op = 0.48 + 0.52 * Math.sin(t * 5.2 + 0.4);
+    glow(0.642, 0.692, Math.max(15, h * 0.048), `rgba(255, 168, 56, ${(0.38 * op).toFixed(2)})`, 'rgba(249, 115, 22, 0)');
+
+    // 6. Shadow Necromancer twin counter-rotating crimson-violet void orbs
+    [[0.838, 0.495, 1], [0.955, 0.460, -1]].forEach(([nx, ny, dir], idx) => {
+      const np = 0.55 + 0.45 * Math.sin(t * 3.8 + idx * 1.6);
+      glow(nx, ny, Math.max(14, h * 0.044), `rgba(255, 78, 148, ${(0.36 * np).toFixed(2)})`, 'rgba(168, 25, 92, 0)');
+      const rr = Math.max(6, h * 0.020);
+      ctx.fillStyle = `rgba(255, 180, 220, ${(0.62 * np).toFixed(2)})`;
+      for (let k = 0; k < 3; k++) {
+        const ang = dir * t * 2.4 + (k / 3) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(w * nx + Math.cos(ang) * rr, h * ny + Math.sin(ang) * rr, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Subtle floating golden rune ring sparks above the citadel
     for (let i = 0; i < 6; i++) {
-      const ang = this.time * 1.05 + (i / 6) * Math.PI * 2;
-      ctx.fillStyle = `rgba(255, 246, 200, ${(0.85 * sp).toFixed(2)})`;
-      ctx.beginPath(); ctx.arc(rcx + Math.cos(ang) * rr, rcy + Math.sin(ang) * rr, 1.5, 0, Math.PI * 2); ctx.fill();
+      const ang = t * 0.55 + (i / 6) * Math.PI * 2;
+      ctx.fillStyle = `rgba(255, 236, 148, ${(0.52 + 0.35 * Math.sin(t * 2.5 + i)).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(w * (0.365 + Math.cos(ang) * 0.12), h * (0.088 + Math.sin(ang) * 0.048), 1.5, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // 4. Ranger enchanted cyan arrowhead tiny micro-shimmer (strictly on arrow tip!)
-    const ap = 0.45 + 0.55 * Math.sin(this.time * 4.4);
-    ctx.fillStyle = `rgba(82, 220, 255, ${(0.28 * ap).toFixed(2)})`;
-    ctx.beginPath(); ctx.arc(w * 0.588, h * 0.548, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = `rgba(232, 250, 255, ${(0.68 * ap).toFixed(2)})`;
-    ctx.beginPath(); ctx.arc(w * 0.588, h * 0.548, 1.8, 0, Math.PI * 2); ctx.fill();
-
-    // 5. Colossus chest furnace subtle molten pulse (strictly inside crack)
-    const gp = 0.45 + 0.55 * Math.sin(this.time * 2.2);
-    ctx.fillStyle = `rgba(255, 128, 36, ${(0.18 * gp).toFixed(2)})`;
-    ctx.beginPath(); ctx.ellipse(w * 0.706, h * 0.362, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
-
-    // 6. Orc army road dust specks (bounded strictly on right foreground road!)
+    // Rising embers from Sorceress staff, Orc axe & Necromancer void aura
     for (const m of this.motes) {
-      const t = (this.time * m.spd + m.phase * 0.13) % 1;
-      const fade = Math.sin(t * Math.PI);
-      const px = (m.x0 + m.dx * t) * w;
-      const py = (m.y0 + m.dy * t) * h;
-      ctx.fillStyle = `rgba(245, 214, 138, ${(0.42 * fade).toFixed(2)})`;
-      ctx.beginPath(); ctx.arc(px, py, m.r, 0, Math.PI * 2); ctx.fill();
+      const u = (t * 0.26 + m.phase * 0.17) % 1;
+      const fade = Math.sin(u * Math.PI);
+      if (m.kind === 0) {
+        ctx.fillStyle = `rgba(255, 206, 86, ${(0.5 * fade).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(w * (0.148 + Math.sin(m.phase + u * 4) * 0.018), h * (0.36 - u * 0.12), m.r, 0, Math.PI * 2); ctx.fill();
+      } else if (m.kind === 1) {
+        ctx.fillStyle = `rgba(255, 128, 42, ${(0.48 * fade).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(w * (0.642 + Math.sin(m.phase + u * 3) * 0.015), h * (0.69 - u * 0.11), m.r, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(244, 72, 132, ${(0.46 * fade).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(w * (0.896 + Math.cos(m.phase + u * 4) * 0.045), h * (0.48 - u * 0.10), m.r, 0, Math.PI * 2); ctx.fill();
+      }
     }
     ctx.restore();
   }

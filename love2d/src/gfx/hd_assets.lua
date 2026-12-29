@@ -391,9 +391,6 @@ function M.init_fast()
   if has_love_gfx() then
     if not splash_img then splash_img = load_image_safe("assets/splash_cover.jpg") end
     if not cover_img then cover_img = load_image_safe("assets/cover_art.jpg") end
-    -- Preload opponent sprites immediately so Splash screen frame #1 displays them!
-    if not raw_sprite_cache["assets/gatebreaker.jpg"] then raw_sprite_cache["assets/gatebreaker.jpg"] = load_chroma_sprite("assets/gatebreaker.jpg") or false end
-    if not raw_sprite_cache["assets/orc.jpg"] then raw_sprite_cache["assets/orc.jpg"] = load_chroma_sprite("assets/orc.jpg") or false end
   end
   ensure_queue()
 end
@@ -527,82 +524,128 @@ function M.draw_cover_animated(img, x, y, w, h, time, alpha)
   return true
 end
 
--- Atmospheric splash particles for the NEW frame-1 loading key art
+-- Atmospheric splash particles aligned to the uploaded hero-vs-opponent clash splash_cover.jpg!
 function M.draw_splash_fx(time, x, y, w, h)
   if not has_love_gfx() then return end
   love.graphics.setBlendMode("add")
-  for i = 0, 2 do
-    local bx = x + w * (0.50 + i * 0.16) + math.sin(time * 0.5 + i * 1.7) * w * 0.03
-    love.graphics.setColor(1.0, 0.82, 0.40, 0.07 + 0.03 * math.sin(time * 0.9 + i))
-    love.graphics.polygon("fill", bx - 22, y, bx + 44, y, bx - w * 0.12, y + h * 0.9, bx - w * 0.28, y + h * 0.9)
+  -- Center golden-vs-crimson clash pulse
+  local cx, cy = x + w * 0.50, y + h * 0.515
+  local cp = 0.55 + 0.45 * math.sin(time * 4.2)
+  love.graphics.setColor(1.0, 0.86, 0.48, 0.24 * cp)
+  love.graphics.circle("fill", cx, cy, 26 + 8 * cp)
+  love.graphics.setColor(0.96, 0.26, 0.34, 0.16 * cp)
+  love.graphics.circle("fill", cx + 14, cy - 2, 22 + 6 * cp)
+  -- Castle floating golden rune ring subtle twinkle sparks
+  for i = 0, 7 do
+    local a = time * 0.8 + (i / 8) * math.pi * 2
+    local rx = x + w * (0.375 + math.cos(a) * 0.105)
+    local ry = y + h * (0.105 + math.sin(a) * 0.045)
+    love.graphics.setColor(1.0, 0.94, 0.65, 0.55 + 0.4 * math.sin(time * 3 + i))
+    love.graphics.circle("fill", rx, ry, 1.8)
   end
-  for i = 1, 24 do
+  -- Drifting clash embers
+  for i = 1, 20 do
     local mx = x + ((i * 0.173 + time * (0.01 + (i % 3) * 0.004)) % 1) * w
     local my = y + ((i * 0.291 - time * (0.018 + (i % 4) * 0.005)) % 1) * h
     local tw = 0.45 + 0.55 * math.sin(time * 3.2 + i)
-    love.graphics.setColor(1.0, 0.80, 0.34, 0.65 * tw)
-    love.graphics.circle("fill", mx, my, 1.5 + (i % 3) * 0.7)
+    love.graphics.setColor(i % 2 == 0 and 1.0 or 0.98, i % 2 == 0 and 0.80 or 0.32, i % 2 == 0 and 0.34 or 0.38, 0.60 * tw)
+    love.graphics.circle("fill", mx, my, 1.4 + (i % 3) * 0.6)
   end
   love.graphics.setBlendMode("alpha")
 end
 
--- Subtle individual character alive animations aligned precisely to enhanced cover_art.jpg!
--- (Paladin lion shield breath, Knight sword blade sheen, Sorceress rune arc, Ranger arrow tip, Colossus chest core, Orc road dust)
+-- Subtle INDIVIDUAL character alive animations aligned precisely to ALL 6 characters in the NEW cover_art.jpg!
+-- 1. Sorceress (staff flame + casting hand)   2. Golden Knight (glowing rune sword glint)
+-- 3. Elf Archer (cyan arrow shimmer)          4. Siege Golem (chest furnace + visor + hammer ember)
+-- 5. Orc Raider (molten axe flicker)          6. Shadow Necromancer (twin swirling void orbs)
 local cover_motes = nil
 function M.draw_cover_fx(time, x, y, w, h)
   if not has_love_gfx() then return end
   if not cover_motes then
     cover_motes = {}
-    for i = 1, 14 do
-      cover_motes[i] = {
-        x = 0.72 + ((i * 0.031) % 0.24), y = 0.60 + ((i * 0.043) % 0.16),
-        vx = -0.008 - (i % 3) * 0.003, vy = -0.006 - (i % 2) * 0.004,
-        r = 0.8 + (i % 2) * 0.45, phase = i * 1.1,
-      }
+    for i = 1, 18 do
+      cover_motes[i] = { phase = i * 1.37, r = 1.0 + (i % 2) * 0.6, kind = i % 3 }
     end
   end
   love.graphics.setBlendMode("add")
-  -- 1. Paladin lion shield subtle warm breathing sheen (far left)
-  local pPulse = 0.5 + 0.5 * math.sin(time * 1.9)
-  love.graphics.setColor(1.0, 0.86, 0.44, 0.075 * pPulse)
-  love.graphics.ellipse("fill", x + w * 0.228, y + h * 0.565, w * 0.030, h * 0.055)
-  -- 2. Knight greatsword razor-thin diagonal steel glint (never hits plume!)
-  local kf = (time * 0.36) % 1
-  local kx = x + w * (0.285 + kf * 0.032)
-  local ky = y + h * (0.435 - kf * 0.225)
+
+  -- 1. Sorceress staff tip flame & right casting hand warm golden breath
+  local sp = 0.55 + 0.45 * math.sin(time * 3.6)
+  love.graphics.setColor(1.0, 0.78, 0.32, 0.18 * sp)
+  love.graphics.circle("fill", x + w * 0.148, y + h * 0.355, math.max(12, h * 0.045))
+  love.graphics.setColor(1.0, 0.92, 0.58, 0.42 * sp)
+  love.graphics.circle("fill", x + w * 0.148, y + h * 0.355, math.max(5, h * 0.016))
+  love.graphics.setColor(1.0, 0.82, 0.38, 0.20 * (0.6 + 0.4 * math.sin(time * 2.9 + 1.1)))
+  love.graphics.circle("fill", x + w * 0.036, y + h * 0.562, math.max(7, h * 0.022))
+
+  -- 2. Golden Knight glowing rune sword traveling steel glint
+  local kf = (time * 0.42) % 1
+  local kx = x + w * (0.145 + kf * 0.140)
+  local ky = y + h * (0.680 + kf * 0.098)
   local ka = math.sin(kf * math.pi)
-  love.graphics.setColor(0.88, 0.96, 1.0, 0.55 * ka)
-  love.graphics.setLineWidth(2)
-  love.graphics.line(kx - 4, ky + 6, kx + 4, ky - 6)
-  -- 3. Sorceress hand rotating golden rune arc (tightly on painted circle)
-  local rcx, rcy, rr = x + w * 0.486, y + h * 0.456, math.max(16, h * 0.058)
-  local sp = 0.65 + 0.35 * math.sin(time * 3.4)
-  love.graphics.setColor(1.0, 0.92, 0.46, 0.55 * sp)
-  love.graphics.setLineWidth(1.4)
-  love.graphics.circle("line", rcx, rcy, rr)
-  for i = 0, 5 do
-    local ang = time * 1.05 + (i / 6) * math.pi * 2
-    love.graphics.setColor(1.0, 0.96, 0.78, 0.85 * sp)
-    love.graphics.circle("fill", rcx + math.cos(ang) * rr, rcy + math.sin(ang) * rr, 1.5)
+  love.graphics.setColor(1.0, 0.95, 0.72, 0.78 * ka)
+  love.graphics.setLineWidth(2.4)
+  love.graphics.line(kx - 5, ky + 4, kx + 5, ky - 4)
+  love.graphics.setColor(1.0, 0.82, 0.28, 0.20 * (0.55 + 0.45 * math.sin(time * 3.1)))
+  love.graphics.circle("fill", x + w * 0.215, y + h * 0.730, math.max(12, h * 0.032))
+
+  -- 3. Elf Archer enchanted icy-blue arrowhead shimmer
+  local ap = 0.5 + 0.5 * math.sin(time * 4.5)
+  love.graphics.setColor(0.32, 0.86, 1.0, 0.32 * ap)
+  love.graphics.circle("fill", x + w * 0.295, y + h * 0.484, math.max(6, h * 0.018))
+  love.graphics.setColor(0.92, 0.99, 1.0, 0.80 * ap)
+  love.graphics.circle("fill", x + w * 0.295, y + h * 0.484, math.max(2.2, h * 0.006))
+
+  -- 4. Siege Golem molten furnace chest core + fiery eyes + hammer ember
+  local gp = 0.48 + 0.52 * math.sin(time * 2.3)
+  love.graphics.setColor(1.0, 0.46, 0.12, 0.24 * gp)
+  love.graphics.circle("fill", x + w * 0.753, y + h * 0.402, math.max(12, h * 0.040))
+  love.graphics.setColor(1.0, 0.72, 0.22, 0.36 * gp)
+  love.graphics.circle("fill", x + w * 0.742, y + h * 0.278, math.max(4, h * 0.013))
+  love.graphics.setColor(1.0, 0.52, 0.14, 0.22 * (0.5 + 0.5 * math.sin(time * 2.8 + 0.9)))
+  love.graphics.circle("fill", x + w * 0.840, y + h * 0.118, math.max(9, h * 0.026))
+
+  -- 5. Orc Raider glowing molten battleaxe flicker
+  local op = 0.48 + 0.52 * math.sin(time * 5.2 + 0.4)
+  love.graphics.setColor(1.0, 0.50, 0.14, 0.28 * op)
+  love.graphics.circle("fill", x + w * 0.642, y + h * 0.692, math.max(10, h * 0.032))
+  love.graphics.setColor(1.0, 0.88, 0.40, 0.42 * op)
+  love.graphics.circle("fill", x + w * 0.642, y + h * 0.692, math.max(4, h * 0.012))
+
+  -- 6. Shadow Necromancer twin swirling crimson-violet void orbs
+  for oi, pos in ipairs({ { 0.838, 0.495 }, { 0.955, 0.460 } }) do
+    local ox, oy = x + w * pos[1], y + h * pos[2]
+    local dir = (oi == 1) and 1 or -1
+    local np = 0.55 + 0.45 * math.sin(time * 3.8 + oi * 1.6)
+    love.graphics.setColor(0.95, 0.18, 0.46, 0.24 * np)
+    love.graphics.circle("fill", ox, oy, math.max(9, h * 0.028))
+    love.graphics.setColor(1.0, 0.55, 0.78, 0.55 * np)
+    for k = 0, 2 do
+      local ang = dir * time * 2.4 + (k / 3) * math.pi * 2
+      local rr = math.max(6, h * 0.020)
+      love.graphics.circle("fill", ox + math.cos(ang) * rr, oy + math.sin(ang) * rr, 1.5)
+    end
   end
-  -- 4. Ranger enchanted cyan arrowhead tiny micro-shimmer (tightly on arrow tip!)
-  local ap = 0.45 + 0.55 * math.sin(time * 4.4)
-  love.graphics.setColor(0.32, 0.86, 1.0, 0.28 * ap)
-  love.graphics.circle("fill", x + w * 0.588, y + h * 0.548, 4.5)
-  love.graphics.setColor(0.90, 0.98, 1.0, 0.65 * ap)
-  love.graphics.circle("fill", x + w * 0.588, y + h * 0.548, 1.8)
-  -- 5. Colossus chest furnace subtle molten pulse (strictly inside crack)
-  local gp = 0.45 + 0.55 * math.sin(time * 2.2)
-  love.graphics.setColor(1.0, 0.50, 0.14, 0.16 * gp)
-  love.graphics.ellipse("fill", x + w * 0.706, y + h * 0.362, 11, 7)
-  -- 6. Orc army road dust motes (bounded strictly on right foreground road!)
+
+  -- Subtle drifting castle rune sparks & tiny character embers
+  for i = 0, 5 do
+    local ang = time * 0.55 + (i / 6) * math.pi * 2
+    love.graphics.setColor(1.0, 0.92, 0.58, 0.50 + 0.35 * math.sin(time * 2.5 + i))
+    love.graphics.circle("fill", x + w * (0.365 + math.cos(ang) * 0.12), y + h * (0.088 + math.sin(ang) * 0.048), 1.5)
+  end
   for _, m in ipairs(cover_motes) do
-    local t = (time * (0.18 + (m.phase % 4) * 0.04) + m.phase * 0.13) % 1
+    local t = (time * 0.26 + m.phase * 0.17) % 1
     local fade = math.sin(t * math.pi)
-    local mx = x + (m.x - 0.032 * t) * w
-    local my = y + (m.y - 0.026 * t) * h
-    love.graphics.setColor(0.96, 0.84, 0.54, 0.40 * fade)
-    love.graphics.circle("fill", mx, my, m.r)
+    if m.kind == 0 then
+      love.graphics.setColor(1.0, 0.80, 0.34, 0.48 * fade)
+      love.graphics.circle("fill", x + w * (0.148 + math.sin(m.phase + t * 4) * 0.018), y + h * (0.36 - t * 0.12), m.r)
+    elseif m.kind == 1 then
+      love.graphics.setColor(1.0, 0.48, 0.16, 0.46 * fade)
+      love.graphics.circle("fill", x + w * (0.642 + math.sin(m.phase + t * 3) * 0.015), y + h * (0.69 - t * 0.11), m.r)
+    else
+      love.graphics.setColor(0.95, 0.26, 0.48, 0.44 * fade)
+      love.graphics.circle("fill", x + w * (0.896 + math.cos(m.phase + t * 4) * 0.045), y + h * (0.48 - t * 0.10), m.r)
+    end
   end
   love.graphics.setBlendMode("alpha")
 end

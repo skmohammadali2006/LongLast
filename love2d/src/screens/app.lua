@@ -2159,41 +2159,10 @@ function M.draw(mx, my, fx, fy, fw, fh)
 
   if ctx.screen == "splash" then
     local cov = hd.get_splash() or hd.get_cover()
-    if cov then hd.draw_cover_animated(cov, fx, fy, fw, fh, ctx.bv.time, 0.96); hd.draw_splash_fx(ctx.bv.time, fx, fy, fw, fh)
+    if cov then hd.draw_cover_animated(cov, fx, fy, fw, fh, ctx.bv.time, 1.0); hd.draw_splash_fx(ctx.bv.time, fx, fy, fw, fh)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
-    -- Render Opponent characters (Gatebreaker boss + Orc warrior) facing the 3 heroes on the right ridge!
-    do
-      local gb = hd.get_sprite("gatebreaker")
-      local orc = hd.get_sprite("orc")
-      local bob = math.sin(ctx.bv.time * 2.2) * 3.5
-      local pulse = 0.5 + 0.5 * math.sin(ctx.bv.time * 3.5)
-      if gb then
-        local gh = fh * 0.50
-        local sf = gh / math.max(gb.w, gb.h)
-        local gx = fx + fw * 0.80
-        local gy = fy + fh * 0.64 + bob
-        love.graphics.setBlendMode("add")
-        love.graphics.setColor(0.98, 0.36, 0.12, 0.22 + 0.14 * pulse)
-        love.graphics.circle("fill", gx, gy - gh * 0.1, gh * 0.44)
-        love.graphics.setBlendMode("alpha")
-        love.graphics.setColor(0, 0, 0, 0.36)
-        love.graphics.ellipse("fill", gx, gy + gh * 0.42, gb.w * sf * 0.42, 10)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(gb.img, gb.quad, gx - gb.w * sf / 2, gy - gb.h * sf / 2, 0, sf, sf)
-      end
-      if orc then
-        local oh = fh * 0.31
-        local sf = oh / math.max(orc.w, orc.h)
-        local ox = fx + fw * 0.66
-        local oy = fy + fh * 0.72 - bob * 0.7
-        love.graphics.setColor(0, 0, 0, 0.32)
-        love.graphics.ellipse("fill", ox, oy + oh * 0.44, orc.w * sf * 0.40, 7)
-        love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(orc.img, orc.quad, ox - orc.w * sf / 2, oy - orc.h * sf / 2, 0, sf, sf)
-      end
-    end
-    -- Light warm dusk scrim so yellow-orange LongLast pops cleanly without hiding the art!
-    love.graphics.setColor(0.06, 0.05, 0.08, 0.26); love.graphics.rectangle("fill", fx, fy, fw, fh)
+    -- Light subtle dusk scrim so yellow-orange LongLast pops cleanly without dimming the hero-vs-opponent clash!
+    love.graphics.setColor(0.05, 0.04, 0.07, 0.16); love.graphics.rectangle("fill", fx, fy, fw, fh)
     hd.draw_longlast_logo(0, 96, VW, ctx.bv.time, "splash")
     local prog = hd.get_load_progress()
     ui_w.rect_bevel(VW / 2 - 150, 456, 300, 14, P.plumDark, P.parch, P.parch, P.parch)

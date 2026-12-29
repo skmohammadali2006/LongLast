@@ -1737,10 +1737,6 @@ function render() {
     root.innerHTML = `
       <div class="splash-screen" id="splashSkip">
         <img class="splash-bg" src="assets/splash_cover.jpg" alt="" />
-        <div class="splash-opponents" aria-hidden="true">
-          <img class="splash-opp opp-orc" data-hd-portrait="obsidian_guard" src="${getHdSpriteDataUrl('obsidian_guard')}" alt="" />
-          <img class="splash-opp opp-boss" data-hd-portrait="gatebreaker" src="${getHdSpriteDataUrl('gatebreaker')}" alt="" />
-        </div>
         <div class="splash-inner">
           <div class="splash-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></div>
           <div class="splash-bottom">
