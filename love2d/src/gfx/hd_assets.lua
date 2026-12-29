@@ -250,6 +250,29 @@ function M.draw_longlast_logo(x, y, w, time, style)
   if prev and love.graphics.setFont then love.graphics.setFont(prev) end
 end
 
+-- Faceted glowing Ember diamond crystal icon for the homepage wallet pill
+function M.draw_ember_gem(cx, cy, r, time)
+  local pulse = 0.72 + 0.28 * math.sin((time or 0) * 3.8)
+  love.graphics.setBlendMode("add")
+  love.graphics.setColor(1.0, 0.56, 0.12, 0.28 * pulse)
+  love.graphics.circle("fill", cx, cy, r * 1.65)
+  love.graphics.setBlendMode("alpha")
+  -- Outer deep orange crystal
+  love.graphics.setColor(0.95, 0.36, 0.05, 1)
+  love.graphics.polygon("fill", cx, cy - r * 1.15, cx + r * 0.85, cy, cx, cy + r * 1.15, cx - r * 0.85, cy)
+  -- Bright molten-gold upper facets
+  love.graphics.setColor(1.0, 0.82, 0.26, 1)
+  love.graphics.polygon("fill", cx, cy - r * 1.15, cx + r * 0.85, cy, cx, cy + r * 0.1)
+  love.graphics.setColor(1.0, 0.94, 0.58, 1)
+  love.graphics.polygon("fill", cx, cy - r * 1.15, cx, cy + r * 0.1, cx - r * 0.85, cy)
+  -- Crisp dark outline + inner specular glint
+  love.graphics.setColor(0.16, 0.07, 0.03, 0.9)
+  love.graphics.setLineWidth(1.2)
+  love.graphics.polygon("line", cx, cy - r * 1.15, cx + r * 0.85, cy, cx, cy + r * 1.15, cx - r * 0.85, cy)
+  love.graphics.setColor(1, 1, 0.94, 0.95)
+  love.graphics.circle("fill", cx - r * 0.22, cy - r * 0.38, math.max(1.2, r * 0.20))
+end
+
 -- Ornate metallic Settings gear icon (double bevelled brass-gold ring + crisp 8-tooth gear + luminous hub!)
 function M.draw_gear_icon(cx, cy, r, col)
   local c = col or { 1.0, 0.93, 0.72, 1 }

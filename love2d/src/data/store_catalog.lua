@@ -61,4 +61,21 @@ function M.get_sword(id)
   return M.find("sword_iron")
 end
 
+-- Real-money Currency Packs (Billing Adapter ready; simulated in offline APK builds)
+M.PACKS = {
+  { id = "pack_emb_s",  name = "Spark Pouch",      price = "$0.99", embers = 150,  gems = 0,  coins = 0,  color = { 0.96, 0.62, 0.04 }, desc = "150 Embers for heroes & perks." },
+  { id = "pack_emb_m",  name = "Blaze Chest",      price = "$2.99", embers = 550,  gems = 0,  coins = 0,  color = { 0.98, 0.57, 0.24 }, desc = "550 Embers (+100 bonus)." },
+  { id = "pack_emb_l",  name = "Inferno Vault",    price = "$9.99", embers = 2200, gems = 0,  coins = 0,  color = { 0.98, 0.45, 0.09 }, desc = "2,200 Embers (+700 bonus)." },
+  { id = "pack_gem_s",  name = "Gem Satchel",      price = "$0.99", embers = 0,    gems = 8,  coins = 0,  color = { 0.22, 0.74, 0.97 }, desc = "8 Astral Gems (Evo/Vault)." },
+  { id = "pack_gem_l",  name = "Starlight Coffer", price = "$4.99", embers = 0,    gems = 50, coins = 0,  color = { 0.05, 0.65, 0.91 }, desc = "50 Astral Gems (+25% bonus)." },
+  { id = "pack_coin_s", name = "Valor Purse",      price = "$0.99", embers = 0,    gems = 0,  coins = 12, color = { 0.99, 0.88, 0.28 }, desc = "12 Valor Coins (Heal/Tonic)." },
+  { id = "pack_coin_l", name = "Warlord Treasury", price = "$4.99", embers = 0,    gems = 0,  coins = 75, color = { 0.92, 0.70, 0.03 }, desc = "75 Valor Coins (+25% bonus)." },
+  { id = "pack_royal",  name = "Royal Forge Box",  price = "$6.99", embers = 900,  gems = 25, coins = 35, color = { 0.75, 0.52, 0.99 }, desc = "900 Emb + 25 Gems + 35 Coins." },
+}
+
+function M.find_pack(id)
+  for _, p in ipairs(M.PACKS) do if p.id == id then return p end end
+  return nil
+end
+
 return M

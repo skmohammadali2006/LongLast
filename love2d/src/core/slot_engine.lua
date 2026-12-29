@@ -27,7 +27,12 @@ function M.get_pool(slot, opts)
   for _, id in ipairs(items.SYMBOL_ORDER) do
     local sym = items.SYMBOLS[id]
     local w = sym.weight
-    if slot.overclockActive then w = w + (sym.overclockBonus or 0) end
+    if slot.overclockActive then
+      if sym.id == "wild" then w = w * 2.0
+      elseif sym.id == "treasure" then w = w * 1.45
+      elseif sym.id == "arcanist" then w = w * 1.35
+      else w = w + (sym.overclockBonus or 0) end
+    end
     if has_lucky then
       if sym.id == "wild" then w = w + 4 end
       if sym.id == "slag" then w = w - 3 end
@@ -139,24 +144,43 @@ function M.reroll_column(slot, col, rng, opts)
   if changed == 0 then return { ok = false, reason = "Column is fully locked." } end
   local eval = payline.evaluate_grid(slot.grid, opts)
   slot.lastEvaluation = eval
-  return { ok = true, evaluation = eval }
+  local fdelta = 0
+  if slot.fortuneCharge < M.FORTUNE_THRESHOLD then
+    local add = opts and opts.hasLuckyGear and 14 or 10
+    local before = slot.fortuneCharge
+    slot.fortuneCharge = math.min(M.FORTUNE_THRESHOLD, before + add)
+    fdelta = slot.fortuneCharge - before
+  end
+  return { ok = true, evaluation = eval, changed = changed, fortuneDelta = fdelta }
 end
 
--- Shift a column downward by 1 cell (wraps bottom -> top)
+-- Shift unlocked cells in a column downward by 1 slot (wraps bottom -> top); locked cells stay pinned!
 function M.nudge_column(slot, cell_idx, opts)
   if cell_idx < 1 or cell_idx > 9 then return { ok = false, reason = "Invalid cell." } end
   local col = ((cell_idx - 1) % 3) + 1
-  local i1, i2, i3 = col, col + 3, col + 6
-  if slot.locks[i1] or slot.locks[i2] or slot.locks[i3] then
-    return { ok = false, reason = "Unlock column before nudging." }
+  local idxs = {}
+  for r = 0, 2 do
+    local idx = r * 3 + col
+    if not slot.locks[idx] then idxs[#idxs + 1] = idx end
   end
-  local top = slot.grid[i3]
-  slot.grid[i3] = slot.grid[i2]
-  slot.grid[i2] = slot.grid[i1]
-  slot.grid[i1] = top
+  if #idxs < 2 then
+    return { ok = false, reason = "Need 2+ unlocked cells in column to nudge." }
+  end
+  local last = slot.grid[idxs[#idxs]]
+  for k = #idxs, 2, -1 do
+    slot.grid[idxs[k]] = slot.grid[idxs[k - 1]]
+  end
+  slot.grid[idxs[1]] = last
   local eval = payline.evaluate_grid(slot.grid, opts)
   slot.lastEvaluation = eval
-  return { ok = true, col = col, evaluation = eval }
+  local fdelta = 0
+  if slot.fortuneCharge < M.FORTUNE_THRESHOLD then
+    local add = opts and opts.hasLuckyGear and 9 or 6
+    local before = slot.fortuneCharge
+    slot.fortuneCharge = math.min(M.FORTUNE_THRESHOLD, before + add)
+    fdelta = slot.fortuneCharge - before
+  end
+  return { ok = true, col = col, evaluation = eval, fortuneDelta = fdelta }
 end
 
 -- Rotate a 2x2 sub-block clockwise (top-left in {1,2,4,5})
@@ -174,7 +198,14 @@ function M.rotate_2x2(slot, tl, opts)
   slot.grid[a] = tmp
   local eval = payline.evaluate_grid(slot.grid, opts)
   slot.lastEvaluation = eval
-  return { ok = true, evaluation = eval }
+  local fdelta = 0
+  if slot.fortuneCharge < M.FORTUNE_THRESHOLD then
+    local add = opts and opts.hasLuckyGear and 9 or 6
+    local before = slot.fortuneCharge
+    slot.fortuneCharge = math.min(M.FORTUNE_THRESHOLD, before + add)
+    fdelta = slot.fortuneCharge - before
+  end
+  return { ok = true, evaluation = eval, fortuneDelta = fdelta }
 end
 
 function M.convert_to_wild(slot, idx, opts)

@@ -242,6 +242,9 @@ function defaultAccount(username, isGuest = false) {
     ownedItems: ['theme_plum', 'sword_iron', ...FREE_EMOTE_IDS],
     equippedTheme: 'theme_plum',
     equippedSword: 'sword_iron',
+    bankedGems: 0,
+    bankedCoins: 0,
+    purchaseHistory: [],
     stats: { runs: 0, wins: 0, bestWave: 0 },
   };
 }
@@ -262,6 +265,9 @@ function hydrateAccount(acc) {
     embers: Math.max(0, Math.floor(Number.isFinite(Number(acc.embers)) ? Number(acc.embers) : base.embers)),
     ownedItems: Array.isArray(acc.ownedItems) ? Array.from(new Set(['sword_iron', 'theme_plum', ...acc.ownedItems.filter((x) => typeof x === 'string')])) : base.ownedItems,
     equippedSword: (typeof acc.equippedSword === 'string' && STORE_ITEMS.some((x) => x.id === acc.equippedSword && x.type === 'sword')) ? acc.equippedSword : 'sword_iron',
+    bankedGems: Math.max(0, Math.floor(Number(acc.bankedGems) || 0)),
+    bankedCoins: Math.max(0, Math.floor(Number(acc.bankedCoins) || 0)),
+    purchaseHistory: Array.isArray(acc.purchaseHistory) ? acc.purchaseHistory.slice(0, 40) : [],
     prefs: { ...DEFAULT_PREFS, ...(acc.prefs && typeof acc.prefs === 'object' ? acc.prefs : {}) },
     stats: { runs: 0, wins: 0, bestWave: 0, ...(acc.stats && typeof acc.stats === 'object' ? acc.stats : {}) },
   };
@@ -523,6 +529,45 @@ export function signOutToGuest(customStore = null) {
   const store = getStore(customStore);
   try { store?.setItem(ACTIVE_KEY, 'guest'); } catch { /* ignore */ }
   return getActiveAccount(customStore);
+}
+
+export const CURRENCY_PACKS = [
+  { id: 'pack_emb_s',  kind: 'embers', name: 'Spark Pouch',     price: '$0.99', embers: 150,  gems: 0,  coins: 0,  tag: 'STARTER',  accent: '#f59e0b', desc: '150 Embers for heroes, swords & perks.' },
+  { id: 'pack_emb_m',  kind: 'embers', name: 'Blaze Chest',     price: '$2.99', embers: 550,  gems: 0,  coins: 0,  tag: 'POPULAR',  accent: '#fb923c', desc: '550 Embers (+100 bonus Embers).' },
+  { id: 'pack_emb_l',  kind: 'embers', name: 'Inferno Vault',   price: '$9.99', embers: 2200, gems: 0,  coins: 0,  tag: 'BEST VALUE', accent: '#f97316', desc: '2,200 Embers (+700 bonus Embers).' },
+  { id: 'pack_gem_s',  kind: 'gems',   name: 'Gem Satchel',     price: '$0.99', embers: 0,    gems: 8,  coins: 0,  tag: 'ASTRAL',   accent: '#38bdf8', desc: '8 Astral Gems for Evo Boost & Vault.' },
+  { id: 'pack_gem_l',  kind: 'gems',   name: 'Starlight Coffer',price: '$4.99', embers: 0,    gems: 50, coins: 0,  tag: '+25%',     accent: '#0ea5e9', desc: '50 Astral Gems for rapid evolutions.' },
+  { id: 'pack_coin_s', kind: 'coins',  name: 'Valor Purse',     price: '$0.99', embers: 0,    gems: 0,  coins: 12, tag: 'VALOR',    accent: '#fde047', desc: '12 Valor Coins for Heals & Tonics.' },
+  { id: 'pack_coin_l', kind: 'coins',  name: 'Warlord Treasury',price: '$4.99', embers: 0,    gems: 0,  coins: 75, tag: '+25%',     accent: '#eab308', desc: '75 Valor Coins for Army Cap & buffs.' },
+  { id: 'pack_royal',  kind: 'bundle', name: 'Royal Forge Box', price: '$6.99', embers: 900,  gems: 25, coins: 35, tag: 'MEGA BOX', accent: '#c084fc', desc: '900 Embers + 25 Gems + 35 Valor Coins!' },
+];
+
+/**
+ * Billing adapter entrypoint (simulated locally in offline/GitHub preview builds;
+ * swap implementation for Google Play Billing / App Store IAP receipt verification in prod).
+ */
+export function purchaseCurrencyPack(account, packId, activeRunEconomy = null, customStore = null) {
+  const pack = CURRENCY_PACKS.find((p) => p.id === packId);
+  if (!pack || !account) return { ok: false, reason: 'Pack not found.' };
+  const emb = Math.max(0, Math.floor(Number(pack.embers) || 0));
+  const gems = Math.max(0, Math.floor(Number(pack.gems) || 0));
+  const coins = Math.max(0, Math.floor(Number(pack.coins) || 0));
+  account.embers = Math.max(0, Math.floor(Number(account.embers) || 0)) + emb;
+  if (activeRunEconomy) {
+    if (gems) activeRunEconomy.gems = Math.max(0, Math.floor(Number(activeRunEconomy.gems) || 0)) + gems;
+    if (coins) activeRunEconomy.coins = Math.max(0, Math.floor(Number(activeRunEconomy.coins) || 0)) + coins;
+  } else {
+    account.bankedGems = Math.max(0, Math.floor(Number(account.bankedGems) || 0)) + gems;
+    account.bankedCoins = Math.max(0, Math.floor(Number(account.bankedCoins) || 0)) + coins;
+  }
+  if (!Array.isArray(account.purchaseHistory)) account.purchaseHistory = [];
+  account.purchaseHistory.unshift({
+    id: pack.id, name: pack.name, price: pack.price, at: new Date().toISOString().slice(0, 10),
+    embers: emb, gems, coins, mode: 'simulated_iap',
+  });
+  if (account.purchaseHistory.length > 40) account.purchaseHistory.length = 40;
+  saveAccount(account, customStore);
+  return { ok: true, pack, deliveredToRun: Boolean(activeRunEconomy && (gems || coins)) };
 }
 
 export function buyStoreItem(account, itemId, customStore = null) {

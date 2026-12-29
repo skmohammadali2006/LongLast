@@ -33,7 +33,7 @@ import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, b
 import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js';
 import {
   getActiveAccount, saveAccount, signUp, signIn, signOutToGuest,
-  grantXp, xpForNextLevel, buyStoreItem, STORE_ITEMS,
+  grantXp, xpForNextLevel, buyStoreItem, purchaseCurrencyPack, STORE_ITEMS, CURRENCY_PACKS,
   AVATAR_CHOICES, FRAME_COLORS, TITLE_BADGES, listAccounts, switchAccount, renameAccount,
   updateAccountProfile, changeAccountPassword,
   loadBattleReports, saveBattleReport, clearBattleReports,
@@ -109,6 +109,20 @@ function pickTrayIcon(kind, id) {
 let state = null;
 let meta = loadMeta();
 let account = getActiveAccount();
+if (!Array.isArray(meta.unlocks)) meta.unlocks = [];
+{
+  const syncedEmb = Math.max(0, Math.floor(Number(meta.embers) || 0), Math.floor(Number(account?.embers) || 0));
+  meta.embers = syncedEmb;
+  if (account) account.embers = syncedEmb;
+  saveMeta(meta);
+  if (account) saveAccount(account);
+}
+const reconcileEmbers = () => {
+  const n = Math.max(0, Math.floor(Number(meta.embers) || 0), Math.floor(Number(account?.embers) || 0));
+  meta.embers = n;
+  if (account) account.embers = n;
+  return n;
+};
 let screen = 'splash'; // 'splash' | 'menu' | 'prep' | 'combat' | 'reward' | 'results'
 let authTab = 'signin';
 let modal = null;
@@ -270,6 +284,13 @@ function newRun(seed, commanderId = menuCommanderId, mode = menuMode) {
   eco.wildTokens = cmd.startingWildTokens + (meta.unlocks?.includes('stage_frostveil') ? 1 : 0);
   eco.spinCost = cmd.spinCost;
   eco.colRerollCost = cmd.colRerollCost;
+  if (account && (account.bankedGems > 0 || account.bankedCoins > 0)) {
+    eco.gems = (eco.gems || 0) + Math.floor(account.bankedGems || 0);
+    eco.coins = (eco.coins || 0) + Math.floor(account.bankedCoins || 0);
+    account.bankedGems = 0;
+    account.bankedCoins = 0;
+    saveAccount(account);
+  }
 
   const cores = [];
   const relics = [...(cmd.startingRelics || [])];
@@ -678,6 +699,9 @@ function handleColReroll(colIdx) {
   if (screen !== 'prep') { showToast('Cannot reroll during combat.'); return; }
   if (slotRenderer?.spinning) return;
   wildConvertMode = false;
+  nudgeMode = false;
+  rotateMode = false;
+  absorbMode = false;
   const paid = spendColReroll(state.economy);
   if (!paid.ok) { showToast(paid.reason); return; }
   const rngSvc = getRng();
@@ -689,7 +713,10 @@ function handleColReroll(colIdx) {
     return;
   }
   audio.spin();
-  if (res.fortuneDelta > 0) showToast(`Fortune +${res.fortuneDelta}% (${state.slot.fortuneCharge}%)`, 1100);
+  if (slotRenderer) slotRenderer.triggerMatchSparks([colIdx, colIdx + 3, colIdx + 6]);
+  if (!res.evaluation.wins.length) {
+    showToast(`Col ${colIdx + 1} rerolled${res.fortuneDelta > 0 ? ` · Fortune +${res.fortuneDelta}%` : ''}`, 1300);
+  }
   resolveSpinEvaluation(res.evaluation, `Col ${colIdx + 1}`, slotRng);
   syncRng(rngSvc);
   persist();
@@ -754,11 +781,11 @@ function handleToggleOverclock() {
   if (screen !== 'prep' || slotRenderer?.spinning) return;
   state.slot.overclockActive = !state.slot.overclockActive;
   if (state.slot.overclockActive) {
-    state.economy.overclockDebt = Math.min(0.45, state.economy.overclockDebt + 0.18);
-    showToast('Overclock ON (+odds, +18% foe power)');
+    state.economy.overclockDebt = Math.min(0.45, Number((state.economy.overclockDebt + 0.18).toFixed(2)));
+    showToast('Boost ON! 2× Wild · +45% Coin odds (+18% foe debt)');
   } else {
-    state.economy.overclockDebt = Math.max(0, state.economy.overclockDebt - 0.18);
-    showToast('Overclock OFF');
+    state.economy.overclockDebt = Math.max(0, Number((state.economy.overclockDebt - 0.18).toFixed(2)));
+    showToast('Boost OFF — standard reel odds.');
   }
   audio.click();
   persist();
@@ -1620,7 +1647,7 @@ function startLoop() {
     if (slotRenderer && state && screen !== 'menu' && screen !== 'results') {
       if (!paused) slotRenderer.update(dt);
       const lf = state.slot.locks.filter(Boolean).length * getCommander().lockCost;
-      slotRenderer.render(state.slot, wildConvertMode, String(state.economy.spinCost + lf));
+      slotRenderer.render(state.slot, wildConvertMode, String(state.economy.spinCost + lf), { nudge: nudgeMode, rotate: rotateMode });
     }
 
     mainRaf = requestAnimationFrame(tick);
@@ -1684,7 +1711,16 @@ function render() {
         <div class="title-top-bar">
           <button id="btnAccount" class="title-chip-btn title-icon-btn" style="border-color:${frameHex};box-shadow:0 0 8px ${frameHex}66;" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;border-color:${frameHex};" ${hdImgAttr(account.avatar || 'vanguard')} alt="Account" /></button>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button id="btnEmbersPill" class="title-chip-btn title-embers-btn" aria-label="Embers Wallet" title="Embers Details">${meta.embers || 0}◆</button>
+            <button id="btnEmbersPill" class="title-chip-btn title-embers-btn" aria-label="Embers Wallet" title="Embers Wallet & Store">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <defs><linearGradient id="embGemG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff4b8"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs>
+                <polygon points="12,1.5 21,12 12,22.5 3,12" fill="url(#embGemG)" stroke="#451a03" stroke-width="1.6" stroke-linejoin="round"/>
+                <polygon points="12,1.5 12,12 3,12" fill="rgba(255,255,255,0.42)"/>
+                <circle cx="9.6" cy="8.2" r="1.4" fill="#fff"/>
+              </svg>
+              <span>${meta.embers || 0}</span>
+              <span class="emb-plus">+</span>
+            </button>
             <button id="btnSettings" class="title-chip-btn title-icon-btn title-settings-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4" fill="rgba(255,226,138,0.22)"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
           </div>
         </div>
@@ -2083,6 +2119,7 @@ function refreshUI() {
       <div class="crank-row">
         ${[0, 1, 2].map((c) => `<button class="btn-xs" data-rr="${c}" ${screen !== 'prep' || slotRenderer?.spinning ? 'disabled' : ''}>C${c + 1}·${state.economy.rerolls > 0 ? '1R' : state.economy.colRerollCost + 'g'}</button>`).join('')}
       </div>
+      ${(nudgeMode || rotateMode || wildConvertMode) ? `<div class="slot-mode-banner">${nudgeMode ? 'Tap any reel column to NUDGE' : rotateMode ? 'Tap any reel cell to ROTATE 2×2' : 'Tap any reel cell to turn WILD'} · <span style="cursor:pointer;text-decoration:underline;" id="btnCancelSlotMode">Cancel</span></div>` : ''}
     </div>
     <div class="wood-shelf-wrap">
       <div class="artifact-prog">
@@ -2107,22 +2144,29 @@ function refreshUI() {
   });
   sc.querySelector('#btnSpin').onclick = handleSpin;
   sc.querySelector('#btnFight').onclick = startCombat;
+  const csm = sc.querySelector('#btnCancelSlotMode');
+  if (csm) csm.onclick = () => { nudgeMode = false; rotateMode = false; wildConvertMode = false; audio.click(); refreshUI(); };
   sc.querySelector('#btnNudge').onclick = () => {
     nudgeMode = !nudgeMode; rotateMode = false; wildConvertMode = false; absorbMode = false;
+    audio.click();
+    showToast(nudgeMode ? 'Tap a reel column (or ▼ arrow) to Nudge!' : 'Nudge cancelled.', 1500);
     refreshUI();
   };
   sc.querySelector('#btnRot').onclick = () => {
     rotateMode = !rotateMode; nudgeMode = false; wildConvertMode = false; absorbMode = false;
+    audio.click();
+    showToast(rotateMode ? 'Tap any reel cell to Rotate its 2×2 block!' : 'Rotate cancelled.', 1500);
     refreshUI();
   };
   sc.querySelector('#btnOC').onclick = handleToggleOverclock;
   sc.querySelector('#btnWild').onclick = () => {
-    wildConvertMode = !wildConvertMode;
-    absorbMode = false;
+    wildConvertMode = !wildConvertMode; nudgeMode = false; rotateMode = false; absorbMode = false;
+    audio.click();
+    showToast(wildConvertMode ? 'Tap any non-Wild reel cell to convert!' : 'Wild cancelled.', 1500);
     refreshUI();
   };
-  sc.querySelector('#btnDebt').onclick = () => openModal('debt');
-  sc.querySelector('#btnDestiny').onclick = () => openModal('destiny');
+  sc.querySelector('#btnDebt').onclick = () => { audio.click(); openModal('debt'); };
+  sc.querySelector('#btnDestiny').onclick = () => { audio.click(); openModal('destiny'); };
 
   // Big chunky square pixel Army Tiles tucked right beneath the parchment battlefield!
   const ath = document.getElementById('armyTileHost');
@@ -3051,6 +3095,7 @@ function renderModal() {
     const clrBtn = host.querySelector('#btnClearReports');
     if (clrBtn) clrBtn.onclick = () => { clearBattleReports(account.id); expandedReportId = null; audio.click(); showToast('Battle reports cleared.'); renderModal(); };
   } else if (modal.type === 'store') {
+    reconcileEmbers();
     const heroes = STORE_ITEMS.filter((x) => x.type === 'character');
     const swords = STORE_ITEMS.filter((x) => x.type === 'sword');
     const emotes = STORE_ITEMS.filter((x) => x.type === 'emote');
@@ -3058,9 +3103,17 @@ function renderModal() {
     const canDeploy = Boolean(state && screen === 'prep');
     const deployedList = state?.deployedStoreHeroes || [];
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:680px;">
-      <h2>Store · Heroes, Swords, Emotes &amp; Themes</h2>
-      <p class="muted">Balance: <b style="color:#a67119;">${meta.embers || 0}◆</b> · Unlock with earned Embers (zero real money).</p>
-      <div class="muted" style="font-weight:900;margin:6px 0 4px;">Collectible Characters (${heroes.length})</div>
+      <h2>Store · Packs, Heroes, Swords &amp; Themes</h2>
+      <p class="muted">Balance: <b style="color:#a67119;">${meta.embers || 0}◆</b> · Banked: <b>💎${account.bankedGems || 0}</b> · <b>🪙${account.bankedCoins || 0}</b></p>
+      <div class="muted" style="font-weight:900;margin:6px 0 4px;">Currency Packs · Embers, Gems &amp; Valor Coins (Real-Money Checkout)</div>
+      <div class="choice-grid">${CURRENCY_PACKS.map((pk) => `
+        <div class="choice-card" data-pack="${pk.id}" style="align-items:center;text-align:center;border-color:${safeColor(pk.accent)};">
+          <div style="font-size:9px;font-weight:900;color:${safeColor(pk.accent)};letter-spacing:0.6px;">${esc(pk.tag)}</div>
+          <div class="choice-name">${esc(pk.name)}</div>
+          <div class="choice-desc">${esc(pk.desc)}</div>
+          <button class="btn-xs btn-spin" data-buy-pack="${pk.id}" style="margin-top:4px;padding:3px 10px;">${esc(pk.price)}</button>
+        </div>`).join('')}</div>
+      <div class="muted" style="font-weight:900;margin:10px 0 4px;">Collectible Characters (${heroes.length})</div>
       <div class="choice-grid">${heroes.map((item) => {
         const owned = account.ownedItems?.includes(item.id);
         const deployed = deployedList.includes(item.id);
@@ -3108,6 +3161,16 @@ function renderModal() {
       }).join('')}</div>
       <div class="modal-btns"><button id="mClose" class="btn-spin">Done</button></div>
     </div></div>`;
+    host.querySelectorAll('[data-buy-pack]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const pk = CURRENCY_PACKS.find((p) => p.id === btn.getAttribute('data-buy-pack'));
+        if (!pk) return;
+        audio.click();
+        modal = { type: 'pack_checkout', packId: pk.id };
+        renderModal();
+      };
+    });
     host.querySelectorAll('[data-deploy]').forEach((btn) => {
       btn.onclick = (e) => {
         e.stopPropagation();
@@ -3379,7 +3442,36 @@ function renderModal() {
         renderModal();
       };
     }
+  } else if (modal.type === 'pack_checkout') {
+    const pk = CURRENCY_PACKS.find((p) => p.id === modal.packId);
+    if (!pk) { modal = { type: 'store' }; renderModal(); return; }
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:420px;text-align:center;">
+      <h2 style="margin-bottom:6px;">Store Checkout</h2>
+      <div style="background:rgba(12,18,30,0.88);border:2px solid ${safeColor(pk.accent)};padding:12px;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:900;color:#fff4c2;">${esc(pk.name)}</div>
+        <div style="font-size:11px;color:#cbd5e1;margin:4px 0;">${esc(pk.desc)}</div>
+        <div style="font-size:20px;font-weight:900;color:${safeColor(pk.accent)};">${esc(pk.price)}</div>
+      </div>
+      <p class="muted" style="font-size:9.5px;margin:0 0 10px;">Billing Adapter Ready (Google Play / App Store). Offline preview simulates checkout without charging any card.</p>
+      <div class="modal-btns" style="justify-content:center;">
+        <button id="btnPackCancel" class="btn-parch">Back</button>
+        <button id="btnPackConfirm" class="btn-spin">Confirm · ${esc(pk.price)}</button>
+      </div>
+    </div></div>`;
+    host.querySelector('#btnPackCancel').onclick = () => { audio.click(); modal = { type: 'store' }; renderModal(); };
+    host.querySelector('#btnPackConfirm').onclick = () => {
+      const res = purchaseCurrencyPack(account, pk.id, state?.economy || null);
+      if (!res.ok) { showToast(res.reason); return; }
+      syncEmbersTo(account.embers);
+      audio.jackpot();
+      showToast(`Received ${pk.name}!${res.deliveredToRun ? ' Added to run!' : (pk.gems || pk.coins ? ' Banked for next run!' : '')}`, 2400);
+      modal = { type: 'store' };
+      renderModal();
+      refreshUI();
+    };
   } else if (modal.type === 'meta_tree') {
+    reconcileEmbers();
+    if (!Array.isArray(meta.unlocks)) meta.unlocks = [];
     const iconFor = {
       start_gold: ICO.coin, start_essence: ICO.gem, shop_slot: ICO.scroll, lucky_dividend: ICO.coin,
       combat_might: ICO.sword, combat_iron: ICO.shield, combat_crit: ICO.flame, combat_surge: ICO.wild,
@@ -3424,7 +3516,7 @@ function renderModal() {
           <div style="font-size:10px;color:${isOwned ? '#4ade80' : reqMet ? '#f6cf5e' : '#94a3b8'};">${isOwned ? '✓ LEARNED (ACTIVE)' : reqMet ? 'AVAILABLE TO UNLOCK' : `REQ: ${META_UPGRADES.find((x) => x.id === curDef.req)?.name || ''}`}</div>
           <div style="font-size:11.5px;color:#e2e8f0;line-height:1.45;">${curDef.desc}</div>
           <div class="sk-bonus-pill">${curDef.bonusShort}</div>
-          <button id="btnBuyNode" class="${isOwned ? 'btn-parch' : 'btn-spin'}" style="margin-top:auto;" ${isOwned || !reqMet || (meta.embers || 0) < curDef.cost ? 'disabled' : ''}>${isOwned ? 'ACTIVE' : `UNLOCK · ${curDef.cost}◆`}</button>
+          <button id="btnBuyNode" class="${isOwned ? 'btn-parch' : (reqMet && (meta.embers || 0) >= curDef.cost ? 'btn-spin' : 'btn-parch')}" style="margin-top:auto;${!isOwned && (!reqMet || (meta.embers || 0) < curDef.cost) ? 'opacity:0.78;' : ''}">${isOwned ? 'ACTIVE' : !reqMet ? `REQ: ${META_UPGRADES.find((x) => x.id === curDef.req)?.name || ''}` : `UNLOCK · ${curDef.cost}◆`}</button>
         </div>
       </div>
       <div class="sk-summary">
@@ -3441,7 +3533,19 @@ function renderModal() {
       el.onclick = () => { selectedMetaNode = el.getAttribute('data-sk'); audio.click(); renderModal(); };
     });
     host.querySelector('#btnBuyNode').onclick = () => {
-      if (isOwned || !reqMet || (meta.embers || 0) < curDef.cost) return;
+      reconcileEmbers();
+      if (isOwned) { showToast(`${curDef.name} is already learned & active!`); return; }
+      if (!reqMet) {
+        const pName = META_UPGRADES.find((x) => x.id === curDef.req)?.name || 'previous perk';
+        showToast(`Unlock "${pName}" first!`);
+        audio.click();
+        return;
+      }
+      if ((meta.embers || 0) < curDef.cost) {
+        showToast(`Need ${curDef.cost} Embers (have ${meta.embers || 0}◆).`);
+        audio.click();
+        return;
+      }
       syncEmbersTo(Math.max(0, (meta.embers || 0) - curDef.cost));
       meta.unlocks = [...unlocked, curDef.id];
       if (state) {

@@ -195,9 +195,12 @@ export class SlotRenderer {
     });
   }
 
-  render(slotState, wildConvertMode = false, spinCostLabel = '22') {
+  render(slotState, wildConvertMode = false, spinCostLabel = '22', modes = null) {
     const ctx = this.ctx;
     const L = this.getLayout();
+    const isWild = typeof wildConvertMode === 'object' && wildConvertMode !== null ? Boolean(wildConvertMode.wild) : Boolean(wildConvertMode);
+    const isNudge = Boolean(modes?.nudge || (typeof wildConvertMode === 'object' && wildConvertMode?.nudge));
+    const isRotate = Boolean(modes?.rotate || (typeof wildConvertMode === 'object' && wildConvertMode?.rotate));
     ctx.clearRect(0, 0, this.width, this.height);
 
     // Hanging chains/straps at top (scaled cleanly inside frameY!)
@@ -314,8 +317,16 @@ export class SlotRenderer {
       }
       ctx.restore();
 
-      if (wildConvertMode && symId !== 'wild') {
-        ctx.strokeStyle = '#9e52e0';
+      if (isWild && symId !== 'wild') {
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(Math.round(cr.x + 2), Math.round(cr.y + 2), Math.round(cr.w - 4), Math.round(cr.h - 4));
+      } else if (isNudge && !locked) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(Math.round(cr.x + 2), Math.round(cr.y + 2), Math.round(cr.w - 4), Math.round(cr.h - 4));
+      } else if (isRotate && !locked) {
+        ctx.strokeStyle = '#f6cf5e';
         ctx.lineWidth = 2;
         ctx.strokeRect(Math.round(cr.x + 2), Math.round(cr.y + 2), Math.round(cr.w - 4), Math.round(cr.h - 4));
       }
@@ -330,12 +341,12 @@ export class SlotRenderer {
       const ay = Math.round(L.arrowY);
       const aw = Math.round(L.colW);
       const ah = Math.round(L.arrowH);
-      ctx.fillStyle = isFlash ? '#dda232' : '#1b263b';
+      ctx.fillStyle = isFlash ? '#dda232' : isNudge ? '#0c4a6e' : '#1b263b';
       ctx.fillRect(ax, ay, aw, ah);
-      ctx.strokeStyle = '#946818';
+      ctx.strokeStyle = isNudge ? '#7dd3fc' : '#946818';
       ctx.lineWidth = 2;
       ctx.strokeRect(ax, ay, aw, ah);
-      ctx.fillStyle = isFlash ? '#1e181b' : '#e6b84c';
+      ctx.fillStyle = isFlash ? '#1e181b' : isNudge ? '#e0f2fe' : '#e6b84c';
       ctx.beginPath();
       ctx.moveTo(ax + aw / 2 - 7, ay + 6);
       ctx.lineTo(ax + aw / 2 + 7, ay + 6);

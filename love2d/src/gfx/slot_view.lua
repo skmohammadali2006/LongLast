@@ -75,10 +75,12 @@ function M.update(sv, dt)
   sv.sparks = keep
 end
 
-function M.draw(sv, ui, slot, x, y, w, h, cost_label, wild_mode, callbacks)
+function M.draw(sv, ui, slot, x, y, w, h, cost_label, wild_mode, callbacks, modes)
   local body_w = w - 26
   local body_y = y + 20
   local body_h = h - 22
+  local is_nudge = modes and modes.nudge
+  local is_rotate = modes and modes.rotate
 
   -- Hanging straps
   love.graphics.setColor(0.42, 0.35, 0.39, 1)
@@ -165,7 +167,15 @@ function M.draw(sv, ui, slot, x, y, w, h, cost_label, wild_mode, callbacks)
     end
 
     if wild_mode and sym_id ~= "wild" then
-      love.graphics.setColor(P.violet)
+      love.graphics.setColor(0.75, 0.52, 0.99)
+      love.graphics.setLineWidth(2.5)
+      love.graphics.rectangle("line", cx + 2, cy + 2, col_w - 4, cell_h - 4)
+    elseif is_nudge and not locked then
+      love.graphics.setColor(0.22, 0.74, 0.97)
+      love.graphics.setLineWidth(2)
+      love.graphics.rectangle("line", cx + 2, cy + 2, col_w - 4, cell_h - 4)
+    elseif is_rotate and not locked then
+      love.graphics.setColor(P.gold)
       love.graphics.setLineWidth(2)
       love.graphics.rectangle("line", cx + 2, cy + 2, col_w - 4, cell_h - 4)
     end
@@ -181,9 +191,9 @@ function M.draw(sv, ui, slot, x, y, w, h, cost_label, wild_mode, callbacks)
   local ay = win_y + win_h + 6
   for c = 0, 2 do
     local ax = win_x + c * (col_w + gap)
-    love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", ax - 1, ay - 1, col_w + 2, 22)
-    love.graphics.setColor(0.20, 0.16, 0.20, 1); love.graphics.rectangle("fill", ax, ay, col_w, 20)
-    love.graphics.setColor(sv.flashTimer > 0 and P.gold or { 0.56, 0.48, 0.52, 1 })
+    love.graphics.setColor(is_nudge and { 0.22, 0.74, 0.97, 1 } or P.plumDark); love.graphics.rectangle("fill", ax - 1, ay - 1, col_w + 2, 22)
+    love.graphics.setColor(is_nudge and { 0.05, 0.28, 0.44, 1 } or { 0.20, 0.16, 0.20, 1 }); love.graphics.rectangle("fill", ax, ay, col_w, 20)
+    love.graphics.setColor(sv.flashTimer > 0 and P.gold or is_nudge and { 0.88, 0.96, 1.0, 1 } or { 0.56, 0.48, 0.52, 1 })
     love.graphics.polygon("fill", ax + col_w / 2 - 7, ay + 6, ax + col_w / 2 + 7, ay + 6, ax + col_w / 2, ay + 15)
     local col_idx = c + 1
     ui.hits[#ui.hits + 1] = { id = "nudge_" .. col_idx, x = ax, y = ay, w = col_w, h = 20, fn = function() callbacks.onNudge(col_idx) end }

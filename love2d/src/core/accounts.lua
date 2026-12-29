@@ -103,6 +103,9 @@ local function default_account(name, is_guest)
     ownedItems = owned,
     equippedTheme = "theme_plum",
     equippedSword = "sword_iron",
+    bankedGems = 0,
+    bankedCoins = 0,
+    purchaseHistory = {},
     stats = { runs = 0, wins = 0, bestWave = 0 },
   }
 end
@@ -268,6 +271,24 @@ end
 function M.owns(acc, item_id)
   for _, id in ipairs(acc.ownedItems or {}) do if id == item_id then return true end end
   return false
+end
+
+function M.buy_pack(acc, pack_id, active_eco)
+  local pk = store_cat.find_pack(pack_id)
+  if not pk or not acc then return false, "Pack not found" end
+  acc.embers = math.max(0, math.floor(tonumber(acc.embers) or 0)) + (pk.embers or 0)
+  if active_eco then
+    active_eco.gems = math.max(0, math.floor(tonumber(active_eco.gems) or 0)) + (pk.gems or 0)
+    active_eco.coins = math.max(0, math.floor(tonumber(active_eco.coins) or 0)) + (pk.coins or 0)
+  else
+    acc.bankedGems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)) + (pk.gems or 0)
+    acc.bankedCoins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)) + (pk.coins or 0)
+  end
+  acc.purchaseHistory = acc.purchaseHistory or {}
+  table.insert(acc.purchaseHistory, 1, { id = pk.id, name = pk.name, price = pk.price, at = os.time(), mode = "simulated_iap" })
+  while #acc.purchaseHistory > 40 do table.remove(acc.purchaseHistory) end
+  M.save(acc)
+  return true, pk
 end
 
 function M.buy_item(acc, item_id)

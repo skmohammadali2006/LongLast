@@ -176,6 +176,15 @@ local function start_new_run()
     end
   end
   ctx.state.arenaMap = arena_maps.create_progress(ctx.state.preferredBiome)
+  do
+    local acc = ctx.account or accounts.get_active()
+    if acc and ((acc.bankedGems or 0) > 0 or (acc.bankedCoins or 0) > 0) then
+      ctx.state.economy.gems = (ctx.state.economy.gems or 0) + math.floor(acc.bankedGems or 0)
+      ctx.state.economy.coins = (ctx.state.economy.coins or 0) + math.floor(acc.bankedCoins or 0)
+      acc.bankedGems = 0; acc.bankedCoins = 0
+      accounts.save(acc)
+    end
+  end
   if is_mp then
     ctx.mpState = { round = 1, p1Wins = 0, p2Wins = 0, turn = 1, p1Units = nil }
     ctx.state.economy.gold = 95
@@ -449,24 +458,47 @@ function M.update(dt)
   end
 end
 
+local function reconcile_embers()
+  local cur = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0), math.floor(tonumber(ctx.account and ctx.account.embers) or 0))
+  ctx.meta.embers = cur
+  if ctx.account then ctx.account.embers = cur end
+  return cur
+end
+
+local function apply_eval_fx(res, label)
+  if not res or not res.ok then return end
+  if res.fortuneDelta and res.fortuneDelta > 0 then
+    notify(label .. " · Fortune +" .. res.fortuneDelta .. "%", 1.4)
+  end
+  if res.evaluation and res.evaluation.wins and #res.evaluation.wins > 0 then
+    slot_view.trigger_sparks(ctx.sv, res.evaluation.matchedCells, 10, 48, 250, 224)
+    audio.play(res.evaluation.wins[1].kind == "jackpot" and "jackpot" or "match")
+    battle_view.trigger_beam(ctx.bv, 480, P.gold)
+    notify(label .. ": MATCH! (" .. #res.evaluation.wins .. " line)", 1.8)
+  elseif not res.fortuneDelta or res.fortuneDelta == 0 then
+    notify(label .. " done!", 1.2)
+  end
+  if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
+end
+
 local function handle_cell_click(idx)
   if ctx.screen ~= "prep" or ctx.sv.spinning then return end
   if ctx.rotateMode then
     local tl = (idx == 1 or idx == 2 or idx == 4 or idx == 5) and idx or (idx == 3 and 2) or (idx >= 7 and 4) or 5
     local res = run_mgr.rotate(ctx.state, ctx.meta, tl)
-    if res.ok then audio.play("spin"); notify("Rotated 2×2!") else notify(res.reason) end
+    if res.ok then audio.play("spin"); apply_eval_fx(res, "Rotated 2x2") else notify(res.reason) end
     ctx.rotateMode = false
   elseif ctx.nudgeMode then
     local res = run_mgr.nudge(ctx.state, ctx.meta, idx)
-    if res.ok then audio.play("spin"); notify("Nudged Col " .. res.col) else notify(res.reason) end
+    if res.ok then audio.play("spin"); apply_eval_fx(res, "Nudged Col " .. res.col) else notify(res.reason) end
     ctx.nudgeMode = false
   elseif ctx.wildMode then
     local res = run_mgr.convert_wild(ctx.state, ctx.meta, idx)
-    if res.ok then audio.play("match"); notify("Converted to Wild!") else notify(res.reason) end
+    if res.ok then audio.play("match"); apply_eval_fx(res, "Wild Converted") else notify(res.reason) end
     ctx.wildMode = false
   else
     local res = slot_engine.toggle_lock(ctx.state.slot, idx)
-    if res.ok then audio.play("click"); notify(res.locked and "Symbol Locked" or "Unlocked") else notify(res.reason) end
+    if res.ok then audio.play("click"); notify(res.locked and "Symbol Locked" or "Unlocked"); save.save_run(ctx.state.saveSlot, ctx.state) else notify(res.reason) end
   end
 end
 
@@ -684,7 +716,13 @@ local function draw_modal(fx, fy, fw, fh)
       love.graphics.setColor(P.crimson); love.graphics.print(p.name, bx + 12, by + 12)
       love.graphics.setColor(P.inkSoft); love.graphics.printf(p.desc, bx + 12, by + 36, 264, "left")
       ui_w.button(ctx.ui, "dp_" .. p.id, bx + 170, by + 72, 104, 26, "BORROW", { style = "crimson", onClick = function()
-        run_mgr.take_debt_pact(ctx.state, p.id); audio.play("boss"); ctx.modal = nil
+        local r = run_mgr.take_debt_pact(ctx.state, p.id)
+        if r.ok then
+          audio.play("boss")
+          save.save_run(ctx.state.saveSlot, ctx.state)
+          notify(p.name .. " (+" .. math.floor(p.debt * 100) .. "% Debt)")
+          ctx.modal = nil
+        end
       end })
     end
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
@@ -695,11 +733,12 @@ local function draw_modal(fx, fy, fw, fh)
       local bx = mx + 24 + ((i - 1) % 2) * 304
       local by = my + 52 + math.floor((i - 1) / 2) * 86
       ui_w.rect_bevel(bx, by, 288, 72, ctx.state.destinyMod == dm.id and { 1, 0.94, 0.68, 1 } or { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
-      love.graphics.setColor(P.ink); love.graphics.print(dm.name, bx + 10, by + 8)
+      love.graphics.setColor(P.ink); love.graphics.print(dm.name .. (ctx.state.destinyMod == dm.id and " [ACTIVE]" or ""), bx + 10, by + 8)
       love.graphics.setColor(P.inkSoft); love.graphics.printf(dm.desc, bx + 10, by + 28, 268, "left")
     end
-    ui_w.button(ctx.ui, "dst_roll", mx + 24, my + mh - 44, 130, 30, "Roll (15g)", { style = "gold", disabled = ctx.state.destinyRolledThisWave or ctx.state.economy.gold < 15, onClick = function()
-      local res = run_mgr.roll_destiny(ctx.state); if res.ok then audio.play("match"); notify("Destiny: " .. res.mod.name) end
+    ui_w.button(ctx.ui, "dst_roll", mx + 24, my + mh - 44, 130, 30, ctx.state.destinyRolledThisWave and "Rolled!" or "Roll (15g)", { style = "gold", disabled = ctx.state.destinyRolledThisWave or ctx.state.economy.gold < 15, onClick = function()
+      local res = run_mgr.roll_destiny(ctx.state)
+      if res.ok then audio.play("match"); save.save_run(ctx.state.saveSlot, ctx.state); notify("Destiny: " .. res.mod.name) else notify(res.reason) end
     end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
 
@@ -898,6 +937,8 @@ local function draw_modal(fx, fy, fw, fh)
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "meta_tree" then
+    reconcile_embers()
+    ctx.meta.unlocks = ctx.meta.unlocks or {}
     -- Dark-navy & gold framed Skill Tree matching HTML .skill-tree-modal!
     ui_w.rect_bevel(mx, my, mw, mh, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.gold)
     local unlocked = ctx.meta.unlocks or {}
@@ -1002,16 +1043,24 @@ local function draw_modal(fx, fy, fw, fh)
     love.graphics.printf(cur.desc or "", ix + 12, iy + 92, iw - 24, "left")
     ui_w.rect_bevel(ix + 12, iy + 168, iw - 24, 30, { 0.14, 0.20, 0.34, 1 }, bcol[cur.branch], P.plumDark, P.plumDark)
     love.graphics.setColor(P.goldLight); love.graphics.printf("Cost: " .. cur.cost .. " Embers", ix + 12, iy + 177, iw - 24, "center")
-    ui_w.button(ctx.ui, "sk_buy", ix + 12, iy + ih - 44, iw - 24, 32, cur_own and "ACTIVE" or ("UNLOCK · " .. cur.cost .. " Emb"), {
-      style = cur_own and "parch" or (cur_req and "gold" or "plum"),
-      disabled = cur_own or not cur_req or (ctx.meta.embers or 0) < cur.cost,
+    ui_w.button(ctx.ui, "sk_buy", ix + 12, iy + ih - 44, iw - 24, 32, cur_own and "ACTIVE" or (not cur_req and ("REQ: " .. (by_id[cur.req] and by_id[cur.req].name or "Prev")) or ("UNLOCK · " .. cur.cost .. " Emb")), {
+      style = cur_own and "parch" or (cur_req and (ctx.meta.embers or 0) >= cur.cost and "gold" or "plum"),
       onClick = function()
-        if (ctx.meta.embers or 0) < cur.cost or has(ctx.meta.unlocks, cur.id) then
-          notify("Need " .. cur.cost .. " Embers!"); return
-        end
+        reconcile_embers()
+        if has(ctx.meta.unlocks, cur.id) then notify(cur.name .. " is already active!"); return end
+        if not cur_req then notify("Unlock " .. (by_id[cur.req] and by_id[cur.req].name or "previous perk") .. " first!"); audio.play("click"); return end
+        if (ctx.meta.embers or 0) < cur.cost then notify("Need " .. cur.cost .. " Embers (have " .. (ctx.meta.embers or 0) .. ")."); audio.play("click"); return end
         ctx.meta.embers = math.max(0, (ctx.meta.embers or 0) - cur.cost)
         if ctx.account then ctx.account.embers = ctx.meta.embers; accounts.save(ctx.account) end
         ctx.meta.unlocks[#ctx.meta.unlocks + 1] = cur.id
+        if ctx.state then
+          if cur.id == "tactics_cap" then ctx.state.armyCap = math.min(9, ctx.state.armyCap + 1)
+          elseif cur.id == "start_gold" then ctx.state.economy.gold = ctx.state.economy.gold + 22
+          elseif cur.id == "start_essence" then ctx.state.economy.essence = (ctx.state.economy.essence or 0) + 2
+          elseif cur.id == "start_nudge" then ctx.state.economy.nudges = (ctx.state.economy.nudges or 0) + 1; ctx.state.economy.rotates = (ctx.state.economy.rotates or 0) + 1
+          elseif cur.id == "stage_frostveil" then ctx.state.economy.wildTokens = (ctx.state.economy.wildTokens or 0) + 1 end
+          save.save_run(ctx.state.saveSlot, ctx.state)
+        end
         save.save_meta(ctx.meta); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
       end,
     })
@@ -1464,11 +1513,29 @@ local function draw_modal(fx, fy, fw, fh)
 
   elseif m.type == "store" then
     local acc = ctx.account or accounts.get_active()
+    reconcile_embers()
     draw_modal_title("STORE  ·  " .. tostring(acc.embers or 0) .. " EMBERS", mx, my + 8, mw)
-    local tabs = { { "character", "Heroes (8)" }, { "sword", "Swords (6)" }, { "emote", "Emotes (6)" }, { "theme", "Themes (8)" } }
+    local tabs = { { "pack", "Packs ($)" }, { "character", "Heroes (8)" }, { "sword", "Swords (6)" }, { "emote", "Emotes (6)" }, { "theme", "Themes (8)" } }
     for i, t in ipairs(tabs) do
-      ui_w.button(ctx.ui, "st_t_" .. t[1], mx + 24 + (i - 1) * 149, my + 38, 143, 26, t[2], { active = ctx.storeTab == t[1], style = "parch", onClick = function() ctx.storeTab = t[1]; audio.play("click") end })
+      ui_w.button(ctx.ui, "st_t_" .. t[1], mx + 24 + (i - 1) * 119, my + 38, 113, 26, t[2], { active = ctx.storeTab == t[1], style = "parch", onClick = function() ctx.storeTab = t[1]; audio.play("click") end })
     end
+    if ctx.storeTab == "pack" then
+      for i, pk in ipairs(store_cat.PACKS) do
+        local bx = mx + 24 + ((i - 1) % 2) * 300
+        local by = my + 74 + math.floor((i - 1) / 2) * 62
+        local pc = pk.color or P.gold
+        ui_w.rect_bevel(bx, by, 290, 54, { 0.08, 0.12, 0.20, 1 }, pc, P.plumDark, pc)
+        hd.draw_ember_gem(bx + 24, by + 27, 9, ctx.bv.time)
+        love.graphics.setColor(pc); love.graphics.print(pk.name, bx + 44, by + 8)
+        love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print((pk.desc or ""):sub(1, 28), bx + 44, by + 29)
+        local pid = pk.id
+        ui_w.button(ctx.ui, "pk_" .. pid, bx + 214, by + 12, 68, 30, pk.price, { style = "gold", onClick = function()
+          ctx.modal = { type = "pack_checkout", packId = pid }; audio.play("click")
+        end })
+      end
+      love.graphics.setColor(P.inkSoft); love.graphics.print("Banked: Gems " .. tostring(acc.bankedGems or 0) .. "  ·  Coins " .. tostring(acc.bankedCoins or 0) .. "  (Auto-added to next run!)", mx + 24, my + mh - 36)
+      ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
+    else
     local list = store_cat.by_type(ctx.storeTab)
     for i, it in ipairs(list) do
       local bx = mx + 24 + ((i - 1) % 2) * 300
@@ -1529,6 +1596,30 @@ local function draw_modal(fx, fy, fw, fh)
       end })
     end
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
+    end
+
+  elseif m.type == "pack_checkout" then
+    local pk = store_cat.find_pack(m.packId)
+    if not pk then ctx.modal = { type = "store" }; return end
+    draw_modal_title("STORE CHECKOUT", mx, my + 12, mw)
+    ui_w.rect_bevel(mx + 90, my + 62, mw - 180, 126, { 0.06, 0.09, 0.16, 1 }, pk.color or P.gold, P.plumDark, pk.color or P.gold)
+    hd.draw_ember_gem(mx + mw / 2, my + 92, 13, ctx.bv.time)
+    love.graphics.setColor(1, 0.96, 0.80); love.graphics.printf(pk.name, mx + 90, my + 118, mw - 180, "center")
+    love.graphics.setColor(0.82, 0.88, 0.96); love.graphics.printf(pk.desc, mx + 90, my + 138, mw - 180, "center")
+    love.graphics.setColor(pk.color or P.gold); love.graphics.printf(pk.price, mx + 90, my + 162, mw - 180, "center")
+    love.graphics.setColor(P.inkSoft); love.graphics.printf("Billing Adapter Ready (Google Play / App Store).\nOffline preview simulates purchase with no real charge.", mx + 40, my + 204, mw - 80, "center")
+    ui_w.button(ctx.ui, "pk_no", mx + 170, my + 266, 130, 34, "Back", { style = "parch", onClick = function() ctx.modal = { type = "store" }; ctx.storeTab = "pack"; audio.play("click") end })
+    ui_w.button(ctx.ui, "pk_ok", mx + 340, my + 266, 160, 34, "Confirm " .. pk.price, { style = "gold", onClick = function()
+      local acc = ctx.account or accounts.get_active()
+      local ok, res = accounts.buy_pack(acc, pk.id, ctx.state and ctx.state.economy or nil)
+      if ok then
+        ctx.meta.embers = acc.embers
+        save.save_meta(ctx.meta)
+        if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
+        audio.play("jackpot"); notify("Received " .. res.name .. "!")
+      end
+      ctx.modal = { type = "store" }; ctx.storeTab = "pack"
+    end })
 
   elseif m.type == "hero_forge" then
     local d = ctx.heroDraft
@@ -1812,9 +1903,32 @@ function M.draw(mx, my, fx, fy, fw, fh)
         end
       end
       ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 32, 30, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
-      ui_w.rect_bevel(fx + fw - 144, fy + 12, 88, 30, { 0.06, 0.09, 0.16, 0.90 }, th.accent, P.plumDark, th.accent)
-      love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", fx + fw - 144, fy + 20, 88, "center")
-      ui_w.hitbox(ctx.ui, "t_emb", fx + fw - 144, fy + 12, 88, 30, function() ctx.modal = { type = "ember_details" }; audio.play("click") end)
+      -- 1000x Enhanced Molten-Gold Obsidian Embers Pill Button with Faceted Crystal & Shimmer Sweep!
+      do
+        local ex, ey, ew, eh = fx + fw - 156, fy + 10, 100, 34
+        local glow = 0.55 + 0.45 * math.sin(ctx.bv.time * 3.2)
+        love.graphics.setBlendMode("add")
+        love.graphics.setColor(0.98, 0.58, 0.14, 0.24 * glow)
+        love.graphics.rectangle("fill", ex - 3, ey - 3, ew + 6, eh + 6, 17, 17)
+        love.graphics.setBlendMode("alpha")
+        love.graphics.setColor(0.98, 0.76, 0.28, 1)
+        love.graphics.rectangle("fill", ex - 2, ey - 2, ew + 4, eh + 4, 17, 17)
+        love.graphics.setColor(0.10, 0.08, 0.12, 0.96)
+        love.graphics.rectangle("fill", ex, ey, ew, eh, 16, 16)
+        love.graphics.setColor(0.28, 0.17, 0.08, 0.85)
+        love.graphics.rectangle("fill", ex + 2, ey + 2, ew - 4, eh * 0.48, 12, 12)
+        love.graphics.setColor(1.0, 0.92, 0.62, 0.35)
+        love.graphics.setLineWidth(1)
+        love.graphics.rectangle("line", ex + 2, ey + 2, ew - 4, eh - 4, 14, 14)
+        hd.draw_ember_gem(ex + 17, ey + eh / 2, 7.5, ctx.bv.time)
+        love.graphics.setColor(1.0, 0.95, 0.76, 1)
+        love.graphics.printf(tostring(ctx.meta.embers or 0), ex + 26, ey + 10, 48, "center")
+        love.graphics.setColor(0.98, 0.74, 0.22, 1)
+        love.graphics.circle("fill", ex + ew - 14, ey + eh / 2, 8.5)
+        love.graphics.setColor(0.12, 0.06, 0.02, 1)
+        love.graphics.printf("+", ex + ew - 22, ey + eh / 2 - 7, 16, "center")
+        ui_w.hitbox(ctx.ui, "t_emb", ex, ey, ew, eh, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
+      end
       -- Enhanced Double-Beveled Sapphire & Brass Settings Gear Button
       ui_w.rect_bevel(fx + fw - 48, fy + 11, 34, 32, { 0.09, 0.14, 0.24, 0.94 }, { 0.92, 0.74, 0.30, 1 }, P.plumDark, { 0.96, 0.80, 0.38, 1 })
       love.graphics.setColor(0.24, 0.44, 0.68, 0.35); love.graphics.rectangle("fill", fx + fw - 44, fy + 15, 26, 12)
@@ -1874,8 +1988,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
   slot_view.draw(ctx.sv, ctx.ui, st.slot, 10, 48, 250, 224, tostring(spin_cost), ctx.wildMode, {
     onSpin = do_spin,
     onCell = handle_cell_click,
-    onNudge = function(col) ctx.nudgeMode = true; handle_cell_click(col) end,
-  })
+    onNudge = function(col) ctx.nudgeMode = true; ctx.rotateMode = false; ctx.wildMode = false; handle_cell_click(col) end,
+  }, { nudge = ctx.nudgeMode, rotate = ctx.rotateMode })
   ui_w.button(ctx.ui, "btn_spin", 10, 278, 128, 34, "SPIN " .. spin_cost .. "g", { style = "gold", disabled = ctx.screen ~= "prep" or ctx.sv.spinning or st.economy.gold < spin_cost, onClick = do_spin })
   ui_w.button(ctx.ui, "btn_fgt", 144, 278, 108, 34, "FIGHT", { style = "crimson", disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = start_combat })
 
@@ -1886,18 +2000,37 @@ function M.draw(mx, my, fx, fy, fw, fh)
   love.graphics.setColor(P.textLight); love.graphics.printf(fpct >= 1 and "FORTUNE READY" or ("Fortune " .. math.floor(fpct * 100) .. "%"), 10, 319, 242, "center")
 
   -- 3x2 Utility Tools
-  ui_w.button(ctx.ui, "u_nd", 10, 340, 78, 24, "Nudge " .. (st.economy.nudges or 0), { active = ctx.nudgeMode, disabled = ctx.screen ~= "prep" or (st.economy.nudges or 0) <= 0, onClick = function() ctx.nudgeMode = not ctx.nudgeMode; ctx.rotateMode = false; ctx.wildMode = false end })
-  ui_w.button(ctx.ui, "u_rt", 92, 340, 78, 24, "Rot " .. (st.economy.rotates or 0), { active = ctx.rotateMode, disabled = ctx.screen ~= "prep" or (st.economy.rotates or 0) <= 0, onClick = function() ctx.rotateMode = not ctx.rotateMode; ctx.nudgeMode = false; ctx.wildMode = false end })
-  ui_w.button(ctx.ui, "u_oc", 174, 340, 78, 24, "Boost", { active = st.slot.overclockActive, disabled = ctx.screen ~= "prep", onClick = function() st.slot.overclockActive = not st.slot.overclockActive; st.economy.overclockDebt = st.slot.overclockActive and math.min(0.45, st.economy.overclockDebt + 0.18) or math.max(0, st.economy.overclockDebt - 0.18) end })
-  ui_w.button(ctx.ui, "u_wl", 10, 368, 78, 24, "Wild " .. st.economy.wildTokens, { active = ctx.wildMode, disabled = ctx.screen ~= "prep" or st.economy.wildTokens <= 0, onClick = function() ctx.wildMode = not ctx.wildMode; ctx.absorbMode = false end })
-  ui_w.button(ctx.ui, "u_db", 92, 368, 78, 24, "Debt", { onClick = function() ctx.modal = { type = "debt" } end })
-  ui_w.button(ctx.ui, "u_ds", 174, 368, 78, 24, "Destiny", { active = st.destinyMod ~= nil, onClick = function() ctx.modal = { type = "destiny" } end })
+  ui_w.button(ctx.ui, "u_nd", 10, 340, 78, 24, "Nudge " .. (st.economy.nudges or 0), { active = ctx.nudgeMode, disabled = ctx.screen ~= "prep" or (st.economy.nudges or 0) <= 0, onClick = function()
+    ctx.nudgeMode = not ctx.nudgeMode; ctx.rotateMode = false; ctx.wildMode = false; ctx.absorbMode = false; audio.play("click")
+    notify(ctx.nudgeMode and "Tap a reel column to Nudge!" or "Nudge cancelled.", 1.5)
+  end })
+  ui_w.button(ctx.ui, "u_rt", 92, 340, 78, 24, "Rot " .. (st.economy.rotates or 0), { active = ctx.rotateMode, disabled = ctx.screen ~= "prep" or (st.economy.rotates or 0) <= 0, onClick = function()
+    ctx.rotateMode = not ctx.rotateMode; ctx.nudgeMode = false; ctx.wildMode = false; ctx.absorbMode = false; audio.play("click")
+    notify(ctx.rotateMode and "Tap a reel cell to Rotate 2x2!" or "Rotate cancelled.", 1.5)
+  end })
+  ui_w.button(ctx.ui, "u_oc", 174, 340, 78, 24, st.slot.overclockActive and "Boost ON" or "Boost", { active = st.slot.overclockActive, disabled = ctx.screen ~= "prep", onClick = function()
+    st.slot.overclockActive = not st.slot.overclockActive
+    st.economy.overclockDebt = st.slot.overclockActive and math.min(0.45, st.economy.overclockDebt + 0.18) or math.max(0, st.economy.overclockDebt - 0.18)
+    audio.play("click"); save.save_run(st.saveSlot, st)
+    notify(st.slot.overclockActive and "Boost ON! 2x Wild & +45% Coins (+18% debt)" or "Boost OFF — normal odds.", 1.8)
+  end })
+  ui_w.button(ctx.ui, "u_wl", 10, 368, 78, 24, "Wild " .. st.economy.wildTokens, { active = ctx.wildMode, disabled = ctx.screen ~= "prep" or st.economy.wildTokens <= 0, onClick = function()
+    ctx.wildMode = not ctx.wildMode; ctx.nudgeMode = false; ctx.rotateMode = false; ctx.absorbMode = false; audio.play("click")
+    notify(ctx.wildMode and "Tap a reel cell to turn Wild!" or "Wild cancelled.", 1.5)
+  end })
+  ui_w.button(ctx.ui, "u_db", 92, 368, 78, 24, "Debt", { onClick = function() audio.play("click"); ctx.modal = { type = "debt" } end })
+  ui_w.button(ctx.ui, "u_ds", 174, 368, 78, 24, "Destiny", { active = st.destinyMod ~= nil, onClick = function() audio.play("click"); ctx.modal = { type = "destiny" } end })
 
   -- Col Reroll row
   for c = 1, 3 do
     ui_w.button(ctx.ui, "rr_" .. c, 10 + (c - 1) * 82, 396, 78, 22, "C" .. c .. (st.economy.rerolls > 0 and " 1R" or (" " .. st.economy.colRerollCost .. "g")), { disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = function()
+      ctx.nudgeMode = false; ctx.rotateMode = false; ctx.wildMode = false; ctx.absorbMode = false
       local res = run_mgr.reroll_column(st, ctx.meta, c)
-      if res.ok then audio.play("spin") else notify(res.reason) end
+      if res.ok then
+        audio.play("spin")
+        slot_view.trigger_sparks(ctx.sv, { c, c + 3, c + 6 }, 10, 48, 250, 224)
+        apply_eval_fx(res, "Col " .. c .. " Reroll")
+      else notify(res.reason) end
     end })
   end
 
