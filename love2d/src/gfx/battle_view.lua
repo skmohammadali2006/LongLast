@@ -22,19 +22,30 @@ function M.add_fire_blast(bv, x, y, radius)
   M.burst(bv, x, y, { 0.94, 0.26, 0.14 }, 8)
 end
 
-function M.add_emote(bv, col, row, emote_obj, owner_uid)
+function M.add_emote(bv, col, row, emote_obj, owner_uid, px, py)
   local id = emote_obj and emote_obj.id or "emote_gg"
+  local c = tonumber(col) or 1.5
+  local r = tonumber(row) or 1.0
+  local accent = (emote_obj and emote_obj.accent) or { 0.96, 0.62, 0.04 }
   bv.emotes[#bv.emotes + 1] = {
-    id = id, col = col, row = row, ownerUid = owner_uid,
+    id = id, col = c, row = r, ownerUid = owner_uid,
     label = (emote_obj and emote_obj.label) or "GG!",
     glyph = (emote_obj and emote_obj.glyph) or "star",
     bg = (emote_obj and emote_obj.bg) or { 1.0, 0.95, 0.78 },
     border = (emote_obj and emote_obj.border) or { 0.85, 0.47, 0.02 },
-    accent = (emote_obj and emote_obj.accent) or { 0.96, 0.62, 0.04 },
-    life = 2.3, maxLife = 2.3,
+    accent = accent,
+    life = 2.6, maxLife = 2.6,
   }
   if #bv.emotes > 6 then table.remove(bv.emotes, 1) end
-  if id == "emote_boom" then bv.shake = math.max(bv.shake, 6) end
+  if id == "emote_boom" then bv.shake = math.max(bv.shake, 7)
+  elseif id == "emote_charge" then bv.shake = math.max(bv.shake, 3.5)
+  elseif id == "emote_hold" then bv.shake = math.max(bv.shake, 2.5) end
+  if px and py then
+    M.burst(bv, px, py - 14, accent, 14)
+    if id == "emote_boom" then
+      M.add_fire_blast(bv, px, py - 6, 40)
+    end
+  end
 end
 
 local function get_emote_for(bv, uid)
@@ -369,11 +380,28 @@ function M.draw(bv, ui, x, y, w, h, opts)
     return x + wall_w + (col + 0.5) * cell_w, lane_top + (row + 0.5) * cell_h
   end
 
+  local function set_scissor_world(rx, ry, rw, rh)
+    if not love.graphics.setScissor then return end
+    if love.graphics.transformPoint then
+      local x1, y1 = love.graphics.transformPoint(rx, ry)
+      local x2, y2 = love.graphics.transformPoint(rx + rw, ry + rh)
+      love.graphics.setScissor(
+        math.floor(math.min(x1, x2)),
+        math.floor(math.min(y1, y2)),
+        math.max(1, math.ceil(math.abs(x2 - x1))),
+        math.max(1, math.ceil(math.abs(y2 - y1)))
+      )
+    else
+      love.graphics.setScissor(rx, ry, rw, rh)
+    end
+  end
+
   love.graphics.push()
   love.graphics.translate(math.floor(sx), math.floor(sy))
-  love.graphics.setScissor(x, y, w, h)
+  set_scissor_world(x, y, w, h)
 
   draw_biome(opts.biomeId or "ancient_forest", x, y, w, h, lane_top, lane_bot, bv.time)
+  set_scissor_world(x, y, w, h)
 
   -- Vertical golden summon beam
   if bv.beamTimer > 0 then
@@ -730,28 +758,46 @@ end
   for _, em in ipairs(bv.emotes) do
     local ex, ey = em.col, em.row
     if em.ownerUid and opts.combatSim then
-      for _, a in ipairs(opts.combatSim.allies or {}) do if a.uid == em.ownerUid and a.alive then ex, ey = a.x, a.y end end
+      local found = false
+      for _, a in ipairs(opts.combatSim.allies or {}) do
+        if a.uid == em.ownerUid and a.alive then ex, ey = a.x, a.y; found = true; break end
+      end
+      if not found then
+        for _, e in ipairs(opts.combatSim.enemies or {}) do
+          if e.uid == em.ownerUid and e.alive then ex, ey = e.x, e.y; found = true; break end
+        end
+      end
+      if found then em.col, em.row = ex, ey end
     elseif em.ownerUid and opts.units then
-      for _, u in ipairs(opts.units) do if u.uid == em.ownerUid then ex, ey = u.col, u.row end end
+      for _, u in ipairs(opts.units) do
+        if u.uid == em.ownerUid then ex, ey = u.col or ex, u.row or ey; break end
+      end
     end
     local px, py = cell_center(ex, ey)
-    local bx = math.max(x + 40, math.min(x + w - 40, px))
-    local by = math.max(y + 26, py - 58 + math.sin(bv.time * 7) * 2)
-    local bw, bh = math.max(64, #em.label * 7.5 + 30), 24
-    local alpha = em.life < 0.35 and math.max(0, em.life / 0.35) or 1
     local elapsed = math.max(0, em.maxLife - em.life)
-    love.graphics.setColor(0.08, 0.06, 0.08, alpha)
-    love.graphics.rectangle("fill", bx - bw / 2 - 2, by - bh / 2 - 2, bw + 4, bh + 4)
+    local pop = elapsed < 0.14 and (0.55 + (elapsed / 0.14) * 0.55) or elapsed < 0.24 and (1.10 - ((elapsed - 0.14) / 0.10) * 0.10) or 1.0
+    local bw, bh = math.max(76, #em.label * 7.8 + 34), 26
+    local bx = math.max(x + bw / 2 + 6, math.min(x + w - bw / 2 - 6, px))
+    local by = math.max(y + bh / 2 + 8, math.min(y + h - bh / 2 - 10, py - 58 + math.sin(bv.time * 7 + ex) * 2.5))
+    local alpha = em.life < 0.35 and math.max(0, em.life / 0.35) or 1
+    love.graphics.push()
+    love.graphics.translate(bx, by)
+    love.graphics.scale(pop, pop)
+    love.graphics.setColor(0.06, 0.05, 0.08, alpha)
+    love.graphics.rectangle("fill", -bw / 2 - 2, -bh / 2 - 2, bw + 4, bh + 4)
     love.graphics.setColor(em.border[1], em.border[2], em.border[3], alpha)
-    love.graphics.rectangle("fill", bx - bw / 2 - 1, by - bh / 2 - 1, bw + 2, bh + 2)
+    love.graphics.rectangle("fill", -bw / 2 - 1, -bh / 2 - 1, bw + 2, bh + 2)
     love.graphics.setColor(em.bg[1], em.bg[2], em.bg[3], alpha)
-    love.graphics.rectangle("fill", bx - bw / 2 + 1, by - bh / 2 + 1, bw - 2, bh - 2)
-    draw_emote_glyph(em.glyph or "star", bx - bw / 2 + 12, by, em.accent, elapsed)
+    love.graphics.rectangle("fill", -bw / 2 + 1, -bh / 2 + 1, bw - 2, bh - 2)
+    love.graphics.setColor(0.06, 0.05, 0.08, alpha)
+    love.graphics.polygon("fill", -5, bh / 2, 0, bh / 2 + 7, 5, bh / 2)
+    draw_emote_glyph(em.glyph or "star", -bw / 2 + 13, 0, em.accent, elapsed)
     love.graphics.setColor(0.08, 0.06, 0.08, alpha)
-    love.graphics.printf(em.label, bx - bw / 2 + 20, by - 6, bw - 22, "center")
+    love.graphics.printf(em.label, -bw / 2 + 22, -6, bw - 24, "center")
+    love.graphics.pop()
   end
 
-  love.graphics.setScissor()
+  if love.graphics.setScissor then love.graphics.setScissor() end
   love.graphics.pop()
 end
 

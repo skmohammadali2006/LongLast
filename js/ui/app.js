@@ -66,6 +66,13 @@ onHdSpritesReady((id) => {
 const hdImgAttr = (id) => `src="${getHdSpriteDataUrl(id)}" data-hd-portrait="${id}"`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const safeColor = (c, fb = '#f6cf5e') => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : fb;
+const swordSvg = (color = '#cbd5e1', glow = '#94a3b8') => `<svg viewBox="0 0 40 40" aria-hidden="true">
+  <defs><linearGradient id="sg_${color.slice(1)}" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="${glow}"/><stop offset="55%" stop-color="${color}"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs>
+  <path d="M32 6L28 15L15 28L11 24L24 11L32 6Z" fill="url(#sg_${color.slice(1)})" stroke="#140e14" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M12 22L18 28M10 27L6 31M7 33L11 29" stroke="#f6cf5e" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="6.5" cy="32.5" r="2.2" fill="${color}" stroke="#140e14" stroke-width="1.2"/>
+</svg>`;
+const getEquippedSword = () => STORE_ITEMS.find((x) => x.type === 'sword' && x.id === (account?.equippedSword || 'sword_iron')) || STORE_ITEMS.find((x) => x.id === 'sword_iron');
 const syncEmbersTo = (val) => {
   const n = Math.max(0, Math.floor(Number(val) || 0));
   meta.embers = n;
@@ -1061,6 +1068,7 @@ function startCombat() {
     metaUnlocks: meta.unlocks || [],
     morale: state.morale || 0,
     runLevel: state.runLevel || 1,
+    equippedSword: getEquippedSword(),
   });
   if (combatSim.activeSynergies?.length) {
     showToast(`Synergy: ${combatSim.activeSynergies.join(' · ')}`, 2200);
@@ -1111,7 +1119,7 @@ function drainCombatEvents() {
     if (ev.type === 'dmg') {
       hitFxCounter++;
       battleRenderer.addPopup(ev.x, ev.y, ev.crit ? `${ev.amount}!!` : `-${ev.amount}`, ev.crit ? '#f6cf5e' : ev.color, ev.crit);
-      battleRenderer.addSlash(ev.x, ev.y, ev.crit ? '#fef08a' : '#e2e8f0');
+      battleRenderer.addSlash(ev.x, ev.y, ev.crit ? '#fef08a' : (combatSim?.swordColor || '#e2e8f0'));
       if (ev.crit) {
         battleRenderer.triggerShake(5);
         battleRenderer.addFireExplosion(ev.x, ev.y, 34);
@@ -2217,7 +2225,11 @@ function refreshUI() {
     </div>
     ${screen === 'combat' ? `<div class="combat-hint">Drag/tap hero to move · Tap bench tile or ⇄ to switch live · + deploys extra</div>` : ''}
     ${emoteTrayOpen ? `<div class="emote-tray">
-      ${ownedEmotes.map((em) => `<button class="emote-btn" data-fire-emote="${em.id}">${emoteSvg(em.glyph, em.accent)}<span>${em.label}</span></button>`).join('')}
+      ${EMOTES.map((em) => {
+        const isOwned = em.cost === 0 || (account?.ownedItems || []).includes(em.id);
+        return `<button class="emote-btn ${isOwned ? '' : 'locked'}" data-fire-emote="${em.id}" data-em-owned="${isOwned ? '1' : '0'}">${emoteSvg(em.glyph, em.accent)}<span>${em.label}${isOwned ? '' : ' 🔒'}</span></button>`;
+      }).join('')}
+      <button class="btn-xs btn-fight" id="btnEmoteClose" style="padding:0 8px;">✕</button>
     </div>` : ''}
   `;
   ord.querySelectorAll('[data-dlim]').forEach((b) => {
@@ -2236,20 +2248,35 @@ function refreshUI() {
   if (bet) bet.onclick = () => { emoteTrayOpen = !emoteTrayOpen; audio.click(); refreshUI(); };
   const bfi = ord.querySelector('#btnForgeInline');
   if (bfi) bfi.onclick = () => { audio.click(); openModal('hero_forge'); };
+  const bec = ord.querySelector('#btnEmoteClose');
+  if (bec) bec.onclick = () => { emoteTrayOpen = false; audio.click(); refreshUI(); };
   ord.querySelectorAll('[data-fire-emote]').forEach((btn) => {
     btn.onclick = () => {
       const em = getEmoteById(btn.getAttribute('data-fire-emote'));
-      if (battleRenderer) {
-        const anchor = (screen === 'combat' && combatSim)
-          ? (combatSim.allies.find((a) => a.alive && a.uid === selectedUnitUid) || combatSim.allies.find((a) => a.alive))
-          : (state.units.find((u) => u.uid === selectedUnitUid) || state.units[0]);
-        const ex = anchor ? (screen === 'combat' ? anchor.x : anchor.col) : 1.5;
-        const ey = anchor ? (screen === 'combat' ? anchor.y : anchor.row) : 1;
-        battleRenderer.addEmote(ex, ey, em, anchor?.uid || null);
-        battleRenderer.addRing(ex, ey, em.accent, 32, 0.42);
+      const isOwned = btn.getAttribute('data-em-owned') !== '0';
+      if (!isOwned) {
+        showToast(`Unlock ${em.label} in Account → Store!`);
+        audio.click();
+        return;
       }
-      audio.emote(em.id);
+      if (battleRenderer) {
+        let anchor = null;
+        let ex = 1.5, ey = 1;
+        if (screen === 'combat' && combatSim) {
+          anchor = combatSim.allies.find((a) => a.alive && a.uid === selectedUnitUid)
+            || combatSim.allies.find((a) => a.alive)
+            || combatSim.enemies.find((e) => e.alive);
+          if (anchor) { ex = Number.isFinite(anchor.x) ? anchor.x : 1.5; ey = Number.isFinite(anchor.y) ? anchor.y : 1; }
+        } else {
+          anchor = state.units.find((u) => u.uid === selectedUnitUid) || state.units[0];
+          if (anchor) { ex = Number.isFinite(anchor.col) ? anchor.col : 1.5; ey = Number.isFinite(anchor.row) ? anchor.row : 1; }
+        }
+        battleRenderer.addEmote(ex, ey, em, anchor?.uid || null);
+        battleRenderer.addRing(ex, ey, em.accent, 34, 0.45);
+      }
+      try { audio.emote(em.id); } catch { /* ignore */ }
       emoteTrayOpen = false;
+      showToast(`Emote: ${em.label}`, 1200);
       refreshUI();
     };
   });
@@ -2562,6 +2589,8 @@ function renderModal() {
     const totalEmotes = STORE_ITEMS.filter((x) => x.type === 'emote').length;
     const ownedThemes = STORE_ITEMS.filter((x) => x.type === 'theme' && ownedIds.includes(x.id)).length;
     const totalThemes = STORE_ITEMS.filter((x) => x.type === 'theme').length;
+    const ownedSwords = STORE_ITEMS.filter((x) => x.type === 'sword' && (x.id === 'sword_iron' || ownedIds.includes(x.id))).length;
+    const totalSwords = STORE_ITEMS.filter((x) => x.type === 'sword').length;
     const skillCount = (meta.unlocks || []).length;
     const totalSkills = META_UPGRADES.length;
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:480px;">
@@ -2573,8 +2602,9 @@ function renderModal() {
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:10px;">
         <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Skill Tree</b><span class="muted" style="font-size:10px;">${skillCount} / ${totalSkills} Perks Unlocked</span></div>
         <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Store Heroes</b><span class="muted" style="font-size:10px;">${ownedHeroes} / ${totalHeroes} Owned</span></div>
+        <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Store Swords</b><span class="muted" style="font-size:10px;">${ownedSwords} / ${totalSwords} Owned</span></div>
         <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Paid Emotes</b><span class="muted" style="font-size:10px;">${ownedEmotes} / ${totalEmotes} Owned</span></div>
-        <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Dual Themes</b><span class="muted" style="font-size:10px;">${ownedThemes} / ${totalThemes} Owned</span></div>
+        <div class="choice-card" style="padding:7px;box-shadow:none;grid-column:span 2;"><b>Dual Themes</b><span class="muted" style="font-size:10px;">${ownedThemes} / ${totalThemes} Owned</span></div>
       </div>
       <div style="background:rgba(12,18,30,0.62);border:1px solid #2b3854;padding:8px;margin-bottom:10px;font-size:10.5px;color:#dbe7f5;line-height:1.5;">
         <b>How to Earn Embers:</b><br/>
@@ -2681,6 +2711,7 @@ function renderModal() {
             <div style="font-size:14px;font-weight:900;color:#fff6d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(account.username)}<span class="acc-title-pill" style="border-color:${curFrame.hex};color:${curFrame.hex};">${esc(curBadge)}</span></div>
             <div style="font-size:10px;color:${curFrame.hex};margin-top:2px;font-weight:700;">Lv.${account.level || 1} · ${meta.embers || 0}◆ · ${esc(account.bio || 'Forge Challenger')}</div>
             <div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Best <b>W${meta.bestWave || account.stats?.bestWave || 0}</b> · Wins <b>${meta.wins || account.stats?.wins || 0}</b> · Battles <b>${allReports.length}</b> · Win Rate <b>${winRate}%</b></div>
+            <div style="font-size:9.5px;color:${safeColor(getEquippedSword()?.color)};margin-top:2px;font-weight:800;">Sword: ${esc(getEquippedSword()?.name || "Knight's Broadsword")}</div>
           </div>
         </div>
         <div class="acc-hub-grid">
@@ -3021,12 +3052,13 @@ function renderModal() {
     if (clrBtn) clrBtn.onclick = () => { clearBattleReports(account.id); expandedReportId = null; audio.click(); showToast('Battle reports cleared.'); renderModal(); };
   } else if (modal.type === 'store') {
     const heroes = STORE_ITEMS.filter((x) => x.type === 'character');
+    const swords = STORE_ITEMS.filter((x) => x.type === 'sword');
     const emotes = STORE_ITEMS.filter((x) => x.type === 'emote');
     const themes = STORE_ITEMS.filter((x) => x.type === 'theme');
     const canDeploy = Boolean(state && screen === 'prep');
     const deployedList = state?.deployedStoreHeroes || [];
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:680px;">
-      <h2>Store · Heroes, Emotes &amp; Themes</h2>
+      <h2>Store · Heroes, Swords, Emotes &amp; Themes</h2>
       <p class="muted">Balance: <b style="color:#a67119;">${meta.embers || 0}◆</b> · Unlock with earned Embers (zero real money).</p>
       <div class="muted" style="font-weight:900;margin:6px 0 4px;">Collectible Characters (${heroes.length})</div>
       <div class="choice-grid">${heroes.map((item) => {
@@ -3039,6 +3071,17 @@ function renderModal() {
           ${owned && canDeploy && !deployed && item.unitId
             ? `<button class="btn-xs btn-spin" data-deploy="${item.id}" style="margin-top:4px;padding:3px 8px;">DEPLOY</button>`
             : `<div style="font-size:11px;font-weight:900;color:${owned ? '#2e7d32' : '#a67119'};">${deployed ? 'DEPLOYED' : owned ? 'OWNED' : `${item.cost}◆`}</div>`}
+        </div>`;
+      }).join('')}</div>
+      <div class="muted" style="font-weight:900;margin:10px 0 4px;">Forged Swords (${swords.length} · Equip for real squad stats &amp; blade glow!)</div>
+      <div class="choice-grid">${swords.map((item) => {
+        const owned = item.id === 'sword_iron' || account.ownedItems?.includes(item.id);
+        const equipped = (account.equippedSword || 'sword_iron') === item.id;
+        return `<div class="choice-card" data-store="${item.id}" style="align-items:center;text-align:center;${equipped ? 'border-color:#4eb860;' : ''}">
+          <div class="sword-icon-box" style="border-color:${safeColor(item.color)};box-shadow:0 0 8px ${safeColor(item.glow)}55;">${swordSvg(item.color, item.glow)}</div>
+          <div class="choice-name" style="color:${safeColor(item.color)};">${esc(item.name)}</div>
+          <div class="choice-desc">${esc(item.desc)}</div>
+          <div style="font-size:11px;font-weight:900;color:${equipped ? '#2e7d32' : '#a67119'};">${equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `${item.cost}◆`}</div>
         </div>`;
       }).join('')}</div>
       <div class="muted" style="font-weight:900;margin:10px 0 4px;">Battle Emotes (${emotes.length} · 4 free starters already unlocked!)</div>

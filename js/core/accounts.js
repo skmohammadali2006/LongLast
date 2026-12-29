@@ -59,6 +59,13 @@ export const STORE_ITEMS = [
   { id: 'hero_berserker',   type: 'character', sprite: 'rift_berserker',  unitId: 'vanguard',   name: 'Rift Reaver',       cost: 80, desc: 'Ferocious crimson berserker built for critical chains.' },
   { id: 'hero_seraph',      type: 'character', sprite: 'sunweaver',       unitId: 'wisp',       name: 'Solar Seraph',      cost: 85, desc: 'Luminous spirit healer radiating protective wards.' },
   { id: 'hero_alpha',       type: 'character', sprite: 'alpha_dire',      unitId: 'warg',       name: 'Alpha Warglord',    cost: 90, desc: 'Relentless beast-rider with lifesteal strikes.' },
+  // Purchasable Swords (Earned Embers — Zero Real Money! Real combat bonuses + slash glow!)
+  { id: 'sword_iron',   type: 'sword', name: "Knight's Broadsword",   cost: 0,  atk: 5,  mag: 0,  spd: 0,    crit: 0,    burn: 0,    color: '#cbd5e1', glow: '#94a3b8', desc: '+5 ATK · Reliable starter steel blade.' },
+  { id: 'sword_ember',  type: 'sword', name: 'Emberbrand Greatsword', cost: 45, atk: 12, mag: 4,  spd: 0,    crit: 0.04, burn: 0.12, color: '#fb923c', glow: '#f97316', desc: '+12 ATK · +12% Burn · Roaring furnace blade.' },
+  { id: 'sword_frost',  type: 'sword', name: 'Frostbite Claymore',    cost: 55, atk: 10, mag: 6,  spd: 0,    crit: 0.10, burn: 0,    color: '#38bdf8', glow: '#0ea5e9', desc: '+10 ATK · +10% Crit · Glacial razor edge.' },
+  { id: 'sword_venom',  type: 'sword', name: 'Viperfang Blade',       cost: 65, atk: 14, mag: 0,  spd: 0.08, crit: 0.06, burn: 0,    color: '#4ade80', glow: '#22c55e', desc: '+14 ATK · +8% SPD · Featherlight venom curve.' },
+  { id: 'sword_storm',  type: 'sword', name: 'Stormcaller Katana',    cost: 80, atk: 16, mag: 6,  spd: 0.12, crit: 0.08, burn: 0,    color: '#fde047', glow: '#eab308', desc: '+16 ATK · +12% SPD · +8% Crit · Sky-forged steel.' },
+  { id: 'sword_astral', type: 'sword', name: 'Starlight Greatsword',  cost: 95, atk: 22, mag: 12, spd: 0.06, crit: 0.15, burn: 0,    color: '#c084fc', glow: '#a855f7', desc: '+22 ATK · +12 MAG · +15% Crit · Cosmic blade.' },
   // Collectible Purchasable Battle Emotes (Earned Embers)
   ...EMOTES.filter((e) => e.cost > 0).map((e) => ({
     id: e.id, type: 'emote', glyph: e.glyph, accent: e.accent, label: e.label, name: `${e.label} Emote`, cost: e.cost, desc: e.desc,
@@ -232,8 +239,9 @@ function defaultAccount(username, isGuest = false) {
     level: 1,
     xp: 0,
     embers: 120, // Generous starter Embers so players can buy characters immediately!
-    ownedItems: ['theme_plum', ...FREE_EMOTE_IDS],
+    ownedItems: ['theme_plum', 'sword_iron', ...FREE_EMOTE_IDS],
     equippedTheme: 'theme_plum',
+    equippedSword: 'sword_iron',
     stats: { runs: 0, wins: 0, bestWave: 0 },
   };
 }
@@ -252,7 +260,8 @@ function hydrateAccount(acc) {
     level: Math.max(1, Math.floor(Number(acc.level) || 1)),
     xp: Math.max(0, Math.floor(Number(acc.xp) || 0)),
     embers: Math.max(0, Math.floor(Number.isFinite(Number(acc.embers)) ? Number(acc.embers) : base.embers)),
-    ownedItems: Array.isArray(acc.ownedItems) ? acc.ownedItems.filter((x) => typeof x === 'string') : base.ownedItems,
+    ownedItems: Array.isArray(acc.ownedItems) ? Array.from(new Set(['sword_iron', 'theme_plum', ...acc.ownedItems.filter((x) => typeof x === 'string')])) : base.ownedItems,
+    equippedSword: (typeof acc.equippedSword === 'string' && STORE_ITEMS.some((x) => x.id === acc.equippedSword && x.type === 'sword')) ? acc.equippedSword : 'sword_iron',
     prefs: { ...DEFAULT_PREFS, ...(acc.prefs && typeof acc.prefs === 'object' ? acc.prefs : {}) },
     stats: { runs: 0, wins: 0, bestWave: 0, ...(acc.stats && typeof acc.stats === 'object' ? acc.stats : {}) },
   };
@@ -361,6 +370,13 @@ export function updateAccountProfile(account, patch = {}, customStore = null) {
   }
   if ('activeCustomHeroId' in patch) {
     account.activeCustomHeroId = patch.activeCustomHeroId || null;
+  }
+  if ('equippedSword' in patch) {
+    const swId = patch.equippedSword || 'sword_iron';
+    const owned = Array.isArray(account.ownedItems) ? account.ownedItems : [];
+    if (STORE_ITEMS.some((x) => x.id === swId && x.type === 'sword') && (swId === 'sword_iron' || owned.includes(swId))) {
+      account.equippedSword = swId;
+    }
   }
   if ('starterHeroId' in patch) {
     const sid = patch.starterHeroId || null;
@@ -517,8 +533,11 @@ export function buyStoreItem(account, itemId, customStore = null) {
     if (item.type === 'theme') {
       account.equippedTheme = itemId;
       saveAccount(account, customStore);
+    } else if (item.type === 'sword') {
+      account.equippedSword = itemId;
+      saveAccount(account, customStore);
     }
-    return { ok: true, equipped: item.type === 'theme' };
+    return { ok: true, equipped: item.type === 'theme' || item.type === 'sword' };
   }
   if (!Number.isFinite(item.cost) || item.cost < 0) return { ok: false, reason: 'Invalid price.' };
   const bal = Math.max(0, Math.floor(Number(account.embers) || 0));
@@ -528,6 +547,7 @@ export function buyStoreItem(account, itemId, customStore = null) {
   account.embers = bal - item.cost;
   account.ownedItems.push(itemId);
   if (item.type === 'theme') account.equippedTheme = itemId;
+  if (item.type === 'sword') account.equippedSword = itemId;
   saveAccount(account, customStore);
   return { ok: true, bought: true };
 }

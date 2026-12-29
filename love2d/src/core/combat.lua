@@ -54,6 +54,12 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
   local has_iron  = has_item(meta_unlocks, "combat_iron")
   local has_crit  = has_item(meta_unlocks, "combat_crit")
   local has_surge = has_item(meta_unlocks, "combat_surge")
+  local eq_sw = opts.equippedSword
+  local sw_atk = eq_sw and (tonumber(eq_sw.atk) or 0) or 0
+  local sw_mag = eq_sw and (tonumber(eq_sw.mag) or 0) or 0
+  local sw_spd = eq_sw and (tonumber(eq_sw.spd) or 0) or 0
+  local sw_crit = eq_sw and (tonumber(eq_sw.crit) or 0) or 0
+  local sw_burn = eq_sw and (tonumber(eq_sw.burn) or 0) or 0
   local biome_id = wave_def.biome or "ancient_forest"
   local biome = content.BIOMES[biome_id] or content.BIOMES.ancient_forest
   local destiny = opts.destinyMod
@@ -106,6 +112,11 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
       eff.critChance = eff.critChance + 0.10
       eff.critDamage = eff.critDamage + 0.25
     end
+    -- Equipped Store Sword bonus!
+    if sw_atk > 0 then eff.attack = eff.attack + sw_atk end
+    if sw_mag > 0 then eff.magicPower = eff.magicPower + sw_mag end
+    if sw_spd > 0 then eff.attackSpeed = eff.attackSpeed * (1 + sw_spd) end
+    if sw_crit > 0 then eff.critChance = eff.critChance + sw_crit end
 
     local start_hp = math.min(eff.maxHp, math.max(20, u.currentHp or eff.maxHp))
     if has_item(cores, "blood_core") then start_hp = math.max(15, math.floor(start_hp * 0.92)) end
@@ -194,6 +205,8 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
   return {
     time = 0, done = false, outcome = nil,
     biomeId = biome_id, biomeEffect = biome.effect,
+    swordColor = eq_sw and eq_sw.color or nil,
+    swordBurnMult = 1 + sw_burn,
     order = opts.order or "balanced", focusEnemyUid = nil,
     allyPower = ally_power, enemyPower = enemy_power,
     cores = cores, relics = relics or {}, destinyMod = destiny,

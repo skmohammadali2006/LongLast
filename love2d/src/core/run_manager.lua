@@ -364,6 +364,7 @@ function M.create_combat(state, meta_state)
     destinyMod = state.destinyMod,
     gold = state.economy.gold,
     metaUnlocks = (meta_state and meta_state.unlocks) or {},
+    equippedSword = meta_state and meta_state.equippedSword or nil,
   })
   state.rngSnap = rsvc:snapshot()
   state.economy.overclockDebt = 0

@@ -40,7 +40,12 @@ export function computeArmyPower(list = []) {
 
 /** Creates a self-contained deterministic combat simulation snapshot. */
 export function createCombatSim(playerUnits, waveDef, relics, rng, options = {}) {
-  const { overclockDebt = 0, order = 'balanced', cores = [], destinyMod = null, fateDebt = 0, gold = 0, metaUnlocks = [], morale = 0, runLevel = 1 } = options;
+  const { overclockDebt = 0, order = 'balanced', cores = [], destinyMod = null, fateDebt = 0, gold = 0, metaUnlocks = [], morale = 0, runLevel = 1, equippedSword = null } = options;
+  const swAtk = Number(equippedSword?.atk) || 0;
+  const swMag = Number(equippedSword?.mag) || 0;
+  const swSpd = Number(equippedSword?.spd) || 0;
+  const swCrit = Number(equippedSword?.crit) || 0;
+  const swBurn = Number(equippedSword?.burn) || 0;
   const hasMight = metaUnlocks.includes('combat_might');
   const hasIron  = metaUnlocks.includes('combat_iron');
   const hasCrit  = metaUnlocks.includes('combat_crit');
@@ -162,6 +167,12 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       critChance = Math.min(0.95, critChance + 0.10);
       critDamage += 0.25;
     }
+
+    // Equipped Store Sword bonuses!
+    if (swAtk) attack += swAtk;
+    if (swMag) magicPower += swMag;
+    if (swSpd) attackSpeed *= (1 + swSpd);
+    if (swCrit) critChance = Math.min(0.95, critChance + swCrit);
 
     // Live Morale & In-Run Level Scaling!
     attack = Math.round(attack * moraleMult * levelMult);
@@ -359,7 +370,8 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
     outcome: null,
     breached: false,
     biomeId: biome.id,
-    burnMult: biome.burnMult * (activeSynergies.includes('Toxic Blaze') ? 1.35 : 1.0),
+    burnMult: biome.burnMult * (activeSynergies.includes('Toxic Blaze') ? 1.35 : 1.0) * (1 + swBurn),
+    swordColor: equippedSword?.color || null,
     healMult: (cores.includes('nature_core') ? 1.35 : 1.0) * (biome.id === 'ashen_sanctum' ? 1.1 : biome.id === 'sunken_sanctum' ? 1.2 : 1.0),
     activeSynergies,
     destinyMod,

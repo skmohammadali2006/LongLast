@@ -86,7 +86,7 @@ local function write_all(map)
 end
 
 local function default_account(name, is_guest)
-  local owned = { "theme_plum" }
+  local owned = { "theme_plum", "sword_iron" }
   for _, e in ipairs(store_cat.FREE_EMOTES) do owned[#owned + 1] = e end
   return {
     id = is_guest and "guest" or ("acc_" .. tostring(name):lower():gsub("[^a-z0-9_]", "")),
@@ -102,6 +102,7 @@ local function default_account(name, is_guest)
     level = 1, xp = 0, embers = 120,
     ownedItems = owned,
     equippedTheme = "theme_plum",
+    equippedSword = "sword_iron",
     stats = { runs = 0, wins = 0, bestWave = 0 },
   }
 end
@@ -229,6 +230,12 @@ function M.update_profile(acc, patch)
   if patch.titleBadge and ALLOWED_TITLES[patch.titleBadge] then acc.titleBadge = patch.titleBadge end
   if patch.bio ~= nil then acc.bio = tostring(patch.bio):sub(1, 48) end
   if patch.activeCustomHeroId ~= nil then acc.activeCustomHeroId = patch.activeCustomHeroId end
+  if patch.equippedSword ~= nil then
+    local sw = store_cat.find(patch.equippedSword)
+    if sw and sw.type == "sword" and (sw.id == "sword_iron" or M.owns(acc, sw.id)) then
+      acc.equippedSword = sw.id
+    end
+  end
   if patch.starterHeroId ~= nil then
     local sid = patch.starterHeroId
     if sid == false or sid == "" then
@@ -268,7 +275,8 @@ function M.buy_item(acc, item_id)
   if not item then return false, "Item not found" end
   acc.ownedItems = acc.ownedItems or copy_list(store_cat.FREE_EMOTES)
   if M.owns(acc, item_id) then
-    if item.type == "theme" then acc.equippedTheme = item_id; M.save(acc) end
+    if item.type == "theme" then acc.equippedTheme = item_id; M.save(acc)
+    elseif item.type == "sword" then acc.equippedSword = item_id; M.save(acc) end
     return true, "equipped"
   end
   local cost = tonumber(item.cost) or 0
@@ -277,7 +285,8 @@ function M.buy_item(acc, item_id)
   if bal < cost then return false, "Need " .. cost .. " Embers" end
   acc.embers = bal - cost
   acc.ownedItems[#acc.ownedItems + 1] = item_id
-  if item.type == "theme" then acc.equippedTheme = item_id end
+  if item.type == "theme" then acc.equippedTheme = item_id
+  elseif item.type == "sword" then acc.equippedSword = item_id end
   M.save(acc)
   return true, "bought"
 end

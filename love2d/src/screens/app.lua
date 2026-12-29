@@ -101,6 +101,7 @@ function M.init()
   local init_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0), math.floor(tonumber(ctx.account.embers) or 0))
   ctx.meta.embers = init_emb
   ctx.account.embers = init_emb
+  ctx.meta.equippedSword = store_cat.get_sword(ctx.account.equippedSword)
   P.apply_theme(store_cat.get_theme(ctx.account.equippedTheme))
   ctx.inputs.rename = ctx.account.username or "Guest"
   ctx.inputs.bio = ctx.account.bio or "Forge Challenger"
@@ -306,7 +307,7 @@ local function start_combat()
     end
     local wdef = { wave = ctx.mpState.round, biome = ctx.state.preferredBiome or "ancient_forest", name = "2P DUEL R" .. ctx.mpState.round, scale = 1.0, goldReward = 0, rerollReward = 0, spawns = sp }
     local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
-    ctx.combatSim = combat_mod.create_combat_sim(ctx.mpState.p1Units, wdef, ctx.state.relics, rsvc:stream("combat"), { metaUnlocks = ctx.meta.unlocks or {} })
+    ctx.combatSim = combat_mod.create_combat_sim(ctx.mpState.p1Units, wdef, ctx.state.relics, rsvc:stream("combat"), { metaUnlocks = ctx.meta.unlocks or {}, equippedSword = ctx.meta.equippedSword })
     ctx.state.rngSnap = rsvc:snapshot()
     audio.set_track("combat"); audio.play("boss")
     ctx.screen = "combat"
@@ -1138,7 +1139,7 @@ local function draw_modal(fx, fy, fw, fh)
       if not ctx.state then start_new_run() end
       local wdef = { wave = ctx.state.wave, biome = ctx.state.preferredBiome or "ancient_forest", name = "ARMY CODE DUEL", scale = 1.05, goldReward = 65, rerollReward = 1, spawns = sp }
       local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
-      ctx.combatSim = combat_mod.create_combat_sim(get_active_units(), wdef, ctx.state.relics, rsvc:stream("combat"), { metaUnlocks = ctx.meta.unlocks or {} })
+      ctx.combatSim = combat_mod.create_combat_sim(get_active_units(), wdef, ctx.state.relics, rsvc:stream("combat"), { metaUnlocks = ctx.meta.unlocks or {}, equippedSword = ctx.meta.equippedSword })
       ctx.state.rngSnap = rsvc:snapshot()
       set_text_focus(nil); ctx.modal = nil; ctx.screen = "combat"; audio.set_track("combat")
     end })
@@ -1152,19 +1153,20 @@ local function draw_modal(fx, fy, fw, fh)
     love.graphics.printf(tostring(ctx.meta.embers or 0) .. " EMBERS", mx + 24, my + 58, mw - 48, "center")
     love.graphics.setColor(0.76, 0.84, 0.94)
     love.graphics.printf("Account: " .. acc.username .. "   ·   Earned In-Game Currency (Zero Real Money)", mx + 24, my + 84, mw - 48, "center")
-    local oh, oe, ot, th, te, tt = 0, 0, 0, 0, 0, 0
+    local oh, oe, ot, os_c, th, te, tt, ts_c = 0, 0, 0, 0, 0, 0, 0, 0
     for _, it in ipairs(store_cat.ITEMS) do
       local owned = accounts.owns(acc, it.id)
       if it.type == "character" then th = th + 1; if owned then oh = oh + 1 end
+      elseif it.type == "sword" then ts_c = ts_c + 1; if owned or it.id == "sword_iron" then os_c = os_c + 1 end
       elseif it.type == "emote" then te = te + 1; if owned then oe = oe + 1 end
       elseif it.type == "theme" then tt = tt + 1; if owned then ot = ot + 1 end end
     end
     local sk_n = #(ctx.meta.unlocks or {})
     local stats_rows = {
-      { "Skill Tree Perks", sk_n .. " / 12 Unlocked" },
+      { "Skill Tree", sk_n .. " / 12 Unlocked" },
       { "Store Heroes", oh .. " / " .. th .. " Owned" },
-      { "Paid Emotes", oe .. " / " .. te .. " Owned" },
-      { "Dual Themes", ot .. " / " .. tt .. " Owned" },
+      { "Forged Swords", os_c .. " / " .. ts_c .. " Owned" },
+      { "Emotes / Themes", oe .. "/" .. te .. "  ·  " .. ot .. "/" .. tt },
     }
     for i, sr in ipairs(stats_rows) do
       local sx = mx + 24 + ((i - 1) % 2) * 300
@@ -1212,7 +1214,7 @@ local function draw_modal(fx, fy, fw, fh)
       end
       love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.print(acc.username .. "   [" .. (acc.titleBadge or "Forge Knight") .. "]", mx + 98, my + 82)
       love.graphics.setColor(fcol); love.graphics.print("Lv." .. (acc.level or 1) .. "   ·   " .. (ctx.meta.embers or 0) .. " Embers   ·   " .. (acc.bio or "Forge Challenger"), mx + 98, my + 102)
-      love.graphics.setColor(0.76, 0.84, 0.94); love.graphics.print("Best W" .. (ctx.meta.bestWave or 0) .. "   ·   Wins " .. (ctx.meta.wins or 0) .. "   ·   Battles " .. #saved_r .. "   ·   Win Rate " .. wr .. "%", mx + 98, my + 120)
+      love.graphics.setColor(0.76, 0.84, 0.94); love.graphics.print("Best W" .. (ctx.meta.bestWave or 0) .. "  ·  Wins " .. (ctx.meta.wins or 0) .. "  ·  WR " .. wr .. "%  ·  " .. store_cat.get_sword(acc.equippedSword).name, mx + 98, my + 120)
 
       local cards = {
         { id = "meta_tree",  title = "SKILL TREE",  sub = "Unlock 12 permanent perks",    col = { 0.96, 0.81, 0.37 } },
@@ -1296,6 +1298,7 @@ local function draw_modal(fx, fy, fw, fh)
           if ok then
             ctx.account = res
             ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
+            ctx.meta.equippedSword = store_cat.get_sword(res.equippedSword)
             save.save_meta(ctx.meta)
             P.apply_theme(store_cat.get_theme(res.equippedTheme))
             ctx.inputs.rename = res.username; notify("Switched: " .. res.username)
@@ -1307,6 +1310,7 @@ local function draw_modal(fx, fy, fw, fh)
           local _, g = accounts.sign_out()
           ctx.account = g
           ctx.meta.embers = math.max(0, math.floor(tonumber(g.embers) or 0))
+          ctx.meta.equippedSword = store_cat.get_sword(g.equippedSword)
           save.save_meta(ctx.meta)
           P.apply_theme(store_cat.get_theme(g.equippedTheme))
           ctx.inputs.rename = g.username; notify("Signed out to Guest")
@@ -1320,6 +1324,7 @@ local function draw_modal(fx, fy, fw, fh)
         if ok then
           ctx.account = res
           ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
+          ctx.meta.equippedSword = store_cat.get_sword(res.equippedSword)
           save.save_meta(ctx.meta)
           P.apply_theme(store_cat.get_theme(res.equippedTheme))
           ctx.inputs.rename = res.username; set_text_focus(nil); notify("Created " .. res.username)
@@ -1330,6 +1335,7 @@ local function draw_modal(fx, fy, fw, fh)
         if ok then
           ctx.account = res
           ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
+          ctx.meta.equippedSword = store_cat.get_sword(res.equippedSword)
           save.save_meta(ctx.meta)
           P.apply_theme(store_cat.get_theme(res.equippedTheme))
           ctx.inputs.rename = res.username; set_text_focus(nil); notify("Signed in " .. res.username)
@@ -1459,16 +1465,17 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "store" then
     local acc = ctx.account or accounts.get_active()
     draw_modal_title("STORE  ·  " .. tostring(acc.embers or 0) .. " EMBERS", mx, my + 8, mw)
-    local tabs = { { "character", "Heroes (8)" }, { "emote", "Emotes (6)" }, { "theme", "Themes (8)" } }
+    local tabs = { { "character", "Heroes (8)" }, { "sword", "Swords (6)" }, { "emote", "Emotes (6)" }, { "theme", "Themes (8)" } }
     for i, t in ipairs(tabs) do
-      ui_w.button(ctx.ui, "st_t_" .. t[1], mx + 24 + (i - 1) * 198, my + 38, 190, 26, t[2], { active = ctx.storeTab == t[1], style = "parch", onClick = function() ctx.storeTab = t[1]; audio.play("click") end })
+      ui_w.button(ctx.ui, "st_t_" .. t[1], mx + 24 + (i - 1) * 149, my + 38, 143, 26, t[2], { active = ctx.storeTab == t[1], style = "parch", onClick = function() ctx.storeTab = t[1]; audio.play("click") end })
     end
     local list = store_cat.by_type(ctx.storeTab)
     for i, it in ipairs(list) do
       local bx = mx + 24 + ((i - 1) % 2) * 300
       local by = my + 74 + math.floor((i - 1) / 2) * 58
-      local owned = accounts.owns(acc, it.id)
-      ui_w.rect_bevel(bx, by, 290, 50, owned and { 0.85, 0.95, 0.85, 1 } or { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
+      local owned = accounts.owns(acc, it.id) or (it.id == "sword_iron")
+      local is_eq = (it.type == "theme" and acc.equippedTheme == it.id) or (it.type == "sword" and (acc.equippedSword or "sword_iron") == it.id)
+      ui_w.rect_bevel(bx, by, 290, 50, is_eq and { 0.80, 0.96, 0.84, 1 } or owned and { 0.88, 0.94, 0.86, 1 } or { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
       if it.type == "character" then
         local sp = hd.get_sprite(it.sprite or it.unitId)
         if sp then
@@ -1478,12 +1485,28 @@ local function draw_modal(fx, fy, fw, fh)
         end
         love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 48, by + 6)
         love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 26), bx + 48, by + 26)
+      elseif it.type == "sword" then
+        local sc = it.color or { 0.80, 0.84, 0.88 }
+        ui_w.rect_bevel(bx + 6, by + 7, 36, 36, { 0.09, 0.12, 0.20, 1 }, sc, P.plumDark, sc)
+        love.graphics.push()
+        love.graphics.translate(bx + 24, by + 25)
+        love.graphics.rotate(-0.78)
+        love.graphics.setColor(sc[1], sc[2], sc[3], 1)
+        love.graphics.polygon("fill", -3, 7, -3, -10, 0, -14, 3, -10, 3, 7)
+        love.graphics.setColor(1, 1, 1, 0.65)
+        love.graphics.rectangle("fill", -1, -11, 2, 16)
+        love.graphics.setColor(0.95, 0.78, 0.28, 1)
+        love.graphics.rectangle("fill", -7, 6, 14, 3)
+        love.graphics.rectangle("fill", -2, 9, 4, 6)
+        love.graphics.pop()
+        love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 48, by + 6)
+        love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 26), bx + 48, by + 26)
       else
         love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 8, by + 6)
         love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 34), bx + 8, by + 26)
       end
       local can_dep = owned and it.type == "character" and ctx.state and ctx.screen == "prep" and not has(ctx.state.deployedStoreHeroes, it.id)
-      local lbl = can_dep and "DEPLOY" or (owned and (it.type == "theme" and (acc.equippedTheme == it.id and "ACTIVE" or "EQUIP") or "OWNED") or (tostring(it.cost) .. " Emb"))
+      local lbl = can_dep and "DEPLOY" or (owned and ((it.type == "theme" or it.type == "sword") and (is_eq and "ACTIVE" or "EQUIP") or "OWNED") or (tostring(it.cost) .. " Emb"))
       ui_w.button(ctx.ui, "sb_" .. it.id, bx + 206, by + 10, 76, 30, lbl, { style = can_dep and "crimson" or (owned and "sky" or "gold"), onClick = function()
         if can_dep then
           if #ctx.state.units >= ctx.state.armyCap then notify("Army cap reached!"); return end
@@ -1498,8 +1521,9 @@ local function draw_modal(fx, fy, fw, fh)
         local ok, res = accounts.buy_item(acc, it.id)
         if ok then
           ctx.meta.embers = math.max(0, math.floor(tonumber(acc.embers) or 0))
-          save.save_meta(ctx.meta)
           if it.type == "theme" then P.apply_theme(store_cat.get_theme(it.id)) end
+          if it.type == "sword" then ctx.meta.equippedSword = store_cat.get_sword(it.id) end
+          save.save_meta(ctx.meta)
           audio.play("evolve"); notify(res == "bought" and ("Unlocked " .. it.name .. "!") or ("Equipped " .. it.name))
         else notify(res) end
       end })
@@ -1649,6 +1673,7 @@ local function draw_modal(fx, fy, fw, fh)
             cores = ctx.state.cores,
             metaUnlocks = ctx.meta.unlocks or {},
             fateDebt = ctx.state.fateDebt,
+            equippedSword = ctx.meta.equippedSword,
           })
           ctx.state.rngSnap = rsvc:snapshot()
           ctx.screen = "combat"
@@ -2044,35 +2069,40 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
   if ctx.emoteOpen then
     local acc = ctx.account or accounts.get_active()
-    ui_w.rect_bevel(272, 340, 412, 60, { 0.06, 0.09, 0.16, 0.94 }, P.gold, P.plumDark, P.gold)
+    ui_w.rect_bevel(272, 338, 434, 62, { 0.06, 0.09, 0.16, 0.96 }, P.gold, P.plumDark, P.gold)
+    ui_w.button(ctx.ui, "em_close", 682, 342, 20, 20, "X", { style = "crimson", onClick = function() ctx.emoteOpen = false; audio.play("click") end })
     for i, em in ipairs(emotes_data.EMOTES) do
       local col_i = (i - 1) % 5
       local row_i = math.floor((i - 1) / 5)
       local ex = 278 + col_i * 80
-      local ey = 345 + row_i * 26
+      local ey = 344 + row_i * 26
       local owned_em = (em.cost == 0) or accounts.owns(acc, em.id)
       ui_w.button(ctx.ui, "em_" .. em.id, ex, ey, 76, 23, owned_em and em.label or (em.label .. "*"), { style = owned_em and "parch" or "plum", onClick = function()
         if not owned_em then
           notify("Unlock " .. em.label .. " in Store!")
           return
         end
-        local ax, ay, auid
+        local ax, ay, auid = 1.5, 1.0, nil
         if ctx.screen == "combat" and ctx.combatSim then
           local live = nil
           for _, a in ipairs(ctx.combatSim.allies or {}) do
-            if a.alive and a.uid == ctx.selectedUid then live = a break end
+            if a.alive and a.uid == ctx.selectedUid then live = a; break end
           end
           if not live then
-            for _, a in ipairs(ctx.combatSim.allies or {}) do if a.alive then live = a break end end
+            for _, a in ipairs(ctx.combatSim.allies or {}) do if a.alive then live = a; break end end
           end
-          if live then ax, ay, auid = live.x, live.y, live.uid end
-        end
-        if not ax then
+          if not live then
+            for _, e in ipairs(ctx.combatSim.enemies or {}) do if e.alive then live = e; break end end
+          end
+          if live then ax, ay, auid = live.x or 1.5, live.y or 1.0, live.uid end
+        else
           local anchor = sel_u or st.units[1]
-          if anchor then ax, ay, auid = anchor.col or 1, anchor.row or 1, anchor.uid end
+          if anchor then ax, ay, auid = anchor.col or 1.5, anchor.row or 1.0, anchor.uid end
         end
-        if ax then battle_view.add_emote(ctx.bv, ax, ay, em, auid) end
+        local epx, epy = battle_view.cell_center(bx + 8, by + 8, bw - 16, bh - 16, ax, ay)
+        battle_view.add_emote(ctx.bv, ax, ay, em, auid, epx, epy)
         audio.play_emote(em.id)
+        notify("Emote: " .. em.label, 1.2)
         ctx.emoteOpen = false
       end })
     end
