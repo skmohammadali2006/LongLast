@@ -239,13 +239,39 @@ local function draw_biome(biome_id, x, y, w, h, lane_top, lane_bot, time)
         local sy = y + ((i * 37 + (time or 0) * (24 + (i % 4) * 14)) % h)
         love.graphics.circle("fill", sx, sy, 1.4 + (i % 3) * 0.7)
       end
-    elseif biome_id == "volcanic_lands" or biome_id == "redrock_canyon" then
+    elseif biome_id == "volcanic_lands" or biome_id == "redrock_canyon" or biome_id == "obsidian_caldera" then
       love.graphics.setBlendMode("add")
-      for i = 0, 12 do
+      for i = 0, (biome_id == "obsidian_caldera" and 22 or 12) do
         local ex = x + ((i * 71 + math.sin((time or 0) * 1.4 + i) * 18) % w)
         local ey = y + h - (((i * 29 + (time or 0) * (26 + (i % 3) * 14)) % h))
-        love.graphics.setColor(1.0, 0.56, 0.14, 0.55)
-        love.graphics.circle("fill", ex, ey, 1.8)
+        love.graphics.setColor(1.0, biome_id == "obsidian_caldera" and 0.44 or 0.56, 0.14, 0.62)
+        love.graphics.circle("fill", ex, ey, biome_id == "obsidian_caldera" and 2.1 or 1.8)
+      end
+      love.graphics.setBlendMode("alpha")
+    elseif biome_id == "sky_citadel" then
+      love.graphics.setColor(1.0, 0.98, 0.88, 0.62)
+      for i = 0, 14 do
+        local wx = x + ((i * 83 + (time or 0) * (28 + (i % 3) * 10)) % w)
+        local wy = y + ((i * 41 + math.sin((time or 0) * 1.8 + i) * 12) % h)
+        love.graphics.ellipse("fill", wx, wy, 4.5, 1.5)
+      end
+    elseif biome_id == "sunken_sanctum" then
+      love.graphics.setBlendMode("add")
+      for i = 0, 18 do
+        local bx = x + ((i * 59 + math.sin((time or 0) * 1.2 + i) * 10) % w)
+        local by = y + h - (((i * 37 + (time or 0) * (18 + (i % 3) * 8)) % h))
+        love.graphics.setColor(0.28, 0.92, 0.86, 0.48)
+        love.graphics.circle("line", bx, by, 2.2 + (i % 3) * 0.9)
+      end
+      love.graphics.setBlendMode("alpha")
+    elseif biome_id == "starlight_nexus" then
+      love.graphics.setBlendMode("add")
+      for i = 0, 24 do
+        local sx = x + ((i * 67 + (time or 0) * 6) % w)
+        local sy = y + ((i * 43) % h)
+        local tw = 0.35 + 0.65 * math.sin((time or 0) * 3.2 + i)
+        love.graphics.setColor(i % 2 == 0 and 0.78 or 1.0, i % 2 == 0 and 0.56 or 0.92, i % 2 == 0 and 1.0 or 0.62, 0.70 * tw)
+        love.graphics.circle("fill", sx, sy, 1.4 + (i % 2) * 0.7)
       end
       love.graphics.setBlendMode("alpha")
     else

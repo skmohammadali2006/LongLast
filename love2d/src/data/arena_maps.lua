@@ -1,7 +1,7 @@
 -- LongLast LÖVE2D — Full 4x10-Node Branching Arena World Maps
 local M = {}
 
-M.ARENA_ORDER = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom" }
+M.ARENA_ORDER = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom", "sky_citadel", "sunken_sanctum", "obsidian_caldera", "starlight_nexus" }
 
 M.MAPS = {
   ancient_forest = {
@@ -70,6 +70,74 @@ M.MAPS = {
       { id = "f8",  x = 32, y = 22, type = "shop",     name = "Armory Alcove",    next = { "f10" },      reward = "Forge Shop" },
       { id = "f9",  x = 68, y = 22, type = "shrine",   name = "Aether Brazier",   next = { "f10" },      reward = "Full Heal · +15 HP" },
       { id = "f10", x = 50, y = 10, type = "boss",     name = "Time Spire",       next = {},             reward = "Victory!", bossId = "time_warden" },
+    },
+  },
+  sky_citadel = {
+    id = "sky_citadel", name = "Sky Citadel", short = "Sky", accent = { 0.99, 0.88, 0.28 },
+    rule = "+10% SPD & +12% Crit", startWave = 1, baseScale = 1.35, bossId = "gatebreaker",
+    enemies = { "archer", "shieldbearer", "swarmer" },
+    nodes = {
+      { id = "s1", x = 50, y = 88, type = "battle", name = "Cloud Terrace", next = { "s2", "s3" }, reward = "+50g" },
+      { id = "s2", x = 24, y = 72, type = "treasure", name = "Gilded Reliquary", next = { "s4" }, reward = "+60g · +1 Wild" },
+      { id = "s3", x = 76, y = 72, type = "elite", name = "Gale Archway", next = { "s4", "s5" }, reward = "+70g · +1R · +1E" },
+      { id = "s4", x = 28, y = 55, type = "shop", name = "Cloud Bazaar", next = { "s6" }, reward = "Forge Shop" },
+      { id = "s5", x = 72, y = 55, type = "shrine", name = "Sun Altar", next = { "s6", "s7" }, reward = "Full Heal · +15 HP" },
+      { id = "s6", x = 22, y = 38, type = "battle", name = "Bridge of Dawn", next = { "s8" }, reward = "+60g" },
+      { id = "s7", x = 78, y = 38, type = "treasure", name = "Banner Cache", next = { "s8", "s9" }, reward = "+60g · +1 Wild" },
+      { id = "s8", x = 32, y = 22, type = "elite", name = "Spire Guard", next = { "s10" }, reward = "+75g · +1R · +1E" },
+      { id = "s9", x = 68, y = 22, type = "shrine", name = "Zephyr Font", next = { "s10" }, reward = "Full Heal · +15 HP" },
+      { id = "s10", x = 50, y = 10, type = "boss", name = "Golden Keep", next = {}, reward = "+110g · +25 Emb", bossId = "gatebreaker" },
+    },
+  },
+  sunken_sanctum = {
+    id = "sunken_sanctum", name = "Sunken Sanctum", short = "Sunken", accent = { 0.18, 0.83, 0.75 },
+    rule = "Tidal Mend & +15% MAG", startWave = 4, baseScale = 1.75, bossId = "mirror_queen",
+    enemies = { "disruptor", "healer", "shieldbearer", "assassin" },
+    nodes = {
+      { id = "u1", x = 50, y = 88, type = "battle", name = "Flooded Gate", next = { "u2", "u3" }, reward = "+55g" },
+      { id = "u2", x = 24, y = 72, type = "shrine", name = "Coral Spring", next = { "u4" }, reward = "Full Heal · +15 HP" },
+      { id = "u3", x = 76, y = 72, type = "battle", name = "Aqueduct Walk", next = { "u4", "u5" }, reward = "+60g" },
+      { id = "u4", x = 28, y = 55, type = "elite", name = "Statue Hall", next = { "u6" }, reward = "+75g · +1R · +1E" },
+      { id = "u5", x = 72, y = 55, type = "shop", name = "Pearl Diver", next = { "u7" }, reward = "Forge Shop" },
+      { id = "u6", x = 22, y = 38, type = "treasure", name = "Jade Chest", next = { "u8" }, reward = "+65g · +1 Wild" },
+      { id = "u7", x = 78, y = 38, type = "elite", name = "Tide Basin", next = { "u8", "u9" }, reward = "+75g · +1R · +1E" },
+      { id = "u8", x = 32, y = 22, type = "shrine", name = "Lagoon Altar", next = { "u10" }, reward = "Full Heal · +15 HP" },
+      { id = "u9", x = 68, y = 22, type = "shop", name = "Relic Grotto", next = { "u10" }, reward = "Forge Shop" },
+      { id = "u10", x = 50, y = 10, type = "boss", name = "Abyssal Throne", next = {}, reward = "+115g · +25 Emb", bossId = "mirror_queen" },
+    },
+  },
+  obsidian_caldera = {
+    id = "obsidian_caldera", name = "Obsidian Caldera", short = "Caldera", accent = { 0.98, 0.45, 0.09 },
+    rule = "Magma Forge +35% Burn", startWave = 7, baseScale = 2.35, bossId = "ash_colossus",
+    enemies = { "shieldbearer", "archer", "summoner", "mimic" },
+    nodes = {
+      { id = "o1", x = 50, y = 88, type = "battle", name = "Basalt Span", next = { "o2", "o3" }, reward = "+65g" },
+      { id = "o2", x = 24, y = 72, type = "shop", name = "Cinder Smith", next = { "o4" }, reward = "Forge Shop" },
+      { id = "o3", x = 76, y = 72, type = "treasure", name = "Magma Vault", next = { "o4", "o5" }, reward = "+70g · +1 Wild" },
+      { id = "o4", x = 28, y = 55, type = "elite", name = "Chain Pillar", next = { "o6" }, reward = "+80g · +1R · +1E" },
+      { id = "o5", x = 72, y = 55, type = "shrine", name = "Ember Brazier", next = { "o7" }, reward = "Full Heal · +15 HP" },
+      { id = "o6", x = 22, y = 38, type = "battle", name = "Lava Falls", next = { "o8" }, reward = "+70g" },
+      { id = "o7", x = 78, y = 38, type = "elite", name = "Slag Rampart", next = { "o8", "o9" }, reward = "+80g · +1R · +1E" },
+      { id = "o8", x = 32, y = 22, type = "treasure", name = "Pyre Hoard", next = { "o10" }, reward = "+70g · +1 Wild" },
+      { id = "o9", x = 68, y = 22, type = "shrine", name = "Anvil Shrine", next = { "o10" }, reward = "Full Heal · +15 HP" },
+      { id = "o10", x = 50, y = 10, type = "boss", name = "Caldera Heart", next = {}, reward = "+125g · +25 Emb", bossId = "ash_colossus" },
+    },
+  },
+  starlight_nexus = {
+    id = "starlight_nexus", name = "Starlight Nexus", short = "Starlight", accent = { 0.75, 0.52, 0.99 },
+    rule = "+25% Energy & Astral Crits", startWave = 10, baseScale = 2.85, bossId = "reel_eater",
+    enemies = { "disruptor", "summoner", "assassin", "mimic" },
+    nodes = {
+      { id = "n1", x = 50, y = 88, type = "battle", name = "Star Slab", next = { "n2", "n3" }, reward = "+75g" },
+      { id = "n2", x = 24, y = 72, type = "shrine", name = "Astral Lens", next = { "n4" }, reward = "Full Heal · +15 HP" },
+      { id = "n3", x = 76, y = 72, type = "elite", name = "Crystal Arch", next = { "n4", "n5" }, reward = "+85g · +1R · +1E" },
+      { id = "n4", x = 28, y = 55, type = "treasure", name = "Nebula Chest", next = { "n6" }, reward = "+75g · +1 Wild" },
+      { id = "n5", x = 72, y = 55, type = "shop", name = "Astrolabe Stall", next = { "n7" }, reward = "Forge Shop" },
+      { id = "n6", x = 22, y = 38, type = "battle", name = "Rune Ring", next = { "n8" }, reward = "+80g" },
+      { id = "n7", x = 78, y = 38, type = "elite", name = "Comet Crest", next = { "n8", "n9" }, reward = "+85g · +1R · +1E" },
+      { id = "n8", x = 32, y = 22, type = "shop", name = "Star Merchant", next = { "n10" }, reward = "Forge Shop" },
+      { id = "n9", x = 68, y = 22, type = "shrine", name = "Zenith Beacon", next = { "n10" }, reward = "Full Heal · +15 HP" },
+      { id = "n10", x = 50, y = 10, type = "boss", name = "Nexus Sovereign", next = {}, reward = "Nexus Victory!", bossId = "reel_eater" },
     },
   },
 }

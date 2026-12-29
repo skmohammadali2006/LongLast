@@ -16,6 +16,10 @@ local BG_FILES = {
   redrock_canyon    = "assets/bg_canyon.jpg",
   void_realm        = "assets/bg_cavern.jpg",
   deep_cavern       = "assets/bg_cavern.jpg",
+  sky_citadel       = "assets/bg_sky.jpg",
+  sunken_sanctum    = "assets/bg_sunken.jpg",
+  obsidian_caldera  = "assets/bg_obsidian.jpg",
+  starlight_nexus   = "assets/bg_starlight.jpg",
 }
 
 local SPRITE_FILES = {
@@ -246,11 +250,14 @@ function M.draw_longlast_logo(x, y, w, time, style)
   if prev and love.graphics.setFont then love.graphics.setFont(prev) end
 end
 
--- Crisp vector Settings gear icon (used on Title & HUD — icon only, no "Settings" text!)
+-- Ornate metallic Settings gear icon (double bevelled brass-gold ring + crisp 8-tooth gear + luminous hub!)
 function M.draw_gear_icon(cx, cy, r, col)
-  local c = col or { 0.96, 0.93, 0.86, 1 }
+  local c = col or { 1.0, 0.93, 0.72, 1 }
+  -- Subtle dark shadow backing for crisp contrast
+  love.graphics.setColor(0.05, 0.07, 0.12, 0.75)
+  love.graphics.circle("fill", cx, cy + 1, r * 0.92)
   love.graphics.setColor(c[1], c[2], c[3], c[4] or 1)
-  local outer = r * 0.96
+  local outer = r * 1.00
   local inner = r * 0.64
   for i = 0, 7 do
     local ang = (i / 8) * math.pi * 2
@@ -509,45 +516,61 @@ function M.draw_splash_fx(time, x, y, w, h)
   love.graphics.setBlendMode("alpha")
 end
 
--- Clean cover-art atmosphere overlay: crisp rotating rune circle at Sorceress's casting hand + subtle dust specks.
--- (All misplaced floating orb/dot blobs on staff, valley, plume & chest removed!)
+-- Subtle individual character alive animations aligned precisely to enhanced cover_art.jpg!
+-- (Paladin lion shield breath, Knight sword blade sheen, Sorceress rune arc, Ranger arrow tip, Colossus chest core, Orc road dust)
 local cover_motes = nil
 function M.draw_cover_fx(time, x, y, w, h)
   if not has_love_gfx() then return end
   if not cover_motes then
     cover_motes = {}
-    for i = 1, 18 do
+    for i = 1, 14 do
       cover_motes[i] = {
-        x = (i * 0.193) % 1, y = (i * 0.271) % 1,
-        vx = 0.005 + (i % 3) * 0.003, vy = -0.008 - (i % 3) * 0.004,
-        r = 0.9 + (i % 2) * 0.55, gold = (i % 4 ~= 0), phase = i * 1.3,
+        x = 0.72 + ((i * 0.031) % 0.24), y = 0.60 + ((i * 0.043) % 0.16),
+        vx = -0.008 - (i % 3) * 0.003, vy = -0.006 - (i % 2) * 0.004,
+        r = 0.8 + (i % 2) * 0.45, phase = i * 1.1,
       }
     end
   end
   love.graphics.setBlendMode("add")
-  -- Crisp rotating golden arcane rune circle aligned to Sorceress's casting hand
-  local rcx, rcy, rr = x + w * 0.486, y + h * 0.462, math.max(18, h * 0.066)
-  local pulse = 0.72 + 0.28 * math.sin(time * 3.8)
-  love.graphics.setColor(1.0, 0.82, 0.32, 0.14 * pulse)
-  love.graphics.circle("fill", rcx, rcy, rr * 1.35)
-  love.graphics.setColor(1.0, 0.90, 0.42, 0.72 * pulse)
-  love.graphics.setLineWidth(1.8)
+  -- 1. Paladin lion shield subtle warm breathing sheen (far left)
+  local pPulse = 0.5 + 0.5 * math.sin(time * 1.9)
+  love.graphics.setColor(1.0, 0.86, 0.44, 0.075 * pPulse)
+  love.graphics.ellipse("fill", x + w * 0.228, y + h * 0.565, w * 0.030, h * 0.055)
+  -- 2. Knight greatsword razor-thin diagonal steel glint (never hits plume!)
+  local kf = (time * 0.36) % 1
+  local kx = x + w * (0.285 + kf * 0.032)
+  local ky = y + h * (0.435 - kf * 0.225)
+  local ka = math.sin(kf * math.pi)
+  love.graphics.setColor(0.88, 0.96, 1.0, 0.55 * ka)
+  love.graphics.setLineWidth(2)
+  love.graphics.line(kx - 4, ky + 6, kx + 4, ky - 6)
+  -- 3. Sorceress hand rotating golden rune arc (tightly on painted circle)
+  local rcx, rcy, rr = x + w * 0.486, y + h * 0.456, math.max(16, h * 0.058)
+  local sp = 0.65 + 0.35 * math.sin(time * 3.4)
+  love.graphics.setColor(1.0, 0.92, 0.46, 0.55 * sp)
+  love.graphics.setLineWidth(1.4)
   love.graphics.circle("line", rcx, rcy, rr)
-  love.graphics.setColor(0.98, 0.58, 0.16, 0.56 * pulse)
-  love.graphics.setLineWidth(1.2)
-  love.graphics.circle("line", rcx, rcy, rr * 0.72)
   for i = 0, 5 do
     local ang = time * 1.05 + (i / 6) * math.pi * 2
-    love.graphics.setColor(1.0, 0.96, 0.76, 0.88)
-    love.graphics.circle("fill", rcx + math.cos(ang) * rr, rcy + math.sin(ang) * rr, 1.8)
+    love.graphics.setColor(1.0, 0.96, 0.78, 0.85 * sp)
+    love.graphics.circle("fill", rcx + math.cos(ang) * rr, rcy + math.sin(ang) * rr, 1.5)
   end
-  -- Ultra-subtle sunlit dust specks only (small, low alpha, never looks like misplaced orbs!)
+  -- 4. Ranger enchanted cyan arrowhead tiny micro-shimmer (tightly on arrow tip!)
+  local ap = 0.45 + 0.55 * math.sin(time * 4.4)
+  love.graphics.setColor(0.32, 0.86, 1.0, 0.28 * ap)
+  love.graphics.circle("fill", x + w * 0.588, y + h * 0.548, 4.5)
+  love.graphics.setColor(0.90, 0.98, 1.0, 0.65 * ap)
+  love.graphics.circle("fill", x + w * 0.588, y + h * 0.548, 1.8)
+  -- 5. Colossus chest furnace subtle molten pulse (strictly inside crack)
+  local gp = 0.45 + 0.55 * math.sin(time * 2.2)
+  love.graphics.setColor(1.0, 0.50, 0.14, 0.16 * gp)
+  love.graphics.ellipse("fill", x + w * 0.706, y + h * 0.362, 11, 7)
+  -- 6. Orc army road dust motes (right foreground road)
   for _, m in ipairs(cover_motes) do
-    local mx = x + ((m.x + m.vx * time) % 1) * w
-    local my = y + ((m.y + m.vy * time) % 1) * h
-    local tw = 0.35 + 0.65 * math.sin(time * 2.6 + m.phase)
-    if m.gold then love.graphics.setColor(1.0, 0.86, 0.42, 0.42 * tw)
-    else love.graphics.setColor(0.75, 0.92, 1.0, 0.30 * tw) end
+    local mx = x + (m.x + ((m.vx * time) % 0.08)) * w
+    local my = y + (m.y + ((m.vy * time) % 0.06)) * h
+    local tw = 0.35 + 0.65 * math.sin(time * 2.4 + m.phase)
+    love.graphics.setColor(0.96, 0.84, 0.54, 0.34 * tw)
     love.graphics.circle("fill", mx, my, m.r)
   end
   love.graphics.setBlendMode("alpha")

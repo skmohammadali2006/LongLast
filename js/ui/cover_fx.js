@@ -16,14 +16,13 @@ export class CoverFx {
     this.width = 640;
     this.height = 360;
     this.time = 0;
-    this.motes = Array.from({ length: 18 }, (_, i) => ({
-      x: (i * 0.193) % 1,
-      y: (i * 0.271) % 1,
-      vx: 0.005 + (i % 3) * 0.003,
-      vy: -0.008 - (i % 3) * 0.004,
-      r: 0.85 + (i % 2) * 0.45,
-      gold: i % 4 !== 0,
-      phase: i * 1.3,
+    this.motes = Array.from({ length: 14 }, (_, i) => ({
+      x: 0.72 + ((i * 0.031) % 0.24),
+      y: 0.60 + ((i * 0.043) % 0.16),
+      vx: -0.008 - (i % 3) * 0.003,
+      vy: -0.006 - (i % 2) * 0.004,
+      r: 0.8 + (i % 2) * 0.45,
+      phase: i * 1.1,
     }));
   }
 
@@ -98,22 +97,57 @@ export class CoverFx {
     const h = this.height;
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Clean rotating golden-amber rune circle aligned to Sorceress's casting hand
-    //    (All misplaced floating orbs/dots on staff, valley, plume & Colossus removed!)
-    this.drawRuneCircle(w * 0.485, h * 0.455, Math.max(18, Math.min(34, h * 0.064)));
-
-    // 2. Ultra-subtle drifting dust specks only (tiny, soft, never looks like misplaced dots)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+
+    // 1. Paladin lion shield subtle warm breathing sheen (far left)
+    const pPulse = 0.5 + 0.5 * Math.sin(this.time * 1.9);
+    const pg = ctx.createRadialGradient(w * 0.228, h * 0.565, 1, w * 0.228, h * 0.565, Math.max(12, h * 0.05));
+    pg.addColorStop(0, `rgba(255, 224, 128, ${(0.12 * pPulse).toFixed(3)})`);
+    pg.addColorStop(1, 'rgba(255, 196, 64, 0)');
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.ellipse(w * 0.228, h * 0.565, w * 0.032, h * 0.058, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 2. Knight greatsword razor-thin diagonal steel glint (never crosses plume!)
+    const kf = (this.time * 0.36) % 1;
+    const kx = w * (0.285 + kf * 0.032);
+    const ky = h * (0.435 - kf * 0.225);
+    const ka = Math.sin(kf * Math.PI);
+    ctx.strokeStyle = `rgba(224, 244, 255, ${(0.62 * ka).toFixed(2)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(kx - 4, ky + 6); ctx.lineTo(kx + 4, ky - 6); ctx.stroke();
+
+    // 3. Sorceress casting hand rotating thin golden rune arc (aligned strictly to painted circle)
+    const rcx = w * 0.486, rcy = h * 0.456, rr = Math.max(16, Math.min(30, h * 0.058));
+    const sp = 0.65 + 0.35 * Math.sin(this.time * 3.4);
+    ctx.strokeStyle = `rgba(255, 232, 118, ${(0.55 * sp).toFixed(2)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(rcx, rcy, rr, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const ang = this.time * 1.05 + (i / 6) * Math.PI * 2;
+      ctx.fillStyle = `rgba(255, 246, 200, ${(0.85 * sp).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(rcx + Math.cos(ang) * rr, rcy + Math.sin(ang) * rr, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 4. Ranger enchanted cyan arrowhead tiny micro-shimmer (strictly on arrow tip!)
+    const ap = 0.45 + 0.55 * Math.sin(this.time * 4.4);
+    ctx.fillStyle = `rgba(82, 220, 255, ${(0.28 * ap).toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(w * 0.588, h * 0.548, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(232, 250, 255, ${(0.68 * ap).toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(w * 0.588, h * 0.548, 1.8, 0, Math.PI * 2); ctx.fill();
+
+    // 5. Colossus chest furnace subtle molten pulse (strictly inside crack)
+    const gp = 0.45 + 0.55 * Math.sin(this.time * 2.2);
+    ctx.fillStyle = `rgba(255, 128, 36, ${(0.18 * gp).toFixed(2)})`;
+    ctx.beginPath(); ctx.ellipse(w * 0.706, h * 0.362, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 6. Orc army road dust specks (right foreground road)
     for (const m of this.motes) {
-      const tw = 0.35 + 0.65 * Math.sin(this.time * 2.6 + m.phase);
-      const px = m.x * w + Math.sin(this.time * 1.1 + m.phase) * 5;
-      const py = m.y * h;
-      ctx.globalAlpha = tw * 0.42;
-      ctx.fillStyle = m.gold ? '#fde047' : '#bae6fd';
-      ctx.beginPath();
-      ctx.arc(px, py, m.r, 0, Math.PI * 2);
-      ctx.fill();
+      const tw = 0.35 + 0.65 * Math.sin(this.time * 2.4 + m.phase);
+      const px = (m.x + ((m.vx * this.time) % 0.08)) * w;
+      const py = (m.y + ((m.vy * this.time) % 0.06)) * h;
+      ctx.fillStyle = `rgba(245, 214, 138, ${(0.36 * tw).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(px, py, m.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }

@@ -39,6 +39,38 @@ export const BIOMES = {
     enemyMoveMult: 0.88,
     burnMult: 1.25,
   },
+  sky_citadel: {
+    id: 'sky_citadel',
+    name: 'Sky Citadel',
+    description: 'Floating ivory battlements above a golden cloud sea.',
+    ambientBonus: 'Tailwind: Allies gain +10% Move Speed & +12% Crit.',
+    enemyMoveMult: 1.04,
+    burnMult: 1.0,
+  },
+  sunken_sanctum: {
+    id: 'sunken_sanctum',
+    name: 'Sunken Sanctum',
+    description: 'Flooded jade temple lit by cyan coral & waterfalls.',
+    ambientBonus: 'Tidal Mend: Allies regen & Magic hits +15% harder.',
+    enemyMoveMult: 0.94,
+    burnMult: 0.85,
+  },
+  obsidian_caldera: {
+    id: 'obsidian_caldera',
+    name: 'Obsidian Caldera',
+    description: 'Forged basalt bridge spanning roaring rivers of magma.',
+    ambientBonus: 'Magma Forge: Burn +40% DMG & melee attacks hit harder.',
+    enemyMoveMult: 1.06,
+    burnMult: 1.4,
+  },
+  starlight_nexus: {
+    id: 'starlight_nexus',
+    name: 'Starlight Nexus',
+    description: 'Astral slate platform beneath rotating brass astrolabes.',
+    ambientBonus: 'Cosmic Surge: +25% Energy gain & stronger crit bursts.',
+    enemyMoveMult: 1.0,
+    burnMult: 1.1,
+  },
 };
 
 export const BIOME = BIOMES.ashen_sanctum;

@@ -49,6 +49,7 @@ local ctx = {
   menuMode = "campaign",
   menuCmd = "warlord",
   menuStartStage = 1,
+  menuBiome = "ancient_forest",
   menuSlot = 1,
   account = nil,
   accTab = "profile",
@@ -116,7 +117,10 @@ function M.init()
   }
 end
 
-local STAGE_BIOMES = { [1] = "ancient_forest", [4] = "void_realm", [7] = "volcanic_lands", [10] = "frozen_kingdom" }
+local STAGE_BIOMES = {
+  [1] = "ancient_forest", [4] = "void_realm", [7] = "volcanic_lands", [10] = "frozen_kingdom",
+  [13] = "sky_citadel", [16] = "sunken_sanctum", [19] = "obsidian_caldera", [22] = "starlight_nexus",
+}
 
 local function set_text_focus(key)
   ctx.textFocus = key
@@ -134,10 +138,10 @@ local function start_new_run()
     saveSlot = ctx.menuSlot,
   }, ctx.meta)
   ctx.state.endless = (ctx.menuMode == "infinite")
-  ctx.state.preferredBiome = STAGE_BIOMES[ctx.menuStartStage] or "ancient_forest"
+  ctx.state.preferredBiome = ctx.menuBiome or STAGE_BIOMES[ctx.menuStartStage] or "ancient_forest"
   if mode_arg == "campaign" and ctx.menuStartStage > 1 then
-    ctx.state.wave = ctx.menuStartStage
-    local tier = math.floor((ctx.menuStartStage - 1) / 3) -- 1=Cavern, 2=Canyon, 3=Frost
+    ctx.state.wave = math.min(12, ctx.menuStartStage)
+    local tier = math.floor((math.min(12, ctx.menuStartStage) - 1) / 3) -- 1=Cavern, 2=Canyon, 3=Frost
     ctx.state.economy.gold = ctx.state.economy.gold + tier * 60
     ctx.state.economy.gems = (ctx.state.economy.gems or 0) + tier
     ctx.state.economy.coins = (ctx.state.economy.coins or 0) + tier * 2
@@ -155,6 +159,21 @@ local function start_new_run()
   end
   ctx.state.arenaMap = arena_maps.create_progress(ctx.state.preferredBiome)
   ctx.state.deployedStoreHeroes = {}
+  do
+    local acc = ctx.account or accounts.get_active()
+    if acc and acc.starterHeroId and accounts.owns(acc, acc.starterHeroId) then
+      local sh = store_cat.find(acc.starterHeroId)
+      if sh and sh.type == "character" and sh.unitId and #ctx.state.units < ctx.state.armyCap then
+        local col = (sh.unitId == "arcanist" or sh.unitId == "skirmisher") and 0 or 2
+        local su = units_mod.create_unit(sh.unitId, 0, col, { advanced = true })
+        su.name = sh.name
+        su.storeHeroId = sh.id
+        su.currentHp = units_mod.compute_effective_stats(su, ctx.state.relics).maxHp
+        ctx.state.units[#ctx.state.units + 1] = su
+        ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = sh.id
+      end
+    end
+  end
   if is_mp then
     ctx.mpState = { round = 1, p1Wins = 0, p2Wins = 0, turn = 1, p1Units = nil }
     ctx.state.economy.gold = 95
@@ -1040,16 +1059,14 @@ local function draw_modal(fx, fy, fw, fh)
     ui_w.button(ctx.ui, "set_vu", mx + 420, my + 128, 140, 28, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
     ui_w.button(ctx.ui, "set_shk", mx + 80, my + 166, 220, 30, "Shake: " .. (ctx.meta.settings.shakeEnabled ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.shakeEnabled = not ctx.meta.settings.shakeEnabled; save.save_meta(ctx.meta) end })
     ui_w.button(ctx.ui, "set_pop", mx + 340, my + 166, 220, 30, "Popups: " .. (ctx.meta.settings.showPopups ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.showPopups = (ctx.meta.settings.showPopups == false); save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_spd", mx + 80, my + 204, 220, 30, "Default Speed: " .. tostring(ctx.meta.settings.defaultSpeed or 1) .. "x", { style = "parch", onClick = function() local ns = ((ctx.meta.settings.defaultSpeed or 1) % 3) + 1; ctx.meta.settings.defaultSpeed = ns; ctx.speed = ns; save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_tst", mx + 340, my + 204, 220, 30, "Test SFX Chime", { style = "gold", onClick = function() audio.play("jackpot"); notify("Played chime!") end })
-    ui_w.button(ctx.ui, "set_lg",  mx + 80, my + 244, 220, 30, "About / Legal / Report", { style = "sky", onClick = function() ctx.legalTab = "about"; ctx.modal = { type = "legal" } end })
+    ui_w.button(ctx.ui, "set_spd", mx + 80, my + 206, 480, 32, "Default Speed: " .. tostring(ctx.meta.settings.defaultSpeed or 1) .. "x", { style = "parch", onClick = function() local ns = ((ctx.meta.settings.defaultSpeed or 1) % 3) + 1; ctx.meta.settings.defaultSpeed = ns; ctx.speed = ns; save.save_meta(ctx.meta) end })
+    ui_w.button(ctx.ui, "set_lg",  mx + 80, my + 248, 220, 32, "About / Legal / Report", { style = "sky", onClick = function() ctx.legalTab = "about"; ctx.modal = { type = "legal" } end })
     if ctx.confirmReset then
-      ui_w.button(ctx.ui, "set_rst_y", mx + 340, my + 244, 146, 30, "CONFIRM RESET", { style = "crimson", onClick = function() save.clear_run(ctx.menuSlot); ctx.confirmReset = false; notify("Cleared Save Slot " .. ctx.menuSlot) end })
-      ui_w.button(ctx.ui, "set_rst_n", mx + 492, my + 244, 68, 30, "No", { style = "parch", onClick = function() ctx.confirmReset = false end })
+      ui_w.button(ctx.ui, "set_rst_y", mx + 340, my + 248, 146, 32, "CONFIRM RESET", { style = "crimson", onClick = function() save.clear_run(ctx.menuSlot); ctx.confirmReset = false; notify("Cleared Save Slot " .. ctx.menuSlot) end })
+      ui_w.button(ctx.ui, "set_rst_n", mx + 492, my + 248, 68, 32, "No", { style = "parch", onClick = function() ctx.confirmReset = false end })
     else
-      ui_w.button(ctx.ui, "set_rst", mx + 340, my + 244, 220, 30, "Clear Save Slot " .. ctx.menuSlot, { style = "crimson", onClick = function() ctx.confirmReset = true end })
+      ui_w.button(ctx.ui, "set_rst", mx + 340, my + 248, 220, 32, "Clear Save Slot " .. ctx.menuSlot, { style = "crimson", onClick = function() ctx.confirmReset = true end })
     end
-    ui_w.button(ctx.ui, "set_fs", mx + 80, my + 284, 480, 28, "Toggle Fullscreen", { style = "parch", onClick = function() local fs = love.window.getFullscreen(); love.window.setFullscreen(not fs) end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.confirmReset = false; ctx.modal = nil; ctx.paused = false end })
 
   elseif m.type == "pause" then
@@ -1070,20 +1087,27 @@ local function draw_modal(fx, fy, fw, fh)
       local by = my + 80 + math.floor((i - 1) / 3) * 28
       ui_w.button(ctx.ui, "rs_c_" .. cid, bx, by, 192, 24, content.COMMANDERS[cid].name, { active = ctx.menuCmd == cid, style = "parch", onClick = function() ctx.menuCmd = cid; audio.play("click") end })
     end
-    love.graphics.setColor(P.ink); love.graphics.print("Select Arena (All 4 Biomes Unlocked):", mx + 24, my + 144)
+    love.graphics.setColor(P.ink); love.graphics.print("Select Arena (All 8 Biomes Unlocked):", mx + 24, my + 144)
     local stages = {
-      { 1, "Glade W1-3", "ancient_forest" }, { 4, "Cavern W4-6", "void_realm" },
-      { 7, "Canyon W7-9", "volcanic_lands" }, { 10, "Frost W10-12", "frozen_kingdom" },
+      { 1,  "Glade W1-3",   "ancient_forest" },   { 4,  "Cavern W4-6", "void_realm" },
+      { 7,  "Canyon W7-9",  "volcanic_lands" },   { 10, "Frost W10-12","frozen_kingdom" },
+      { 1,  "Sky Citadel",  "sky_citadel" },      { 4,  "Sunken",      "sunken_sanctum" },
+      { 7,  "Caldera",      "obsidian_caldera" }, { 10, "Starlight",   "starlight_nexus" },
     }
     for i, s in ipairs(stages) do
-      local sx = mx + 24 + ((i - 1) % 2) * 300
-      local sy = my + 166 + math.floor((i - 1) / 2) * 74
+      local sx = mx + 24 + ((i - 1) % 4) * 150
+      local sy = my + 164 + math.floor((i - 1) / 4) * 72
+      local active = (ctx.menuBiome == s[3])
       local bg = hd.get_bg(s[3])
-      if bg then hd.draw_cover(bg, sx, sy, 290, 52, 1) end
-      love.graphics.setColor(ctx.menuStartStage == s[1] and P.gold or P.plumDark)
-      love.graphics.setLineWidth(ctx.menuStartStage == s[1] and 3 or 2)
-      love.graphics.rectangle("line", sx, sy, 290, 52)
-      ui_w.button(ctx.ui, "rs_s_" .. s[1], sx, sy + 52, 290, 18, s[2], { active = ctx.menuStartStage == s[1], style = "parch", onClick = function() ctx.menuStartStage = s[1]; audio.play("click") end })
+      if bg then hd.draw_cover(bg, sx, sy, 142, 48, 1) end
+      love.graphics.setColor(active and P.gold or P.plumDark)
+      love.graphics.setLineWidth(active and 3 or 2)
+      love.graphics.rectangle("line", sx, sy, 142, 48)
+      ui_w.button(ctx.ui, "rs_s_" .. s[3], sx, sy + 48, 142, 18, s[2], { active = active, style = "parch", onClick = function()
+        ctx.menuStartStage = s[1]
+        ctx.menuBiome = s[3]
+        audio.play("click")
+      end })
     end
     ui_w.button(ctx.ui, "rs_code", mx + 144, my + mh - 44, 128, 32, "Army Code", { style = "sky", onClick = function() ctx.modal = { type = "mp_code" }; audio.play("click") end })
     ui_w.button(ctx.ui, "rs_back", mx + 24, my + mh - 44, 110, 32, "Back", { style = "parch", onClick = function() ctx.modal = nil end })
@@ -1116,6 +1140,43 @@ local function draw_modal(fx, fy, fw, fh)
       set_text_focus(nil); ctx.modal = nil; ctx.screen = "combat"; audio.set_track("combat")
     end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 32, "Close", { style = "parch", onClick = function() set_text_focus(nil); ctx.modal = nil end })
+
+  elseif m.type == "ember_details" then
+    local acc = ctx.account or accounts.get_active()
+    draw_modal_title("EMBERS WALLET  ·  LEDGER", mx, my + 10, mw)
+    ui_w.rect_bevel(mx + 24, my + 48, mw - 48, 66, { 0.06, 0.09, 0.15, 1 }, P.gold, P.plumDark, P.gold)
+    love.graphics.setColor(P.goldLight)
+    love.graphics.printf(tostring(ctx.meta.embers or 0) .. " EMBERS", mx + 24, my + 58, mw - 48, "center")
+    love.graphics.setColor(0.76, 0.84, 0.94)
+    love.graphics.printf("Account: " .. acc.username .. "   ·   Earned In-Game Currency (Zero Real Money)", mx + 24, my + 84, mw - 48, "center")
+    local oh, oe, ot, th, te, tt = 0, 0, 0, 0, 0, 0
+    for _, it in ipairs(store_cat.ITEMS) do
+      local owned = accounts.owns(acc, it.id)
+      if it.type == "character" then th = th + 1; if owned then oh = oh + 1 end
+      elseif it.type == "emote" then te = te + 1; if owned then oe = oe + 1 end
+      elseif it.type == "theme" then tt = tt + 1; if owned then ot = ot + 1 end end
+    end
+    local sk_n = #(ctx.meta.unlocks or {})
+    local stats_rows = {
+      { "Skill Tree Perks", sk_n .. " / 12 Unlocked" },
+      { "Store Heroes", oh .. " / " .. th .. " Owned" },
+      { "Paid Emotes", oe .. " / " .. te .. " Owned" },
+      { "Dual Themes", ot .. " / " .. tt .. " Owned" },
+    }
+    for i, sr in ipairs(stats_rows) do
+      local sx = mx + 24 + ((i - 1) % 2) * 300
+      local sy = my + 128 + math.floor((i - 1) / 2) * 44
+      ui_w.rect_bevel(sx, sy, 290, 36, { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
+      love.graphics.setColor(P.ink); love.graphics.print(sr[1] .. ":  " .. sr[2], sx + 12, sy + 11)
+    end
+    ui_w.rect_bevel(mx + 24, my + 224, mw - 48, 84, { 0.08, 0.12, 0.20, 1 }, P.plumHi, P.plumDark, P.plumDark)
+    love.graphics.setColor(P.goldLight); love.graphics.print("HOW TO EARN EMBERS:", mx + 38, my + 234)
+    love.graphics.setColor(0.86, 0.90, 0.96)
+    love.graphics.print("• Campaign Victory: +45 + 6/wave    • Full Clear: +60 + 6/wave", mx + 38, my + 256)
+    love.graphics.print("• Defeat Progress: +10 + 4/wave     • Vault Bonus Pact: +25", mx + 38, my + 278)
+    ui_w.button(ctx.ui, "ed_tree", mx + 24, my + mh - 44, 150, 32, "Skill Tree", { style = "sky", onClick = function() ctx.modal = { type = "meta_tree" }; audio.play("click") end })
+    ui_w.button(ctx.ui, "ed_store", mx + 186, my + mh - 44, 150, 32, "Open Store", { style = "gold", onClick = function() ctx.modal = { type = "store" }; audio.play("click") end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 32, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "account" then
     local acc = ctx.account or accounts.get_active()
@@ -1258,21 +1319,64 @@ local function draw_modal(fx, fy, fw, fh)
       end
 
     elseif ctx.accTab == "heroes" then
+      local owned_sh = {}
+      for _, it in ipairs(store_cat.by_type("character")) do
+        if accounts.owns(acc, it.id) then owned_sh[#owned_sh + 1] = it end
+      end
+      love.graphics.setColor(P.ink); love.graphics.print("Owned Store Heroes (" .. #owned_sh .. "):", mx + 24, my + 74)
+      ui_w.button(ctx.ui, "ah_sto", mx + mw - 140, my + 68, 116, 24, "Open Store", { style = "sky", onClick = function() ctx.modal = { type = "store" }; ctx.storeTab = "character"; audio.play("click") end })
+      local hy = my + 98
+      if #owned_sh == 0 then
+        love.graphics.setColor(P.inkSoft); love.graphics.print("No Store heroes owned yet. Unlock them with Embers in Store!", mx + 24, hy + 4)
+        hy = hy + 30
+      else
+        for idx = 1, math.min(3, #owned_sh) do
+          local sh = owned_sh[idx]
+          local is_st = (acc.starterHeroId == sh.id)
+          local is_av = (acc.avatar == sh.sprite)
+          ui_w.rect_bevel(mx + 24, hy, mw - 48, 34, is_st and { 0.85, 0.96, 0.85, 1 } or { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
+          local sp = hd.get_sprite(sh.sprite or sh.unitId)
+          if sp then
+            local sf = 28 / math.max(sp.w, sp.h)
+            love.graphics.setColor(1, 1, 1)
+            love.graphics.draw(sp.img, sp.quad, mx + 44 - sp.w * sf / 2, hy + 17 - sp.h * sf / 2, 0, sf, sf)
+          end
+          love.graphics.setColor(P.ink); love.graphics.print(sh.name .. (is_st and " [STARTER]" or ""), mx + 64, hy + 10)
+          ui_w.button(ctx.ui, "sh_av_" .. sh.id, mx + mw - 216, hy + 5, 80, 24, is_av and "Avatar*" or "Avatar", { active = is_av, style = "parch", onClick = function()
+            accounts.update_profile(acc, { avatar = sh.sprite }); audio.play("click"); notify(sh.name .. " set as Avatar!")
+          end })
+          ui_w.button(ctx.ui, "sh_us_" .. sh.id, mx + mw - 128, hy + 5, 96, 24, is_st and "Equipped" or "Use Hero", { active = is_st, style = "gold", onClick = function()
+            accounts.update_profile(acc, { starterHeroId = sh.id, avatar = sh.sprite })
+            if ctx.state and ctx.screen == "prep" then
+              ctx.state.deployedStoreHeroes = ctx.state.deployedStoreHeroes or {}
+              if not has(ctx.state.deployedStoreHeroes, sh.id) and #ctx.state.units < ctx.state.armyCap then
+                local u = units_mod.create_unit(sh.unitId or "vanguard", 0, (sh.unitId == "arcanist" or sh.unitId == "skirmisher") and 0 or 2, { advanced = true })
+                u.name = sh.name; u.storeHeroId = sh.id
+                ctx.state.units[#ctx.state.units + 1] = u
+                ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = sh.id
+              end
+            end
+            audio.play("evolve"); notify(sh.name .. " equipped as Starter!")
+          end })
+          hy = hy + 38
+        end
+      end
       local chs = custom_heroes.load_all()
-      ui_w.button(ctx.ui, "ah_new", mx + 24, my + 74, 150, 28, "+ Create Hero", { style = "gold", onClick = function() ctx.modal = { type = "hero_forge" } end })
-      for idx = 1, math.min(5, #chs) do
+      ui_w.button(ctx.ui, "ah_new", mx + 24, hy + 6, 150, 26, "+ Create Custom", { style = "gold", onClick = function() ctx.modal = { type = "hero_forge" } end })
+      for idx = 1, math.min(3, #chs) do
         local h = chs[idx]
-        local ry = my + 114 + (idx - 1) * 34
+        local ry = hy + 38 + (idx - 1) * 32
+        if ry > my + mh - 66 then break end
         love.graphics.setColor(P.ink); love.graphics.print(h.name .. " (" .. h.baseId .. " · " .. (h.element ~= "" and h.element or "steel") .. ")", mx + 24, ry + 6)
-        ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 26, "Deploy", { style = "sky", onClick = function()
+        ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 24, "Deploy", { style = "sky", onClick = function()
           if ctx.state and ctx.screen == "prep" then
             ctx.state.units[#ctx.state.units + 1] = custom_heroes.build_unit(h, 1, 1)
             notify(h.name .. " deployed!")
           else notify("Start a run first to deploy") end
         end })
-        ui_w.button(ctx.ui, "ah_del_" .. h.id, mx + mw - 92, ry, 68, 26, "Delete", { style = "crimson", onClick = function() custom_heroes.delete(h.id); notify("Deleted") end })
+        ui_w.button(ctx.ui, "ah_del_" .. h.id, mx + mw - 92, ry, 68, 24, "Delete", { style = "crimson", onClick = function() custom_heroes.delete(h.id); notify("Deleted") end })
       end
-      if #chs == 0 then love.graphics.setColor(P.inkSoft); love.graphics.print("No custom heroes saved yet. Tap '+ Create Hero'!", mx + 24, my + 130) end
+      if #chs == 0 then love.graphics.setColor(P.inkSoft); love.graphics.print("No custom heroes yet. Tap '+ Create Custom'!", mx + 186, hy + 12) end
 
     elseif ctx.accTab == "reports" then
       local saved = save.load_battle_reports(acc.id)
@@ -1613,11 +1717,14 @@ function M.draw(mx, my, fx, fy, fw, fh)
         end
       end
       ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 32, 30, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
-      ui_w.rect_bevel(fx + fw - 140, fy + 12, 86, 30, { 0.05, 0.07, 0.12, 0.86 }, th.accent, P.plumDark, th.accent)
-      love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", fx + fw - 140, fy + 20, 86, "center")
-      ui_w.rect_bevel(fx + fw - 46, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
-      hd.draw_gear_icon(fx + fw - 30, fy + 27, 8, { 0.96, 0.93, 0.86, 1 })
-      ui_w.hitbox(ctx.ui, "t_set", fx + fw - 46, fy + 12, 32, 30, function() ctx.modal = { type = "settings" }; audio.play("click") end)
+      ui_w.rect_bevel(fx + fw - 144, fy + 12, 88, 30, { 0.06, 0.09, 0.16, 0.90 }, th.accent, P.plumDark, th.accent)
+      love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", fx + fw - 144, fy + 20, 88, "center")
+      ui_w.hitbox(ctx.ui, "t_emb", fx + fw - 144, fy + 12, 88, 30, function() ctx.modal = { type = "ember_details" }; audio.play("click") end)
+      -- Enhanced Double-Beveled Sapphire & Brass Settings Gear Button
+      ui_w.rect_bevel(fx + fw - 48, fy + 11, 34, 32, { 0.09, 0.14, 0.24, 0.94 }, { 0.92, 0.74, 0.30, 1 }, P.plumDark, { 0.96, 0.80, 0.38, 1 })
+      love.graphics.setColor(0.24, 0.44, 0.68, 0.35); love.graphics.rectangle("fill", fx + fw - 44, fy + 15, 26, 12)
+      hd.draw_gear_icon(fx + fw - 31, fy + 27, 8.5, { 1.0, 0.92, 0.68, 1 })
+      ui_w.hitbox(ctx.ui, "t_set", fx + fw - 48, fy + 11, 34, 32, function() ctx.modal = { type = "settings" }; audio.play("click") end)
 
       -- Title Emblem (yellow-orange LongLast wordmark; crest logo is used as app icon only)
       hd.draw_longlast_logo(0, 92, VW, ctx.bv.time, "title")
@@ -1663,8 +1770,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
     ctx.modal = { type = "world_map" }; audio.play("click")
   end })
   ui_w.button(ctx.ui, "hud_spd", fx + fw - 202, 10, 68, 22, ctx.speed .. "x Spd", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
-  ui_w.rect_bevel(fx + fw - 126, 10, 28, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
-  hd.draw_gear_icon(fx + fw - 112, 21, 6.5, P.textLight)
+  ui_w.rect_bevel(fx + fw - 126, 10, 28, 22, { 0.09, 0.14, 0.24, 0.95 }, { 0.92, 0.74, 0.30, 1 }, P.plumDark, { 0.92, 0.74, 0.30, 1 })
+  hd.draw_gear_icon(fx + fw - 112, 21, 7, { 1.0, 0.92, 0.68, 1 })
   ui_w.hitbox(ctx.ui, "hud_aud", fx + fw - 126, 10, 28, 22, function() ctx.modal = { type = "settings" } end)
   ui_w.button(ctx.ui, "hud_pau", fx + fw - 90,  10, 72, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
 
@@ -1866,11 +1973,35 @@ function M.draw(mx, my, fx, fy, fw, fh)
     love.graphics.setColor(P.goldLight); love.graphics.print(string.format("%.1fs", ctx.combatSim.time), 900, 409)
   end
   if ctx.emoteOpen then
+    local acc = ctx.account or accounts.get_active()
+    ui_w.rect_bevel(272, 340, 412, 60, { 0.06, 0.09, 0.16, 0.94 }, P.gold, P.plumDark, P.gold)
     for i, em in ipairs(emotes_data.EMOTES) do
-      local ex = 272 + (i - 1) * 66
-      ui_w.button(ctx.ui, "em_" .. em.id, ex, 372, 62, 26, em.label, { style = "parch", onClick = function()
-        local anchor = sel_u or st.units[1]
-        if anchor then battle_view.add_emote(ctx.bv, anchor.col or 1, anchor.row or 1, em, anchor.uid) end
+      local col_i = (i - 1) % 5
+      local row_i = math.floor((i - 1) / 5)
+      local ex = 278 + col_i * 80
+      local ey = 345 + row_i * 26
+      local owned_em = (em.cost == 0) or accounts.owns(acc, em.id)
+      ui_w.button(ctx.ui, "em_" .. em.id, ex, ey, 76, 23, owned_em and em.label or (em.label .. "*"), { style = owned_em and "parch" or "plum", onClick = function()
+        if not owned_em then
+          notify("Unlock " .. em.label .. " in Store!")
+          return
+        end
+        local ax, ay, auid
+        if ctx.screen == "combat" and ctx.combatSim then
+          local live = nil
+          for _, a in ipairs(ctx.combatSim.allies or {}) do
+            if a.alive and a.uid == ctx.selectedUid then live = a break end
+          end
+          if not live then
+            for _, a in ipairs(ctx.combatSim.allies or {}) do if a.alive then live = a break end end
+          end
+          if live then ax, ay, auid = live.x, live.y, live.uid end
+        end
+        if not ax then
+          local anchor = sel_u or st.units[1]
+          if anchor then ax, ay, auid = anchor.col or 1, anchor.row or 1, anchor.uid end
+        end
+        if ax then battle_view.add_emote(ctx.bv, ax, ay, em, auid) end
         audio.play_emote(em.id)
         ctx.emoteOpen = false
       end })

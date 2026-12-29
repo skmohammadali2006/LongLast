@@ -135,6 +135,7 @@ let menuSeedInput = 'FORGE-777';
 let menuCommanderId = 'forgemaster';
 let menuMode = 'campaign'; // 'campaign' | 'boss_rush' | 'daily' | 'lab'
 let menuStartStage = 1; // 1 = Glade, 4 = Cavern, 7 = Canyon, 10 = Frostveil
+let menuBiome = 'ashen_sanctum';
 let mpState = null; // Real 2P Hotseat VS state: { round, p1Wins, p2Wins, turn: 1|2, p1Units, p2Units }
 let pendingFight = false; // Fixes "click 2 times for fight" when spin is finishing!
 let toastTimer = null;
@@ -163,6 +164,10 @@ const STAGE_BIOMES = {
   4: 'deep_cavern',
   7: 'redrock_canyon',
   10: 'frostveil_citadel',
+  13: 'sky_citadel',
+  16: 'sunken_sanctum',
+  19: 'obsidian_caldera',
+  22: 'starlight_nexus',
 };
 
 function getWaveDef(waveNum = state?.wave || 1) {
@@ -265,6 +270,19 @@ function newRun(seed, commanderId = menuCommanderId, mode = menuMode) {
   const starter = createUnit(cmd.startingUnit, 1, cmd.startingUnit === 'arcanist' ? 0 : 2);
   units.push(starter);
   recordDiscovery('unit', starter.baseId);
+  const deployedStoreHeroes = [];
+  if (account?.starterHeroId && (account.ownedItems || []).includes(account.starterHeroId)) {
+    const sh = STORE_ITEMS.find((x) => x.id === account.starterHeroId && x.type === 'character' && x.unitId);
+    if (sh) {
+      const su = createUnit(sh.unitId, 0, sh.unitId === 'arcanist' || sh.unitId === 'skirmisher' ? 0 : 2, { advanced: true });
+      su.name = sh.name;
+      su.storeHeroId = sh.id;
+      su.currentHp = computeEffectiveStats(su, relics).maxHp;
+      units.push(su);
+      deployedStoreHeroes.push(sh.id);
+      recordDiscovery('unit', su.baseId);
+    }
+  }
 
   if (mode === 'boss_rush') {
     eco.gold = 140;
@@ -297,9 +315,10 @@ function newRun(seed, commanderId = menuCommanderId, mode = menuMode) {
     dailyRule: daily?.rule || null,
     endless: mode === 'infinite',
     rngSnap: rng.snapshot(),
-    wave: mode === 'lab' ? menuStartStage : (mode === 'campaign' ? menuStartStage : 1),
-    preferredBiome: STAGE_BIOMES[menuStartStage] || 'ashen_sanctum',
-    arenaMap: createArenaMapProgress(STAGE_BIOMES[menuStartStage] || 'ashen_sanctum'),
+    wave: mode === 'lab' ? menuStartStage : (mode === 'campaign' ? Math.min(12, menuStartStage) : 1),
+    preferredBiome: menuBiome || STAGE_BIOMES[menuStartStage] || 'ashen_sanctum',
+    arenaMap: createArenaMapProgress(menuBiome || STAGE_BIOMES[menuStartStage] || 'ashen_sanctum'),
+    deployedStoreHeroes,
     activeMapNodeId: null,
     activeMapWave: null,
     returnToWorldMap: false,
@@ -1656,9 +1675,9 @@ function render() {
         <div class="title-vignette"></div>
         <div class="title-top-bar">
           <button id="btnAccount" class="title-chip-btn title-icon-btn" style="border-color:${frameHex};box-shadow:0 0 8px ${frameHex}66;" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;border-color:${frameHex};" ${hdImgAttr((AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).id)} alt="Account" /></button>
-          <div style="display:flex;gap:5px;align-items:center;">
-            <span class="badge" style="color:#f6cf5e;background:rgba(12,18,30,0.82);border-color:#d4a64a;">${meta.embers || 0}◆</span>
-            <button id="btnSettings" class="title-chip-btn title-icon-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="btnEmbersPill" class="title-chip-btn title-embers-btn" aria-label="Embers Wallet" title="Embers Details">${meta.embers || 0}◆</button>
+            <button id="btnSettings" class="title-chip-btn title-icon-btn title-settings-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4" fill="rgba(255,226,138,0.22)"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
           </div>
         </div>
         <div class="title-overlay">
@@ -1680,6 +1699,8 @@ function render() {
     startLoop();
 
     document.getElementById('btnAccount').onclick = () => { audio.click(); accountTab = 'hub'; openModal('account'); };
+    const embBtn = document.getElementById('btnEmbersPill');
+    if (embBtn) embBtn.onclick = () => { audio.click(); openModal('ember_details'); };
     document.getElementById('btnPlay').onclick = () => { audio.click(); openModal('run_select'); };
     document.getElementById('btnSettings').onclick = () => { audio.click(); openModal('settings'); };
     renderModal();
@@ -2348,29 +2369,33 @@ function renderModal() {
     const cmdList = Object.values(COMMANDERS);
     const modes = [['campaign', 'Solo'], ['infinite', '∞ Mode'], ['mp_hotseat', '2P Duel'], ['boss_rush', 'Bosses'], ['daily', 'Daily'], ['lab', 'Lab']];
     const stages = [
-      [1, 'Glade W1–3', 'assets/bg_meadow.jpg'],
-      [4, 'Cavern W4–6', 'assets/bg_cavern.jpg'],
-      [7, 'Canyon W7–9', 'assets/bg_canyon.jpg'],
-      [10, 'Frost W10–12', 'assets/bg_winter.jpg'],
+      [1, 'ashen_sanctum', 'Glade W1–3', 'assets/bg_meadow.jpg'],
+      [4, 'deep_cavern', 'Cavern W4–6', 'assets/bg_cavern.jpg'],
+      [7, 'redrock_canyon', 'Canyon W7–9', 'assets/bg_canyon.jpg'],
+      [10, 'frostveil_citadel', 'Frost W10–12', 'assets/bg_winter.jpg'],
+      [1, 'sky_citadel', 'Sky Citadel', 'assets/bg_sky.jpg'],
+      [4, 'sunken_sanctum', 'Sunken Sanctum', 'assets/bg_sunken.jpg'],
+      [7, 'obsidian_caldera', 'Obsidian Caldera', 'assets/bg_obsidian.jpg'],
+      [10, 'starlight_nexus', 'Starlight Nexus', 'assets/bg_starlight.jpg'],
     ];
-    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:560px;">
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:640px;">
       <h2>Start Game</h2>
       <div class="muted" style="margin-bottom:4px;">Solo / Infinite / Multiplayer Mode</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px;">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:8px;">
         ${modes.map(([id, lbl]) => `<button class="btn-xs ${id === menuMode ? 'btn-active' : 'btn-parch'}" data-rmode="${id}">${lbl}</button>`).join('')}
       </div>
       <div class="muted" style="margin-bottom:4px;">Commander</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:10px;">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:8px;">
         ${cmdList.map((c) => `<button class="btn-xs ${c.id === menuCommanderId ? 'btn-active' : 'btn-parch'}" data-rcmd="${c.id}">${c.name.split(' ')[1] || c.name}</button>`).join('')}
       </div>
-      <div class="muted" style="margin-bottom:4px;">Select Arena / Starting Level (All 4 Biomes Unlocked)</div>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:12px;">
-        ${stages.map(([w, lbl, img]) => `<button data-rstage="${w}" style="height:auto;padding:4px;display:flex;flex-direction:column;gap:3px;border:3px solid ${menuStartStage === w ? '#f6cf5e' : '#1e181b'};background:${menuStartStage === w ? '#31446b' : '#222d44'};color:#f4eedb;">
-          <img src="${img}" style="width:100%;height:54px;object-fit:cover;display:block;border:1px solid #0e131e;" />
-          <span style="font-size:10px;font-weight:900;">${lbl}</span>
+      <div class="muted" style="margin-bottom:4px;">Select Arena / Starting Realm (All 8 Arenas Unlocked)</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px;">
+        ${stages.map(([w, bId, lbl, img]) => `<button data-rstage="${w}" data-rbiome="${bId}" style="height:auto;padding:3px;display:flex;flex-direction:column;gap:2px;border:3px solid ${menuBiome === bId ? '#f6cf5e' : '#1e181b'};background:${menuBiome === bId ? '#31446b' : '#222d44'};color:#f4eedb;">
+          <img src="${img}" style="width:100%;height:42px;object-fit:cover;display:block;border:1px solid #0e131e;" />
+          <span style="font-size:9px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;">${lbl}</span>
         </button>`).join('')}
       </div>
-      ${menuMode === 'mp_hotseat' ? `<p class="muted" style="margin:0 0 10px;">Local 2-Player Hotseat Duel: P1 &amp; P2 draft squads with their own slots, then clash on your chosen arena!</p>` : ''}
+      ${menuMode === 'mp_hotseat' ? `<p class="muted" style="margin:0 0 8px;">Local 2-Player Hotseat Duel: P1 &amp; P2 draft squads with their own slots, then clash on your chosen arena!</p>` : ''}
       <div class="modal-btns">
         <button id="btnChallengeCode" class="btn-sky">Army Code</button>
         <button id="mClose" class="btn-parch">Back</button>
@@ -2379,7 +2404,14 @@ function renderModal() {
     </div></div>`;
     host.querySelectorAll('[data-rmode]').forEach((b) => { b.onclick = () => { menuMode = b.getAttribute('data-rmode'); audio.tab(); renderModal(); }; });
     host.querySelectorAll('[data-rcmd]').forEach((b) => { b.onclick = () => { menuCommanderId = b.getAttribute('data-rcmd'); audio.tab(); renderModal(); }; });
-    host.querySelectorAll('[data-rstage]').forEach((b) => { b.onclick = () => { menuStartStage = Number(b.getAttribute('data-rstage')); audio.tab(); renderModal(); }; });
+    host.querySelectorAll('[data-rstage]').forEach((b) => {
+      b.onclick = () => {
+        menuStartStage = Number(b.getAttribute('data-rstage'));
+        menuBiome = b.getAttribute('data-rbiome') || STAGE_BIOMES[menuStartStage] || 'ashen_sanctum';
+        audio.tab();
+        renderModal();
+      };
+    });
     host.querySelector('#btnChallengeCode').onclick = () => { modal = { type: 'mp_code' }; renderModal(); };
     host.querySelector('#btnStartNow').onclick = () => {
       audio.setTrack('prep'); audio.startMusic();
@@ -2522,6 +2554,43 @@ function renderModal() {
       if (!spendCoins(state.economy, 8)) { showToast('Need 8 Valor Coins.'); return; }
       state.armyCap = Math.min(9, state.armyCap + 1); audio.jackpot(); showToast('Army Cap +1!'); persist(); refreshUI(); renderModal();
     };
+  } else if (modal.type === 'ember_details') {
+    const ownedIds = account.ownedItems || [];
+    const ownedHeroes = STORE_ITEMS.filter((x) => x.type === 'character' && ownedIds.includes(x.id)).length;
+    const totalHeroes = STORE_ITEMS.filter((x) => x.type === 'character').length;
+    const ownedEmotes = STORE_ITEMS.filter((x) => x.type === 'emote' && ownedIds.includes(x.id)).length;
+    const totalEmotes = STORE_ITEMS.filter((x) => x.type === 'emote').length;
+    const ownedThemes = STORE_ITEMS.filter((x) => x.type === 'theme' && ownedIds.includes(x.id)).length;
+    const totalThemes = STORE_ITEMS.filter((x) => x.type === 'theme').length;
+    const skillCount = (meta.unlocks || []).length;
+    const totalSkills = META_UPGRADES.length;
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:480px;">
+      <h2 style="margin-bottom:8px;">Embers Wallet &amp; Ledger</h2>
+      <div style="background:rgba(12,18,30,0.88);border:2px solid #d4a64a;padding:12px;text-align:center;margin-bottom:10px;">
+        <div style="font-size:26px;font-weight:900;color:#ffe28a;">${meta.embers || 0}◆</div>
+        <div class="muted" style="font-size:10px;">Account: <b>${esc(account.username)}</b> · Earned Currency (Zero Real Money)</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:10px;">
+        <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Skill Tree</b><span class="muted" style="font-size:10px;">${skillCount} / ${totalSkills} Perks Unlocked</span></div>
+        <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Store Heroes</b><span class="muted" style="font-size:10px;">${ownedHeroes} / ${totalHeroes} Owned</span></div>
+        <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Paid Emotes</b><span class="muted" style="font-size:10px;">${ownedEmotes} / ${totalEmotes} Owned</span></div>
+        <div class="choice-card" style="padding:7px;box-shadow:none;"><b>Dual Themes</b><span class="muted" style="font-size:10px;">${ownedThemes} / ${totalThemes} Owned</span></div>
+      </div>
+      <div style="background:rgba(12,18,30,0.62);border:1px solid #2b3854;padding:8px;margin-bottom:10px;font-size:10.5px;color:#dbe7f5;line-height:1.5;">
+        <b>How to Earn Embers:</b><br/>
+        • Campaign Victory: <b>+45 + 6/wave</b> Embers<br/>
+        • Full Realm Clear: <b>+60 + 6/wave</b> Embers<br/>
+        • Defeat Progress: <b>+10 + 4/wave</b> Embers<br/>
+        • Vault Gem Exchange: <b>+25 Embers</b> per bonus pact
+      </div>
+      <div class="modal-btns">
+        <button id="btnEmbTree" class="btn-sky">Skill Tree</button>
+        <button id="btnEmbStore" class="btn-spin">Open Store</button>
+        <button id="mClose" class="btn-parch">Close</button>
+      </div>
+    </div></div>`;
+    host.querySelector('#btnEmbTree').onclick = () => { audio.click(); modal = { type: 'meta_tree' }; renderModal(); };
+    host.querySelector('#btnEmbStore').onclick = () => { audio.click(); modal = { type: 'store' }; renderModal(); };
   } else if (modal.type === 'settings') {
     const ownedThemes = STORE_ITEMS.filter((x) => x.type === 'theme' && (account.ownedItems || ['theme_plum']).includes(x.id));
     const prefs = account.prefs || {};
@@ -2533,10 +2602,9 @@ function renderModal() {
         <input id="volRange" type="range" min="0" max="100" value="${Math.round(audio.volume * 100)}" />
       </div>
       <button id="togAllAudio" class="${audio.muted ? 'btn-spin' : 'btn-fight'}" style="width:100%;margin-bottom:6px;">${audio.muted ? '🔊 Turn ALL Audio ON' : '🔇 Turn ALL Audio OFF'}</button>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:10px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px;">
         <button id="togSfx" class="btn-xs ${audio.sfxEnabled ? 'btn-active' : 'btn-parch'}">${audio.sfxEnabled ? 'SFX On' : 'SFX Off'}</button>
         <button id="togMusic" class="btn-xs ${audio.musicEnabled ? 'btn-active' : 'btn-parch'}">${audio.musicEnabled ? 'Music On' : 'Music Off'}</button>
-        <button id="btnTestSfx" class="btn-xs btn-sky">Test</button>
       </div>
       <div class="muted" style="font-weight:900;margin-bottom:4px;">Gameplay Preferences</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
@@ -2564,8 +2632,6 @@ function renderModal() {
     if (ts) ts.onclick = () => { audio.toggleSfx(); renderModal(); refreshUI(); };
     const tm = host.querySelector('#togMusic');
     if (tm) tm.onclick = () => { audio.toggleMusic(); renderModal(); refreshUI(); };
-    const tTest = host.querySelector('#btnTestSfx');
-    if (tTest) tTest.onclick = () => { audio.testSfx(); showToast(audio.sfxEnabled ? 'Played test chime!' : 'SFX is OFF'); };
     const tShake = host.querySelector('#togShake');
     if (tShake) tShake.onclick = () => { updateAccountProfile(account, { prefs: { screenShake: prefs.screenShake === false } }); applyAccountTheme(); audio.click(); renderModal(); };
     const tPop = host.querySelector('#togPopups');
@@ -2701,9 +2767,31 @@ function renderModal() {
         ` : ''}
       `;
     } else if (accountTab === 'heroes') {
+      const ownedStoreHeroes = STORE_ITEMS.filter((x) => x.type === 'character' && (account.ownedItems || []).includes(x.id));
       bodyHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span class="muted">Saved Characters: <b>${customList.length}</b></span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="muted">Store Heroes Owned: <b>${ownedStoreHeroes.length}</b></span>
+          <button id="btnAccOpenStore" class="btn-xs btn-sky">Store</button>
+        </div>
+        ${!ownedStoreHeroes.length
+          ? '<p class="muted" style="margin-bottom:8px;">No Store heroes unlocked yet. Unlock heroes in the Store with Embers to use them as your Avatar &amp; Starter!</p>'
+          : ownedStoreHeroes.map((sh) => {
+            const isStarter = account.starterHeroId === sh.id;
+            const isAv = account.avatar === sh.sprite;
+            return `<div class="report-card ${isStarter ? 'open' : ''}" style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+              <img ${hdImgAttr(sh.sprite)} style="width:38px;height:38px;object-fit:contain;border:2px solid ${isStarter ? '#4ade80' : '#d4a64a'};background:#141c2e;padding:2px;" />
+              <div style="flex:1;min-width:0;">
+                <div style="font-weight:900;font-size:12px;color:#f6cf5e;">${esc(sh.name)} ${isStarter ? '<span style="color:#4ade80;font-size:9px;">★ STARTER</span>' : ''}</div>
+                <div class="muted" style="font-size:9.5px;">${esc(sh.unitId.toUpperCase())} · ${esc(sh.desc)}</div>
+              </div>
+              <div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;">
+                <button class="btn-xs ${isAv ? 'btn-active' : 'btn-parch'}" data-sh-av="${sh.id}">${isAv ? 'Avatar ✓' : 'Avatar'}</button>
+                <button class="btn-xs ${isStarter ? 'btn-active' : 'btn-spin'}" data-sh-use="${sh.id}">${isStarter ? 'Equipped' : 'Use in Game'}</button>
+              </div>
+            </div>`;
+          }).join('')}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;">
+          <span class="muted">Custom Characters: <b>${customList.length}</b></span>
           <button id="btnAccNewHero" class="btn-xs btn-spin">+ Create Hero</button>
         </div>
         ${!customList.length ? '<p class="muted">No custom characters yet. Tap <b>+ Create Hero</b> to forge your own champion!</p>' : customList.map((h) => {
@@ -2832,6 +2920,35 @@ function renderModal() {
     if (lo) lo.onclick = () => { account = signOutToGuest(); applyAccountTheme(); showToast('Signed out to Guest.'); renderModal(); if (screen === 'menu') render(); };
 
     // Heroes handlers
+    const obs = host.querySelector('#btnAccOpenStore');
+    if (obs) obs.onclick = () => { audio.click(); modal = { type: 'store' }; renderModal(); };
+    host.querySelectorAll('[data-sh-av]').forEach((b) => {
+      b.onclick = () => {
+        const sh = STORE_ITEMS.find((x) => x.id === b.getAttribute('data-sh-av'));
+        if (!sh) return;
+        updateAccountProfile(account, { avatar: sh.sprite });
+        audio.click(); showToast(`${sh.name} set as Avatar!`); renderModal(); if (screen === 'menu') render();
+      };
+    });
+    host.querySelectorAll('[data-sh-use]').forEach((b) => {
+      b.onclick = () => {
+        const sh = STORE_ITEMS.find((x) => x.id === b.getAttribute('data-sh-use'));
+        if (!sh) return;
+        updateAccountProfile(account, { starterHeroId: sh.id, avatar: sh.sprite });
+        if (state && screen === 'prep') {
+          if (!state.deployedStoreHeroes) state.deployedStoreHeroes = [];
+          if (!state.deployedStoreHeroes.includes(sh.id) && state.units.length < state.armyCap) {
+            const free = findFreeDeployCell(sh.unitId === 'arcanist' || sh.unitId === 'skirmisher' ? 0 : 2);
+            const su = createUnit(sh.unitId, free.row, free.col, { advanced: true });
+            su.name = sh.name; su.storeHeroId = sh.id;
+            state.units.push(su);
+            state.deployedStoreHeroes.push(sh.id);
+            persist(); refreshUI();
+          }
+        }
+        audio.evolve(); showToast(`${sh.name} equipped as Starter Hero!`); renderModal(); if (screen === 'menu') render();
+      };
+    });
     const nh = host.querySelector('#btnAccNewHero');
     if (nh) nh.onclick = () => {
       heroDraft = { id: null, name: 'New Champion', baseId: 'vanguard', element: 'fire', trait: 'loyal', primary: '#f6cf5e', secondary: '#38bdf8', crest: '★', stats: { hp: 3, atk: 3, arm: 2, spd: 2 } };

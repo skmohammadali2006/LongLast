@@ -5,7 +5,7 @@
  */
 import { BOSSES } from './content.js';
 
-export const ARENA_ORDER = ['ashen_sanctum', 'deep_cavern', 'redrock_canyon', 'frostveil_citadel'];
+export const ARENA_ORDER = ['ashen_sanctum', 'deep_cavern', 'redrock_canyon', 'frostveil_citadel', 'sky_citadel', 'sunken_sanctum', 'obsidian_caldera', 'starlight_nexus'];
 
 export const ARENA_MAPS = {
   ashen_sanctum: {
@@ -102,6 +102,70 @@ export const ARENA_MAPS = {
       { id: 'f8',  row: 4, x: 32, y: 22, type: 'shop',     name: 'Armory Alcove',    short: 'Armory',     next: ['f10'],      threat: 0, reward: 'Forge Shop',           desc: 'Stock up before climbing Time Spire.' },
       { id: 'f9',  row: 4, x: 68, y: 22, type: 'shrine',   name: 'Aether Brazier',   short: 'Brazier',    next: ['f10'],      threat: 0, reward: 'Full Heal · +15 HP',   desc: 'Full Heal & +15 Max HP before finale.' },
       { id: 'f10', row: 5, x: 50, y: 9,  type: 'boss',     name: 'Time Spire',       short: 'Time Warden',next: [],           threat: 5, reward: 'Campaign Victory!',    bossId: 'time_warden', desc: 'FINAL BOSS: Defeat The Time Warden!' },
+    ],
+  },
+  sky_citadel: {
+    id: 'sky_citadel', name: 'Sky Citadel', short: 'Sky', bg: 'assets/bg_sky.jpg', accent: '#fde047',
+    rule: '+10% SPD & +12% Crit', startWave: 1, baseScale: 1.35, enemies: ['cinder_bolt', 'obsidian_guard', 'ash_crawler'], bossId: 'gatebreaker',
+    nodes: [
+      { id: 's1', row: 0, x: 50, y: 90, type: 'battle', name: 'Cloud Terrace', short: 'Terrace', next: ['s2', 's3'], threat: 2, reward: '+50g', desc: 'Wind-swept marble approach.' },
+      { id: 's2', row: 1, x: 25, y: 73, type: 'treasure', name: 'Gilded Reliquary', short: 'Reliquary', next: ['s4'], threat: 0, reward: '+60g · +1 Wild', desc: 'Open a golden sky chest.' },
+      { id: 's3', row: 1, x: 75, y: 73, type: 'elite', name: 'Gale Archway', short: 'Gale Arch', next: ['s4', 's5'], threat: 3, reward: '+70g · +1R · +1◆', desc: 'Airborne crossbow ambush.' },
+      { id: 's4', row: 2, x: 27, y: 55, type: 'shop', name: 'Cloud Bazaar', short: 'Bazaar', next: ['s6'], threat: 0, reward: 'Forge Shop', desc: 'High-altitude wares & cores.' },
+      { id: 's5', row: 2, x: 73, y: 55, type: 'shrine', name: 'Sun Altar', short: 'Sun Altar', next: ['s6', 's7'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Warm rays renew your squad.' },
+      { id: 's6', row: 3, x: 24, y: 38, type: 'battle', name: 'Bridge of Dawn', short: 'Dawn Span', next: ['s8'], threat: 3, reward: '+60g', desc: 'Defend the marble walkway.' },
+      { id: 's7', row: 3, x: 76, y: 38, type: 'treasure', name: 'Banner Cache', short: 'Cache', next: ['s8', 's9'], threat: 0, reward: '+60g · +1 Wild', desc: 'Silk-wrapped supply crate.' },
+      { id: 's8', row: 4, x: 32, y: 22, type: 'elite', name: 'Spire Guard', short: 'Spire Guard', next: ['s10'], threat: 4, reward: '+75g · +1R · +1◆', desc: 'Vanguard protecting the keep.' },
+      { id: 's9', row: 4, x: 68, y: 22, type: 'shrine', name: 'Zephyr Font', short: 'Font', next: ['s10'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Final sky blessing.' },
+      { id: 's10', row: 5, x: 50, y: 9, type: 'boss', name: 'Golden Keep', short: 'Sky Boss', next: [], threat: 5, reward: '+110g · +25◆', bossId: 'gatebreaker', desc: 'BOSS: Conquer the Sky Citadel!' },
+    ],
+  },
+  sunken_sanctum: {
+    id: 'sunken_sanctum', name: 'Sunken Sanctum', short: 'Sunken', bg: 'assets/bg_sunken.jpg', accent: '#2dd4bf',
+    rule: 'Tidal Mend & +15% MAG', startWave: 4, baseScale: 1.75, enemies: ['null_hexer', 'ember_mender', 'obsidian_guard', 'shade_blade'], bossId: 'mirror_queen',
+    nodes: [
+      { id: 'u1', row: 0, x: 50, y: 90, type: 'battle', name: 'Flooded Gate', short: 'Flood Gate', next: ['u2', 'u3'], threat: 2, reward: '+55g', desc: 'Mossy steps beside turquoise water.' },
+      { id: 'u2', row: 1, x: 25, y: 73, type: 'shrine', name: 'Coral Spring', short: 'Coral', next: ['u4'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Glowing coral mends wounds.' },
+      { id: 'u3', row: 1, x: 75, y: 73, type: 'battle', name: 'Aqueduct Walk', short: 'Aqueduct', next: ['u4', 'u5'], threat: 3, reward: '+60g', desc: 'Cascading waterfall crossing.' },
+      { id: 'u4', row: 2, x: 27, y: 55, type: 'elite', name: 'Statue Hall', short: 'Statues', next: ['u6'], threat: 3, reward: '+75g · +1R · +1◆', desc: 'Ancient stone guardians awake.' },
+      { id: 'u5', row: 2, x: 73, y: 55, type: 'shop', name: 'Pearl Diver', short: 'Diver', next: ['u7'], threat: 0, reward: 'Forge Shop', desc: 'Rare sunken relics.' },
+      { id: 'u6', row: 3, x: 24, y: 38, type: 'treasure', name: 'Jade Chest', short: 'Jade Chest', next: ['u8'], threat: 0, reward: '+65g · +1 Wild', desc: 'Sealed chest behind the falls.' },
+      { id: 'u7', row: 3, x: 76, y: 38, type: 'elite', name: 'Tide Basin', short: 'Basin', next: ['u8', 'u9'], threat: 4, reward: '+75g · +1R · +1◆', desc: 'Elite ambush in the mist.' },
+      { id: 'u8', row: 4, x: 32, y: 22, type: 'shrine', name: 'Lagoon Altar', short: 'Altar', next: ['u10'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Rest before the sanctum boss.' },
+      { id: 'u9', row: 4, x: 68, y: 22, type: 'shop', name: 'Relic Grotto', short: 'Grotto', next: ['u10'], threat: 0, reward: 'Forge Shop', desc: 'Final supply stop.' },
+      { id: 'u10', row: 5, x: 50, y: 9, type: 'boss', name: 'Abyssal Throne', short: 'Mirror Queen', next: [], threat: 5, reward: '+115g · +25◆', bossId: 'mirror_queen', desc: 'BOSS: Defeat the Sanctum Sovereign!' },
+    ],
+  },
+  obsidian_caldera: {
+    id: 'obsidian_caldera', name: 'Obsidian Caldera', short: 'Caldera', bg: 'assets/bg_obsidian.jpg', accent: '#f97316',
+    rule: 'Magma Forge +40% Burn', startWave: 7, baseScale: 2.35, enemies: ['obsidian_guard', 'cinder_bolt', 'rift_caller', 'shard_mimic'], bossId: 'ash_colossus',
+    nodes: [
+      { id: 'o1', row: 0, x: 50, y: 90, type: 'battle', name: 'Basalt Span', short: 'Basalt', next: ['o2', 'o3'], threat: 3, reward: '+65g', desc: 'Cross the molten iron bridge.' },
+      { id: 'o2', row: 1, x: 25, y: 73, type: 'shop', name: 'Cinder Smith', short: 'Smith', next: ['o4'], threat: 0, reward: 'Forge Shop', desc: 'Fire-tempered weapons.' },
+      { id: 'o3', row: 1, x: 75, y: 73, type: 'treasure', name: 'Magma Vault', short: 'Vault', next: ['o4', 'o5'], threat: 0, reward: '+70g · +1 Wild', desc: 'Forged bronze chest.' },
+      { id: 'o4', row: 2, x: 27, y: 55, type: 'elite', name: 'Chain Pillar', short: 'Pillars', next: ['o6'], threat: 4, reward: '+80g · +1R · +1◆', desc: 'Brutal caldera veterans.' },
+      { id: 'o5', row: 2, x: 73, y: 55, type: 'shrine', name: 'Ember Brazier', short: 'Brazier', next: ['o7'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Warmth restores vitality.' },
+      { id: 'o6', row: 3, x: 24, y: 38, type: 'battle', name: 'Lava Falls', short: 'Lava Falls', next: ['o8'], threat: 4, reward: '+70g', desc: 'Fight beside falling magma.' },
+      { id: 'o7', row: 3, x: 76, y: 38, type: 'elite', name: 'Slag Rampart', short: 'Rampart', next: ['o8', 'o9'], threat: 4, reward: '+80g · +1R · +1◆', desc: 'Heavy iron vanguard.' },
+      { id: 'o8', row: 4, x: 32, y: 22, type: 'treasure', name: 'Pyre Hoard', short: 'Hoard', next: ['o10'], threat: 0, reward: '+70g · +1 Wild', desc: 'Gleaming gold amid ash.' },
+      { id: 'o9', row: 4, x: 68, y: 22, type: 'shrine', name: 'Anvil Shrine', short: 'Anvil', next: ['o10'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Final tempering.' },
+      { id: 'o10', row: 5, x: 50, y: 9, type: 'boss', name: 'Caldera Heart', short: 'Ash Colossus', next: [], threat: 5, reward: '+125g · +25◆', bossId: 'ash_colossus', desc: 'BOSS: Shatter the Ash Colossus!' },
+    ],
+  },
+  starlight_nexus: {
+    id: 'starlight_nexus', name: 'Starlight Nexus', short: 'Starlight', bg: 'assets/bg_starlight.jpg', accent: '#c084fc',
+    rule: '+25% Energy & Astral Crits', startWave: 10, baseScale: 2.85, enemies: ['null_hexer', 'rift_caller', 'shade_blade', 'shard_mimic'], bossId: 'reel_eater',
+    nodes: [
+      { id: 'n1', row: 0, x: 50, y: 90, type: 'battle', name: 'Star Slab', short: 'Star Slab', next: ['n2', 'n3'], threat: 4, reward: '+75g', desc: 'Constellation platform awaits.' },
+      { id: 'n2', row: 1, x: 25, y: 73, type: 'shrine', name: 'Astral Lens', short: 'Lens', next: ['n4'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Starlight charges every hero.' },
+      { id: 'n3', row: 1, x: 75, y: 73, type: 'elite', name: 'Crystal Arch', short: 'Archway', next: ['n4', 'n5'], threat: 4, reward: '+85g · +1R · +1◆', desc: 'Amethyst wardens attack.' },
+      { id: 'n4', row: 2, x: 27, y: 55, type: 'treasure', name: 'Nebula Chest', short: 'Nebula', next: ['n6'], threat: 0, reward: '+75g · +1 Wild', desc: 'Shimmering cosmic spoils.' },
+      { id: 'n5', row: 2, x: 73, y: 55, type: 'shop', name: 'Astrolabe Stall', short: 'Stall', next: ['n7'], threat: 0, reward: 'Forge Shop', desc: 'Rare astral cores.' },
+      { id: 'n6', row: 3, x: 24, y: 38, type: 'battle', name: 'Rune Ring', short: 'Rune Ring', next: ['n8'], threat: 4, reward: '+80g', desc: 'Beneath brass orbital rings.' },
+      { id: 'n7', row: 3, x: 76, y: 38, type: 'elite', name: 'Comet Crest', short: 'Comet', next: ['n8', 'n9'], threat: 5, reward: '+85g · +1R · +1◆', desc: 'Relentless void strike team.' },
+      { id: 'n8', row: 4, x: 32, y: 22, type: 'shop', name: 'Star Merchant', short: 'Merchant', next: ['n10'], threat: 0, reward: 'Forge Shop', desc: 'Final cosmic upgrades.' },
+      { id: 'n9', row: 4, x: 68, y: 22, type: 'shrine', name: 'Zenith Beacon', short: 'Beacon', next: ['n10'], threat: 0, reward: 'Full Heal · +15 HP', desc: 'Prepare for the Nexus core.' },
+      { id: 'n10', row: 5, x: 50, y: 9, type: 'boss', name: 'Nexus Sovereign', short: 'Reel Eater', next: [], threat: 5, reward: 'Nexus Victory!', bossId: 'reel_eater', desc: 'BOSS: Vanquish The Reel Eater!' },
     ],
   },
 };

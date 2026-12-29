@@ -68,14 +68,16 @@ assert.ok(els.get('modalHost').innerHTML.includes('STORE'), 'Account Hub must ex
 assert.ok(!els.get('modalHost').innerHTML.includes('data-acctab="settings"'), 'Account modal must NOT contain Settings tab');
 els.get('mClose').onclick();
 
+els.get('btnEmbersPill').onclick();
+els.get('mClose').onclick();
 els.get('btnSettings').onclick();
 assert.ok(!els.get('modalHost').innerHTML.includes('data-acctab='), 'Settings modal must NOT contain Account tabs');
+assert.ok(!els.get('modalHost').innerHTML.includes('btnTestSfx'), 'Test button must be removed from Settings');
 els.get('togAllAudio').onclick();
 els.get('togAllAudio').onclick();
 els.get('togMusic').onclick();
 els.get('togSfx').onclick();
 els.get('togSfx').onclick();
-els.get('btnTestSfx').onclick();
 els.get('btnOpenLegal').onclick();
 els.get('mClose').onclick();
 

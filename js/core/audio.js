@@ -315,7 +315,6 @@ class AudioManager {
       this.status = 'muted';
     }
     this._savePrefs();
-    if (this.sfxEnabled) this.testSfx();
     return this.sfxEnabled;
   }
 
@@ -359,7 +358,7 @@ class AudioManager {
       this._syncSuspendState();
     }
     this._savePrefs();
-    if (on) { this.startMusic(); this.testSfx(); }
+    if (on) this.startMusic();
     return on;
   }
 
@@ -519,18 +518,6 @@ class AudioManager {
     if (typeof window !== 'undefined' && Array.isArray(window.__ffMusicTimers)) {
       for (const id of window.__ffMusicTimers) clearInterval(id);
       window.__ffMusicTimers.length = 0;
-    }
-  }
-
-  testSfx() {
-    if (!this.sfxEnabled || this.volume <= 0) return;
-    const ctx = this.unlock();
-    if (ctx && ctx.state === 'running' && this.sfxGain) {
-      this._playOn(this.sfxGain, 523.25, 0.09, 'triangle', 0.25, 0);
-      this._playOn(this.sfxGain, 659.25, 0.09, 'triangle', 0.25, 0.07);
-      this._playOn(this.sfxGain, 783.99, 0.16, 'triangle', 0.28, 0.14);
-    } else {
-      this._playWav('chime', [[523, 0.08, 0.35], [659, 0.08, 0.35], [784, 0.14, 0.38]]);
     }
   }
 

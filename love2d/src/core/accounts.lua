@@ -18,7 +18,10 @@ local function copy_list(src)
   return out
 end
 
-local ALLOWED_AVATARS = { vanguard = true, ironclad = true, skirmisher = true, arcanist = true, sunweaver = true, warg = true }
+local ALLOWED_AVATARS = {
+  vanguard = true, ironclad = true, skirmisher = true, arcanist = true, sunweaver = true, warg = true,
+  obsidian_guard = true, venom_stalker = true, rift_berserker = true, alpha_dire = true,
+}
 local ALLOWED_TITLES = { ["Forge Knight"] = true, ["Slot Master"] = true, ["Boss Slayer"] = true, ["Arcane Ace"] = true, ["Mythic Hunter"] = true, ["Arena Legend"] = true }
 
 local function make_account_id(name)
@@ -95,6 +98,7 @@ local function default_account(name, is_guest)
     titleBadge = "Forge Knight",
     bio = "Forge Challenger",
     activeCustomHeroId = nil,
+    starterHeroId = nil,
     level = 1, xp = 0, embers = 120,
     ownedItems = owned,
     equippedTheme = "theme_plum",
@@ -216,6 +220,7 @@ function M.update_profile(acc, patch)
   if patch.titleBadge and ALLOWED_TITLES[patch.titleBadge] then acc.titleBadge = patch.titleBadge end
   if patch.bio ~= nil then acc.bio = tostring(patch.bio):sub(1, 48) end
   if patch.activeCustomHeroId ~= nil then acc.activeCustomHeroId = patch.activeCustomHeroId end
+  if patch.starterHeroId ~= nil then acc.starterHeroId = patch.starterHeroId end
   M.save(acc)
   return true, acc
 end

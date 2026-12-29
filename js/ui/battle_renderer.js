@@ -15,6 +15,10 @@ const SHARED_BG_URLS = {
   deep_cavern: 'assets/bg_cavern.jpg',
   redrock_canyon: 'assets/bg_canyon.jpg',
   frostveil_citadel: 'assets/bg_winter.jpg',
+  sky_citadel: 'assets/bg_sky.jpg',
+  sunken_sanctum: 'assets/bg_sunken.jpg',
+  obsidian_caldera: 'assets/bg_obsidian.jpg',
+  starlight_nexus: 'assets/bg_starlight.jpg',
 };
 const sharedBgImages = {};
 let sharedBgInit = false;
@@ -2067,9 +2071,25 @@ export class BattleRenderer {
       }
       ctx.restore();
     } else {
-      // Cover-art diagonal sunlit / cavern / canyon volumetric shafts + floating colored motes!
-      const beamCol = biomeId === 'deep_cavern' ? [56, 189, 248] : biomeId === 'redrock_canyon' ? [251, 146, 60] : [255, 232, 145];
-      const moteCol = biomeId === 'deep_cavern' ? '#7dd3fc' : biomeId === 'redrock_canyon' ? '#fb923c' : '#fde68a';
+      // Cover-art diagonal sunlit / cavern / canyon / new-arena volumetric shafts + floating colored motes!
+      const beamMap = {
+        deep_cavern: [56, 189, 248],
+        redrock_canyon: [251, 146, 60],
+        sky_citadel: [254, 240, 138],
+        sunken_sanctum: [45, 212, 191],
+        obsidian_caldera: [249, 115, 22],
+        starlight_nexus: [192, 132, 252],
+      };
+      const moteMap = {
+        deep_cavern: '#7dd3fc',
+        redrock_canyon: '#fb923c',
+        sky_citadel: '#fef08a',
+        sunken_sanctum: '#5eead4',
+        obsidian_caldera: '#fb923c',
+        starlight_nexus: '#e9d5ff',
+      };
+      const beamCol = beamMap[biomeId] || [255, 232, 145];
+      const moteCol = moteMap[biomeId] || '#fde68a';
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 2; i++) {

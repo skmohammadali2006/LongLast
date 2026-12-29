@@ -27,6 +27,30 @@ M.BIOMES = {
     sky = { 0.14, 0.11, 0.20 }, ground = { 0.26, 0.22, 0.34 }, trim = { 0.15, 0.12, 0.21 },
     effect = "void_pulse",
   },
+  sky_citadel = {
+    id = "sky_citadel", name = "Sky Citadel",
+    desc = "Tailwind: +10% Move SPD & +12% Crit on marble clouds.",
+    sky = { 0.56, 0.78, 0.96 }, ground = { 0.90, 0.88, 0.80 }, trim = { 0.76, 0.64, 0.34 },
+    effect = "tailwind",
+  },
+  sunken_sanctum = {
+    id = "sunken_sanctum", name = "Sunken Sanctum",
+    desc = "Tidal Mend: Allies regen 4 HP/s & Magic +15% DMG.",
+    sky = { 0.36, 0.72, 0.76 }, ground = { 0.30, 0.54, 0.52 }, trim = { 0.18, 0.36, 0.34 },
+    effect = "regen",
+  },
+  obsidian_caldera = {
+    id = "obsidian_caldera", name = "Obsidian Caldera",
+    desc = "Magma Forge: Lava surges & Fire deals +35% DMG.",
+    sky = { 0.36, 0.16, 0.12 }, ground = { 0.22, 0.18, 0.18 }, trim = { 0.90, 0.38, 0.12 },
+    effect = "burn_tiles",
+  },
+  starlight_nexus = {
+    id = "starlight_nexus", name = "Starlight Nexus",
+    desc = "Cosmic Surge: +25% Energy gain & astral crit arcs.",
+    sky = { 0.12, 0.08, 0.24 }, ground = { 0.22, 0.20, 0.34 }, trim = { 0.72, 0.48, 0.96 },
+    effect = "void_pulse",
+  },
 }
 
 -- Brief §10.3 Six Balanced Commanders (each with real strength AND disadvantage!)

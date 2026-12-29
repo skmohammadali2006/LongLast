@@ -19,6 +19,8 @@ export const AVATAR_CHOICES = [
   { id: 'sunweaver',  label: 'Seraph',    img: 'assets/sunweaver.jpg' },
   { id: 'warg',       label: 'Warglord',  img: 'assets/warg.jpg' },
 ];
+const EXTRA_AVATARS = new Set(['obsidian_guard', 'venom_stalker', 'rift_berserker', 'alpha_dire']);
+const isValidAvatar = (id) => AVATAR_CHOICES.some((a) => a.id === id) || EXTRA_AVATARS.has(id);
 
 export const FRAME_COLORS = [
   { id: 1, name: 'Gold',    hex: '#e6b847' },
@@ -225,6 +227,7 @@ function defaultAccount(username, isGuest = false) {
     titleBadge: 'Forge Knight',
     bio: 'Forge Challenger',
     activeCustomHeroId: null,
+    starterHeroId: null,
     prefs: { ...DEFAULT_PREFS },
     level: 1,
     xp: 0,
@@ -243,7 +246,7 @@ function hydrateAccount(acc) {
     ...acc,
     username: String(acc.username || 'Guest').trim().slice(0, 18) || 'Guest',
     bio: String(acc.bio || 'Forge Challenger').slice(0, 48),
-    avatar: AVATAR_CHOICES.some((a) => a.id === acc.avatar) ? acc.avatar : 'vanguard',
+    avatar: isValidAvatar(acc.avatar) ? acc.avatar : 'vanguard',
     frameColor: (Number.isInteger(acc.frameColor) && acc.frameColor >= 1 && acc.frameColor <= FRAME_COLORS.length) ? acc.frameColor : 1,
     titleBadge: TITLE_BADGES.includes(acc.titleBadge) ? acc.titleBadge : 'Forge Knight',
     level: Math.max(1, Math.floor(Number(acc.level) || 1)),
@@ -339,7 +342,7 @@ export function renameAccount(account, newName, customStore = null) {
 
 export function updateAccountProfile(account, patch = {}, customStore = null) {
   if (!account) return { ok: false, reason: 'No active account.' };
-  if (typeof patch.avatar === 'string' && AVATAR_CHOICES.some((a) => a.id === patch.avatar)) {
+  if (typeof patch.avatar === 'string' && isValidAvatar(patch.avatar)) {
     account.avatar = patch.avatar;
   }
   if (typeof patch.frameColor === 'number' && patch.frameColor >= 1 && patch.frameColor <= FRAME_COLORS.length) {
@@ -353,6 +356,9 @@ export function updateAccountProfile(account, patch = {}, customStore = null) {
   }
   if ('activeCustomHeroId' in patch) {
     account.activeCustomHeroId = patch.activeCustomHeroId || null;
+  }
+  if ('starterHeroId' in patch) {
+    account.starterHeroId = patch.starterHeroId || null;
   }
   if (patch.prefs && typeof patch.prefs === 'object') {
     account.prefs = { ...DEFAULT_PREFS, ...(account.prefs || {}), ...patch.prefs };
