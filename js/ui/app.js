@@ -1633,9 +1633,13 @@ function openModal(type) {
 }
 
 function closeModal() {
+  const wasRunSelect = modal?.type === 'run_select';
   const reopenMap = Boolean(modal?.returnToMap && state?.arenaMap && screen === 'prep');
   modal = null;
   paused = false;
+  if (wasRunSelect && screen === 'menu') {
+    audio.setTrack('menu');
+  }
   if (reopenMap) {
     selectedMapNodeId = state.arenaMap.available[0] || state.arenaMap.currentNodeId;
     modal = { type: 'world_map' };
@@ -1787,7 +1791,12 @@ function render() {
     document.getElementById('btnAccount').onclick = () => { audio.click(); accountTab = 'hub'; openModal('account'); };
     const embBtn = document.getElementById('btnEmbersPill');
     if (embBtn) embBtn.onclick = () => { audio.click(); openModal('ember_details'); };
-    document.getElementById('btnPlay').onclick = () => { audio.click(); openModal('run_select'); };
+    document.getElementById('btnPlay').onclick = () => {
+      audio.setTrack('prep');
+      audio.stopMusic();
+      audio.click();
+      openModal('run_select');
+    };
     document.getElementById('btnSettings').onclick = () => { audio.click(); openModal('settings'); };
     renderModal();
     return;
@@ -2597,7 +2606,8 @@ function renderModal() {
     });
     host.querySelector('#btnChallengeCode').onclick = () => { modal = { type: 'mp_code' }; renderModal(); };
     host.querySelector('#btnStartNow').onclick = () => {
-      audio.setTrack('prep'); audio.startMusic();
+      audio.setTrack('prep');
+      audio.stopMusic();
       if (menuMode === 'mp_hotseat') {
         mpState = { round: 1, p1Wins: 0, p2Wins: 0, turn: 1, p1Units: null };
         newRun(undefined, menuCommanderId, 'campaign');

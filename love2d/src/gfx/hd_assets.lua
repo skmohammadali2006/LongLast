@@ -647,6 +647,21 @@ function M.draw_cover_fx(time, x, y, w, h)
     end
   end
   love.graphics.setBlendMode("alpha")
+
+  -- Seamlessly paint out the tiny baked dark spot on top-right of the PLAY > button
+  -- using exact cover-fit image-space projection (1495x672 source art).
+  do
+    local iw, ih = 1495, 672
+    local sc = math.max(w / iw, h / ih)
+    local dw, dh = iw * sc, ih * sc
+    local ox, oy = x + (w - dw) * 0.5, y + (h - dh) * 0.5
+    local px, py = ox + dw * 0.940, oy + dh * 0.865
+    local pw, ph = dw * 0.034, dh * 0.039
+    love.graphics.setColor(1.00, 0.83, 0.13, 1.0)
+    love.graphics.rectangle("fill", px, py, pw, ph * 0.55)
+    love.graphics.setColor(0.97, 0.68, 0.03, 1.0)
+    love.graphics.rectangle("fill", px, py + ph * 0.55, pw, ph * 0.45)
+  end
 end
 
 return M

@@ -139,5 +139,26 @@ export class CoverFx {
       }
     }
     ctx.restore();
+
+    // Seamlessly paint out the tiny baked dark spot on top-right of the PLAY > button
+    // using exact object-fit:cover image-space projection (1495x672 source art).
+    {
+      const iw = 1495, ih = 672;
+      const sc = Math.max(w / iw, h / ih);
+      const dw = iw * sc, dh = ih * sc;
+      const ox = (w - dw) * 0.5, oy = (h - dh) * 0.5;
+      const px = ox + dw * 0.940;
+      const py = oy + dh * 0.865;
+      const pw = dw * 0.034;
+      const ph = dh * 0.039;
+      ctx.save();
+      const grad = ctx.createLinearGradient(0, py, 0, py + ph);
+      grad.addColorStop(0, '#ffd422');
+      grad.addColorStop(0.55, '#ffc210');
+      grad.addColorStop(1, '#f5a506');
+      ctx.fillStyle = grad;
+      ctx.fillRect(px, py, pw, ph);
+      ctx.restore();
+    }
   }
 }

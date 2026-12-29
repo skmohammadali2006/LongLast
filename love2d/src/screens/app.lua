@@ -198,6 +198,8 @@ local function start_new_run()
   ctx.absorbMode, ctx.wildMode, ctx.nudgeMode, ctx.rotateMode = false, false, false, false
   ctx.modal = nil; ctx.paused = false; ctx.combatSim = nil; set_text_focus(nil)
   ctx.screen = "prep"
+  audio.set_track("prep")
+  audio.stop_music()
   save.save_run(ctx.state.saveSlot, ctx.state)
   audio.play("click")
 end
@@ -210,6 +212,8 @@ local function load_saved_slot(slot)
   ctx.selectedUid = ctx.state.units[1] and ctx.state.units[1].uid or nil
   ctx.modal = nil; ctx.paused = false; ctx.combatSim = nil
   ctx.screen = "prep"
+  audio.set_track("prep")
+  audio.stop_music()
   if ctx.state.rewardChoices and #ctx.state.rewardChoices > 0 then ctx.modal = { type = "reward" }
   elseif ctx.state.mapChoices and #ctx.state.mapChoices > 0 then ctx.modal = { type = "map" } end
   audio.play("click")
@@ -223,6 +227,8 @@ local function do_spin()
   for i = 1, 9 do if ctx.state.slot.locks[i] then locks = locks + 1 end end
   local cost = ctx.state.economy.spinCost + locks * cmd.lockCost
   if ctx.state.economy.gold < cost then notify("Need " .. cost .. "g to spin!"); return end
+  audio.set_track("prep")
+  audio.stop_music()
   audio.play("spin")
   slot_view.trigger_spin(ctx.sv, function()
     local res = run_mgr.spin(ctx.state, ctx.meta)
@@ -1425,7 +1431,7 @@ local function draw_modal(fx, fy, fw, fh)
       ui_w.button(ctx.ui, "rs_s_" .. s[3], sx, sy + 48, 142, 18, s[2], { active = active, style = "parch", onClick = pick_arena })
     end
     ui_w.button(ctx.ui, "rs_code", mx + 144, my + mh - 44, 128, 32, "Army Code", { style = "sky", onClick = function() ctx.modal = { type = "mp_code" }; audio.play("click") end })
-    ui_w.button(ctx.ui, "rs_back", mx + 24, my + mh - 44, 110, 32, "Back", { style = "parch", onClick = function() ctx.modal = nil end })
+    ui_w.button(ctx.ui, "rs_back", mx + 24, my + mh - 44, 110, 32, "Back", { style = "parch", onClick = function() ctx.modal = nil; if ctx.screen == "menu" then audio.set_track("menu") end end })
     ui_w.button(ctx.ui, "rs_go", mx + mw - 184, my + mh - 44, 160, 32, ctx.menuMode == "mp_hotseat" and "START 2P" or "START BATTLE", { style = "gold", onClick = start_new_run })
 
   elseif m.type == "mp_code" then
@@ -2297,7 +2303,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
       -- Clean transparent hitboxes aligned directly to the uploaded homepage artwork's Embers, Settings & PLAY > controls
       ui_w.hitbox(ctx.ui, "t_emb", fx + fw * 0.835, fy + fh * 0.015, fw * 0.115, fh * 0.082, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
       ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.952, fy + fh * 0.015, fw * 0.045, fh * 0.082, function() ctx.modal = { type = "settings" }; audio.play("click") end)
-      ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.790, fy + fh * 0.855, fw * 0.195, fh * 0.110, function() ctx.modal = { type = "run_select" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.790, fy + fh * 0.855, fw * 0.195, fh * 0.110, function() audio.set_track("prep"); audio.stop_music(); ctx.modal = { type = "run_select" }; audio.play("click") end)
     end
     draw_modal(fx, fy, fw, fh)
     return

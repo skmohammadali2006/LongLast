@@ -156,11 +156,29 @@ function M.init(settings)
   M.apply_volume()
 end
 
+function M.stop_music()
+  if not has_love_audio() then return end
+  if main_bgm then
+    pcall(function()
+      main_bgm:setVolume(0)
+      if main_bgm.stop then main_bgm:stop() else main_bgm:pause() end
+    end)
+  end
+  for _, src in pairs(tracks) do
+    pcall(function()
+      src:setVolume(0)
+      if src.stop then src:stop() else src:pause() end
+    end)
+  end
+end
+
 function M.set_track(name)
   if not BGM_MIX[name] then return end
-  if cur_track == name then return end
-  if has_love_audio() and not main_bgm and tracks[cur_track] then tracks[cur_track]:pause() end
   cur_track = name
+  if name ~= "menu" then
+    M.stop_music()
+    return
+  end
   M.apply_volume()
 end
 
@@ -179,18 +197,22 @@ function M.apply_volume()
     else
       pcall(function()
         main_bgm:setVolume(0)
-        main_bgm:pause()
+        if main_bgm.stop then main_bgm:stop() else main_bgm:pause() end
       end)
     end
     return
   end
   for name, src in pairs(tracks) do
     if name == cur_track and play_bgm then
-      src:setVolume(state.masterVol * 0.45)
-      if not src:isPlaying() then src:play() end
+      pcall(function()
+        src:setVolume(state.masterVol * 0.45)
+        if not src:isPlaying() then src:play() end
+      end)
     else
-      src:setVolume(0)
-      src:pause()
+      pcall(function()
+        src:setVolume(0)
+        if src.stop then src:stop() else src:pause() end
+      end)
     end
   end
 end
