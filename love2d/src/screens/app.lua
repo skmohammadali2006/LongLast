@@ -26,6 +26,7 @@ local rewards = require("src.core.rewards")
 local save = require("src.core.save")
 local run_mgr = require("src.core.run_manager")
 local rng_mod = require("src.core.rng")
+local updater = require("src.core.updater")
 
 local M = {}
 
@@ -437,8 +438,14 @@ function M.update(dt)
     ctx.splashTimer = ctx.splashTimer - dt
     if done and ctx.splashTimer <= 0.25 then
       ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume()
+      updater.start_check()
     end
     return
+  end
+
+  if ctx.screen == "menu" and not ctx.modal then
+    local upd = updater.poll()
+    if upd then ctx.modal = { type = "update", info = upd } end
   end
 
   if ctx.sv and not ctx.paused then slot_view.update(ctx.sv, dt) end
@@ -1268,6 +1275,27 @@ local function draw_modal(fx, fy, fw, fh)
       if r.ok then audio.play("jackpot"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
     end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
+
+  elseif m.type == "update" then
+    local info = m.info or { current = updater.CURRENT_VERSION, latest = updater.CURRENT_VERSION, url = updater.ITCH_GAME_URL }
+    draw_modal_title("UPDATE AVAILABLE", mx, my + 12, mw)
+    ui_w.rect_bevel(mx + 48, my + 62, mw - 96, 130, { 0.08, 0.12, 0.22, 0.96 }, P.gold, P.plumDark, P.gold)
+    love.graphics.setColor(P.goldLight)
+    love.graphics.printf("A newer version of LongLast is ready!", mx + 60, my + 84, mw - 120, "center")
+    love.graphics.setColor(0.86, 0.91, 0.98)
+    love.graphics.printf("Current: v" .. tostring(info.current) .. "   ->   Latest: v" .. tostring(info.latest), mx + 60, my + 118, mw - 120, "center")
+    love.graphics.setColor(0.68, 0.78, 0.90)
+    love.graphics.printf("Your saved progress stays intact when installing the update.", mx + 60, my + 150, mw - 120, "center")
+    ui_w.button(ctx.ui, "upd_now", mx + 96, my + 240, 210, 42, "UPDATE NOW", { style = "gold", onClick = function()
+      updater.open_download_page(info.url)
+      audio.play("click")
+      ctx.modal = nil
+    end })
+    ui_w.button(ctx.ui, "upd_lat", mx + mw - 306, my + 240, 210, 42, "LATER", { style = "parch", onClick = function()
+      updater.dismiss(info.latest)
+      audio.play("click")
+      ctx.modal = nil
+    end })
 
   elseif m.type == "settings" then
     local st = audio.get_state()

@@ -21,6 +21,9 @@ jobs:
   test-and-build-apk:
     name: Test Lua & Build LÖVE2D 11.5 APK
     runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_BUTLER: ${{ secrets.BUTLER_API_KEY != '' && secrets.ITCH_TARGET != '' }}
 
     steps:
       - name: Checkout repository
@@ -75,7 +78,9 @@ jobs:
           zip -9 -r ../game.love conf.lua main.lua src/ assets/ -x "*.DS_Store"
           ls -lh ../game.love
 
-      - name: Build native LÖVE2D 11.5 Android APK
+      - name: Build native LÖVE2D 11.5 Android APK (unsigned if keystore secrets not yet set)
+        id: build_unsigned
+        if: env.HAS_KEYSTORE != 'true'
         uses: love-actions/love-actions-android@v2
         with:
           app-name: "LongLast"
@@ -87,8 +92,29 @@ jobs:
           needs-microphone: "false"
           product-name: "longlast-love2d"
           version-string: "1.0.0"
-          version-code: "100"
+          version-code: "1"
           output-folder: "dist"
+
+      - name: Build SIGNED Release LÖVE2D 11.5 Android APK
+        id: build_signed
+        if: env.HAS_KEYSTORE == 'true'
+        uses: love-actions/love-actions-android@v2
+        with:
+          app-name: "LongLast"
+          bundle-id: "com.longlast.love2d"
+          resource-path: "android-res"
+          love-ref: "11.5a"
+          love-patch: ".github/love-android-landscape.patch"
+          love-package: "game.love"
+          needs-microphone: "false"
+          product-name: "longlast-love2d"
+          version-string: "1.0.0"
+          version-code: "1"
+          output-folder: "dist"
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-alias: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          keystore-store-password: ${{ secrets.ANDROID_KEYSTORE_STOREPASSWORD }}
+          keystore-key-password: ${{ secrets.ANDROID_KEYSTORE_KEYPASSWORD }}
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
@@ -96,3 +122,17 @@ jobs:
           name: longlast-love2d-android-apk
           path: dist/*.apk
           retention-days: 30
+
+      - name: Push signed release APK to itch.io via butler (on v* tags when secrets set)
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_BUTLER == 'true' && env.HAS_KEYSTORE == 'true'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ secrets.ITCH_TARGET }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          APK="$(ls dist/*.apk | head -n 1)"
+          echo "Downloading itch.io butler..."
+          curl -fsSL -o butler.zip "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default"
+          unzip -q butler.zip -d /tmp/butler
+          chmod +x /tmp/butler/butler
+          /tmp/butler/butler push "$APK" "${ITCH_TARGET}:android" --userversion "$VER"

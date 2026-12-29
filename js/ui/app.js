@@ -39,6 +39,7 @@ import {
   loadBattleReports, saveBattleReport, clearBattleReports,
 } from '../core/accounts.js';
 import { audio } from '../core/audio.js';
+import { CURRENT_VERSION, checkForUpdate } from '../core/updater.js';
 import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js';
 import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js';
 import {
@@ -2764,6 +2765,24 @@ function renderModal() {
     </div></div>`;
     host.querySelector('#btnEmbTree').onclick = () => { audio.click(); modal = { type: 'meta_tree' }; renderModal(); };
     host.querySelector('#btnEmbStore').onclick = () => { audio.click(); modal = { type: 'store' }; renderModal(); };
+  } else if (modal.type === 'update') {
+    const info = modal.info || { current: CURRENT_VERSION, latest: CURRENT_VERSION, url: 'https://itch.io' };
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:440px;text-align:center;">
+      <h2 style="color:#f6cf5e;">Update Available</h2>
+      <p style="margin:8px 0 4px;">A newer version of <b>LongLast</b> is ready on itch.io.</p>
+      <p class="muted" style="margin:0 0 12px;">Current: <b>v${esc(info.current)}</b> &nbsp;→&nbsp; Latest: <b style="color:#4ade80;">v${esc(info.latest)}</b></p>
+      <p class="muted" style="font-size:10.5px;margin:0 0 14px;">Installing the update keeps your saved progress intact.</p>
+      <div class="modal-btns" style="justify-content:center;gap:10px;">
+        <button id="btnUpdateNow" class="btn-spin">Update Now</button>
+        <button id="mClose" class="btn-parch">Later</button>
+      </div>
+    </div></div>`;
+    const bu = host.querySelector('#btnUpdateNow');
+    if (bu) bu.onclick = () => {
+      try { window.open(info.url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ }
+      audio.click();
+      closeModal();
+    };
   } else if (modal.type === 'settings') {
     const ownedThemes = STORE_ITEMS.filter((x) => x.type === 'theme' && (account.ownedItems || ['theme_plum']).includes(x.id));
     const prefs = account.prefs || {};
@@ -4296,3 +4315,10 @@ window.addEventListener('keydown', (e) => {
 });
 
 render();
+// Non-blocking startup update check (4s timeout, silent offline fail)
+checkForUpdate().then((info) => {
+  if (info && screen === 'menu' && !modal) {
+    modal = { type: 'update', info };
+    renderModal();
+  }
+}).catch(() => {});

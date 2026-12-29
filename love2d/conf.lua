@@ -31,8 +31,8 @@ function love.conf(t)
   t.modules.touch = true
   t.modules.window = true
 
-  -- Unused modules disabled for faster startup and cleaner footprint
+  -- Thread enabled for non-blocking background update checks
   t.modules.physics = false
-  t.modules.thread = false
+  t.modules.thread = true
   t.modules.video = false
 end
