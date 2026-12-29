@@ -50,6 +50,11 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
   const hasIron  = metaUnlocks.includes('combat_iron');
   const hasCrit  = metaUnlocks.includes('combat_crit');
   const hasSurge = metaUnlocks.includes('combat_surge');
+  const activeSkills = [];
+  if (hasMight) activeSkills.push('+15% ATK/MAG');
+  if (hasIron) activeSkills.push('+15% HP/+10 ARM');
+  if (hasCrit) activeSkills.push('+10% Crit/+25% DMG');
+  if (hasSurge) activeSkills.push('50% Surge/+30% Charge');
 
   // Detect Live Active Squad Synergies (real in-combat effects!)
   const fams = new Set(playerUnits.map((u) => u.baseId));
@@ -81,7 +86,18 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
     }
   }
 
+  const usedAllyCells = new Set();
   const allies = playerUnits.map((u) => {
+    let spawnCol = Math.max(0, Math.min(2, Math.round(u.col ?? 1)));
+    let spawnRow = Math.max(0, Math.min(2, Math.round(u.row ?? 1)));
+    if (usedAllyCells.has(`${spawnCol}:${spawnRow}`)) {
+      outer: for (const cc of [2, 1, 0]) {
+        for (const rr of [1, 0, 2]) {
+          if (!usedAllyCells.has(`${cc}:${rr}`)) { spawnCol = cc; spawnRow = rr; break outer; }
+        }
+      }
+    }
+    usedAllyCells.add(`${spawnCol}:${spawnRow}`);
     const eff = computeEffectiveStats(u, relics);
     const adjacentAlly = playerUnits.some(
       (o) => o.uid !== u.uid && Math.abs(o.row - u.row) + Math.abs(o.col - u.col) === 1
@@ -209,10 +225,10 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       role: u.role,
       stars: u.stars,
       color: getUnitColor(u),
-      x: u.col,
-      y: u.row,
-      homeCol: u.col,
-      homeRow: u.row,
+      x: spawnCol,
+      y: spawnRow,
+      homeCol: spawnCol,
+      homeRow: spawnRow,
       hp: Math.round(Math.min(maxHp, Math.max(Math.round(maxHp * 0.45), u.currentHp || maxHp)) * 1.65),
       maxHp: Math.round(maxHp * 1.65),
       shield: startShield,
@@ -226,8 +242,9 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       dodge: eff.dodge,
       range,
       moveSpeed: eff.moveSpeed * (biome.id === 'sky_citadel' ? 1.1 : biome.enemyMoveMult),
-      energy: 20 + (cores.includes('chrono_core') ? 35 : 0) + (uBonds.includes('spirit_link') ? 15 : 0) + (biome.id === 'starlight_nexus' ? 25 : 0),
+      energy: 20 + (hasSurge ? 25 : 0) + (cores.includes('chrono_core') ? 35 : 0) + (uBonds.includes('spirit_link') ? 15 : 0) + (biome.id === 'starlight_nexus' ? 25 : 0),
       energyMax: eff.energyMax,
+      energyMult: hasSurge ? 1.3 : 1.0,
       atkTimer: rng.next() * 0.25,
       ability: getUnitAbility(u),
       eqEffect: eq?.effect || null,
@@ -365,6 +382,7 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
     terrainTiles,
     surge: hasSurge ? 50 : 25,
     surgeMult: hasSurge ? 1.3 : 1.0,
+    activeSkills,
     surgeCooldown: 0,
     done: false,
     outcome: null,
@@ -408,6 +426,7 @@ function buildTagAlly(u, relics = [], options = {}, x = 1, y = 1) {
   if (metaUnlocks.includes('combat_might')) { attack = Math.round(attack * 1.15); magicPower = Math.round(magicPower * 1.15); }
   if (metaUnlocks.includes('combat_iron')) { maxHp = Math.round(maxHp * 1.15); armor += 10; }
   if (metaUnlocks.includes('combat_crit')) { critChance = Math.min(0.95, critChance + 0.10); critDamage += 0.25; }
+  const hasSurgeTag = metaUnlocks.includes('combat_surge');
   attack = Math.round(attack * moraleMult * levelMult);
   magicPower = Math.round(magicPower * moraleMult * levelMult);
   maxHp = Math.round(maxHp * levelMult);
@@ -440,8 +459,9 @@ function buildTagAlly(u, relics = [], options = {}, x = 1, y = 1) {
     dodge: eff.dodge,
     range,
     moveSpeed: eff.moveSpeed,
-    energy: 35 + (cores.includes('chrono_core') ? 30 : 0),
+    energy: 35 + (hasSurgeTag ? 25 : 0) + (cores.includes('chrono_core') ? 30 : 0),
     energyMax: eff.energyMax,
+    energyMult: hasSurgeTag ? 1.3 : 1.0,
     atkTimer: 0.15,
     ability: getUnitAbility(u),
     eqEffect: eq?.effect || null,
@@ -1108,7 +1128,7 @@ export function stepCombat(sim, rng, dt = DT) {
         }
 
         if (actor.team === 'ally') {
-          actor.energy = Math.min(actor.energyMax, actor.energy + (actor.eqEffect === 'haste_energy' ? 34 : 26));
+          actor.energy = Math.min(actor.energyMax, actor.energy + Math.round((actor.eqEffect === 'haste_energy' ? 34 : 26) * (actor.energyMult || 1)));
         }
       }
     }

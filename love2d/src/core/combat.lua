@@ -54,6 +54,11 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
   local has_iron  = has_item(meta_unlocks, "combat_iron")
   local has_crit  = has_item(meta_unlocks, "combat_crit")
   local has_surge = has_item(meta_unlocks, "combat_surge")
+  local active_skills = {}
+  if has_might then active_skills[#active_skills + 1] = "+15% ATK/MAG" end
+  if has_iron then active_skills[#active_skills + 1] = "+15% HP/+10 ARM" end
+  if has_crit then active_skills[#active_skills + 1] = "+10% Crit/+25% DMG" end
+  if has_surge then active_skills[#active_skills + 1] = "50% Surge/+30% Charge" end
   local eq_sw = opts.equippedSword
   local sw_atk = eq_sw and (tonumber(eq_sw.atk) or 0) or 0
   local sw_mag = eq_sw and (tonumber(eq_sw.mag) or 0) or 0
@@ -68,8 +73,21 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
   local bond_map, active_bonds = build_bond_map(units)
 
   local allies = {}
+  local occupied = {}
   local next_uid = 1
+  local function place_free(pref_col, pref_row)
+    local c = math.max(0, math.min(2, math.floor((pref_col or 1) + 0.5)))
+    local r = math.max(0, math.min(2, math.floor((pref_row or 1) + 0.5)))
+    if not occupied[c .. ":" .. r] then occupied[c .. ":" .. r] = true; return c, r end
+    for _, cc in ipairs({ 2, 1, 0 }) do
+      for _, rr in ipairs({ 1, 0, 2 }) do
+        if not occupied[cc .. ":" .. rr] then occupied[cc .. ":" .. rr] = true; return cc, rr end
+      end
+    end
+    return c, r
+  end
   for _, u in ipairs(units) do
+    local spawn_x, spawn_y = place_free(u.col, u.row)
     local eff = units_mod.compute_effective_stats(u, relics, { gold = opts.gold or 0 })
     local b = bond_map[u.uid] or {}
     local start_shield = has_item(relics, "ward_bell") and 40 or 0
@@ -128,13 +146,13 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
     allies[#allies + 1] = {
       uid = u.uid, team = "ally", baseId = u.baseId, evolutionId = u.evolutionId,
       name = u.name, role = u.role, family = u.family,
-      x = u.col, y = u.row, homeX = u.col, homeY = u.row,
+      x = spawn_x, y = spawn_y, homeX = spawn_x, homeY = spawn_y,
       maxHp = ally_max_hp, hp = ally_hp, shield = start_shield,
       attack = eff.attack, magicPower = eff.magicPower, attackSpeed = math.max(0.32, eff.attackSpeed * 0.80),
       armor = eff.armor, resistance = eff.resistance,
       critChance = math.min(0.90, eff.critChance), critDamage = eff.critDamage,
       range = eff.range, moveSpeed = eff.moveSpeed,
-      lifesteal = eff.lifesteal or 0, dodge = eff.dodge or 0, energyGain = eff.energyGain or 0,
+      lifesteal = eff.lifesteal or 0, dodge = eff.dodge or 0, energyGain = (eff.energyGain or 0) + (has_surge and 0.30 or 0),
       trait = u.trait, element = u.element, equipEffect = eq and eq.effect or nil,
       ability = units_mod.get_unit_ability(u),
       energy = has_surge and math.floor((units_mod.get_unit_ability(u).energyCost or 100) * 0.5) or 0,
@@ -209,6 +227,9 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
     swordBurnMult = 1 + sw_burn,
     order = opts.order or "balanced", focusEnemyUid = nil,
     allyPower = ally_power, enemyPower = enemy_power,
+    surge = has_surge and 50 or 25,
+    surgeMult = has_surge and 1.3 or 1.0,
+    activeSkills = active_skills,
     cores = cores, relics = relics or {}, destinyMod = destiny,
     allies = allies, enemies = enemies, activeBonds = active_bonds,
     burningTiles = {}, -- list of { row, timer }
@@ -471,6 +492,7 @@ function M.step_combat(sim, rng, dt)
   if sim.done then return end
   dt = dt or M.DT
   sim.time = sim.time + dt
+  sim.surge = math.min(100, (sim.surge or 0) + 5.5 * (sim.surgeMult or 1.0) * dt)
   sim.dotTimer = sim.dotTimer + dt
   sim.biomeTimer = sim.biomeTimer + dt
   sim.unstableTimer = sim.unstableTimer + dt
@@ -696,8 +718,30 @@ function M.step_combat(sim, rng, dt)
   elseif sim.time > 140 then sim.done = true; sim.outcome = "loss" end
 end
 
-local function build_tag_ally(u, relics, x, y)
+local function build_tag_ally(u, relics, x, y, opts)
+  opts = opts or {}
+  local meta_unlocks = opts.metaUnlocks or {}
+  local eq_sw = opts.equippedSword
   local eff = units_mod.compute_effective_stats(u, relics or {})
+  if has_item(meta_unlocks, "combat_might") then
+    eff.attack = math.floor(eff.attack * 1.15)
+    eff.magicPower = math.floor(eff.magicPower * 1.15)
+  end
+  if has_item(meta_unlocks, "combat_iron") then
+    eff.maxHp = math.floor(eff.maxHp * 1.15)
+    eff.armor = eff.armor + 10
+  end
+  if has_item(meta_unlocks, "combat_crit") then
+    eff.critChance = eff.critChance + 0.10
+    eff.critDamage = eff.critDamage + 0.25
+  end
+  if eq_sw then
+    if (tonumber(eq_sw.atk) or 0) > 0 then eff.attack = eff.attack + (tonumber(eq_sw.atk) or 0) end
+    if (tonumber(eq_sw.mag) or 0) > 0 then eff.magicPower = eff.magicPower + (tonumber(eq_sw.mag) or 0) end
+    if (tonumber(eq_sw.spd) or 0) > 0 then eff.attackSpeed = eff.attackSpeed * (1 + (tonumber(eq_sw.spd) or 0)) end
+    if (tonumber(eq_sw.crit) or 0) > 0 then eff.critChance = eff.critChance + (tonumber(eq_sw.crit) or 0) end
+  end
+  local has_surge = has_item(meta_unlocks, "combat_surge")
   local eq = u.equipmentId and items.EQUIPMENT[u.equipmentId] or nil
   local ab = units_mod.get_unit_ability(u)
   local tx = math.max(0, math.min(4, x or u.col or 1))
@@ -711,9 +755,9 @@ local function build_tag_ally(u, relics, x, y)
     attack = eff.attack, magicPower = eff.magicPower, armor = eff.armor, resistance = eff.resistance,
     attackSpeed = eff.attackSpeed, critChance = math.min(0.90, eff.critChance), critDamage = eff.critDamage,
     range = eff.range, moveSpeed = eff.moveSpeed,
-    lifesteal = eff.lifesteal or 0, dodge = eff.dodge or 0, energyGain = eff.energyGain or 0,
+    lifesteal = eff.lifesteal or 0, dodge = eff.dodge or 0, energyGain = (eff.energyGain or 0) + (has_surge and 0.30 or 0),
     trait = u.trait, element = u.element, equipEffect = eq and eq.effect or nil,
-    energy = 35, energyMax = ab.energyCost or 100, cd = 0.15,
+    energy = has_surge and math.floor((ab.energyCost or 100) * 0.5) or 35, energyMax = ab.energyCost or 100, cd = 0.15,
     ability = ab,
     unstableMult = 1.0, kills = 0,
     statuses = { burnTimer = 0, poisonStacks = 0, chillTimer = 0, silenceTimer = 0 },
@@ -721,7 +765,7 @@ local function build_tag_ally(u, relics, x, y)
   }
 end
 
-function M.swap_ally(sim, out_uid, in_unit, relics)
+function M.swap_ally(sim, out_uid, in_unit, relics, opts)
   if not sim or sim.done or not in_unit then return false, "Combat not active" end
   local out_idx, x, y = nil, in_unit.col or 1, in_unit.row or 1
   for i, a in ipairs(sim.allies) do
@@ -738,16 +782,16 @@ function M.swap_ally(sim, out_uid, in_unit, relics)
     sim.tagHistory[#sim.tagHistory + 1] = snap
     table.remove(sim.allies, out_idx)
   end
-  local inc = build_tag_ally(in_unit, relics, x, y)
+  local inc = build_tag_ally(in_unit, relics, x, y, opts)
   sim.allies[#sim.allies + 1] = inc
   emit(sim, { type = "text", x = inc.x, y = inc.y, text = "TAG IN!" })
   return true, inc, snap
 end
 
-function M.deploy_reserve_ally(sim, in_unit, relics)
+function M.deploy_reserve_ally(sim, in_unit, relics, opts)
   if not sim or sim.done or not in_unit then return false, "Combat not active" end
   for _, a in ipairs(sim.allies) do if a.alive and a.uid == in_unit.uid then return false, "Already fighting" end end
-  local inc = build_tag_ally(in_unit, relics, in_unit.col or 1, in_unit.row or 1)
+  local inc = build_tag_ally(in_unit, relics, in_unit.col or 1, in_unit.row or 1, opts)
   sim.allies[#sim.allies + 1] = inc
   emit(sim, { type = "text", x = inc.x, y = inc.y, text = "+ " .. inc.name })
   return true, inc

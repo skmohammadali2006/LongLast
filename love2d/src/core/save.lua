@@ -155,6 +155,14 @@ function M.load_meta()
       local def = M.default_meta()
       data.settings = data.settings or def.settings
       data.profile = data.profile or def.profile
+      data.unlocks = type(data.unlocks) == "table" and data.unlocks or {}
+      data.achievements = type(data.achievements) == "table" and data.achievements or {}
+      data.discoveredUnits = type(data.discoveredUnits) == "table" and data.discoveredUnits or {}
+      data.discoveredEvolutions = type(data.discoveredEvolutions) == "table" and data.discoveredEvolutions or {}
+      data.discoveredCores = type(data.discoveredCores) == "table" and data.discoveredCores or {}
+      data.bandagesCollected = tonumber(data.bandagesCollected) or 2
+      data.bandagesRevived = tonumber(data.bandagesRevived) or 0
+      data.discoveredBandage = data.discoveredBandage ~= false
       return data
     end
   end

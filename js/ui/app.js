@@ -433,10 +433,30 @@ function getActiveUnits() {
   if (!state?.units?.length) return [];
   const eligible = state.units.filter((u) => !u.benched);
   const pool = eligible.length ? eligible : [state.units.find((u) => u.uid === selectedUnitUid) || state.units[0]];
-  if (typeof state.deployLimit === 'number' && state.deployLimit >= 1) {
-    return pool.slice(0, Math.min(pool.length, state.deployLimit));
+  const rawLim = state.deployLimit;
+  const lim = (rawLim === null || rawLim === undefined || rawLim === '' || rawLim === 'all') ? null : Number(rawLim);
+  if (Number.isFinite(lim) && lim >= 1 && lim < pool.length) {
+    return pool.slice(0, Math.floor(lim));
   }
   return pool;
+}
+
+function dedupeUnitPositions(units) {
+  const used = new Set();
+  for (const u of (units || [])) {
+    let c = Math.max(0, Math.min(2, Math.round(u.col ?? 1)));
+    let r = Math.max(0, Math.min(2, Math.round(u.row ?? 1)));
+    if (used.has(`${c}:${r}`)) {
+      outer: for (const cc of [2, 1, 0]) {
+        for (const rr of [1, 0, 2]) {
+          if (!used.has(`${cc}:${rr}`)) { c = cc; r = rr; break outer; }
+        }
+      }
+    }
+    u.col = c;
+    u.row = r;
+    used.add(`${c}:${r}`);
+  }
 }
 
 function getBenchedUnits() {
@@ -450,6 +470,7 @@ function setDeployLimit(limit) {
   if (limit === null || limit >= state.units.length) {
     state.deployLimit = null;
     for (const u of state.units) u.benched = false;
+    dedupeUnitPositions(state.units);
     audio.click();
     showToast(`ALL ${state.units.length} heroes ready to fight!`);
   } else {
@@ -1065,6 +1086,7 @@ function startCombat() {
   if (!state.units.length) { showToast('Summon a unit first.'); return; }
 
   const activeSquad = getActiveUnits();
+  dedupeUnitPositions(activeSquad);
   // Real 2-Player Hotseat VS handoff!
   if (mpState && mpState.turn === 1) {
     mpState.p1Units = activeSquad.map((u) => ({ ...u }));
@@ -1105,9 +1127,11 @@ function startCombat() {
     runLevel: state.runLevel || 1,
     equippedSword: getEquippedSword(),
   });
-  if (combatSim.activeSynergies?.length) {
-    showToast(`Synergy: ${combatSim.activeSynergies.join(' · ')}`, 2200);
-  }
+  const msgs = [];
+  if (combatSim.activeSynergies?.length) msgs.push(`Synergy: ${combatSim.activeSynergies.join(' · ')}`);
+  if (combatSim.activeSkills?.length) msgs.push(`Skills: ${combatSim.activeSkills.join(', ')}`);
+  if (team.length > 1) msgs.unshift(`${team.length}/${state.units.length} heroes fighting`);
+  if (msgs.length) showToast(msgs.join(' | '), 2600);
   state.economy.overclockDebt = 0;
   state.slot.overclockActive = false;
   syncRng(rngSvc);
@@ -2276,7 +2300,7 @@ function refreshUI() {
       ? `<div class="squad-bar">
           <span class="squad-lbl">FIGHT (${fightingCount}/${state.units.length}):</span>
           ${Array.from({ length: Math.min(5, state.units.length - 1) }, (_, i) => i + 1).map((n) => `<button class="btn-xs ${state.deployLimit === n && activeUnits.length === n ? 'btn-active' : 'btn-parch'}" data-dlim="${n}">${n}</button>`).join('')}
-          <button class="btn-xs ${state.deployLimit === null && activeUnits.length === state.units.length ? 'btn-active' : 'btn-parch'}" data-dlim="all">ALL</button>
+          <button class="btn-xs ${state.deployLimit === null && activeUnits.length === state.units.length ? 'btn-active' : 'btn-parch'}" data-dlim="all">ALL (${state.units.length})</button>
         </div>`
       : `<div class="squad-bar">
           <span class="squad-lbl">SQUAD (${fightingCount} IN · ${benchedUnits.length} BENCH):</span>
@@ -3620,6 +3644,35 @@ function renderModal() {
         if (curDef.id === 'start_essence') state.economy.essence = (state.economy.essence || 0) + 2;
         if (curDef.id === 'start_nudge') { state.economy.nudges = (state.economy.nudges || 0) + 1; state.economy.rotates = (state.economy.rotates || 0) + 1; }
         if (curDef.id === 'stage_frostveil') state.economy.wildTokens = (state.economy.wildTokens || 0) + 1;
+        if (curDef.id === 'shop_discount' && state.shopState?.offers) {
+          state.shopState.offers = state.shopState.offers.map((o) => (o.bought ? o : { ...o, cost: Math.max(15, Math.round(o.cost * 0.85)) }));
+          if (state.shopState.contract && !state.shopState.contract.accepted) {
+            state.shopState.contract.cost = Math.max(28, Math.round(state.shopState.contract.cost * 0.85));
+          }
+        }
+        if (curDef.id === 'shop_slot' && state.shopState?.offers && state.shopState.offers.length < 4) {
+          const rs = getRng();
+          const refreshed = generateShopOffers(state, rs.stream('rewards'), {
+            extraSlot: true,
+            discountMult: meta.unlocks.includes('shop_discount') ? 0.85 : 1.0,
+          });
+          syncRng(rs);
+          const extra = refreshed.offers.find((o) => !state.shopState.offers.some((ex) => ex.id === o.id));
+          if (extra) state.shopState.offers.push(extra);
+        }
+        if (combatSim && !combatSim.done) {
+          if (curDef.id === 'combat_might') {
+            for (const a of combatSim.allies) { if (a.alive) { a.attack = Math.round(a.attack * 1.15); a.magicPower = Math.round(a.magicPower * 1.15); } }
+          } else if (curDef.id === 'combat_iron') {
+            for (const a of combatSim.allies) { if (a.alive) { a.maxHp = Math.round(a.maxHp * 1.15); a.hp = Math.round(a.hp * 1.15); a.armor += 10; } }
+          } else if (curDef.id === 'combat_crit') {
+            for (const a of combatSim.allies) { if (a.alive) { a.critChance = Math.min(0.95, a.critChance + 0.10); a.critDamage += 0.25; } }
+          } else if (curDef.id === 'combat_surge') {
+            combatSim.surge = Math.max(combatSim.surge || 0, 50);
+            combatSim.surgeMult = 1.3;
+            for (const a of combatSim.allies) { if (a.alive) { a.energyMult = 1.3; a.energy = Math.min(a.energyMax, a.energy + 25); } }
+          }
+        }
         persist();
       }
       saveMeta(meta);

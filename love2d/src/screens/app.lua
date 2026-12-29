@@ -239,15 +239,52 @@ local function do_spin()
   end)
 end
 
+local function find_free_deploy_cell(pref_col)
+  local cols = { pref_col or 2, 2, 1, 0 }
+  local seen_c = {}
+  for _, c in ipairs(cols) do
+    if not seen_c[c] then
+      seen_c[c] = true
+      for _, r in ipairs({ 1, 0, 2 }) do
+        local occ = false
+        for _, u in ipairs((ctx.state and ctx.state.units) or {}) do
+          if u.row == r and u.col == c then occ = true; break end
+        end
+        if not occ then return r, c end
+      end
+    end
+  end
+  return 1, pref_col or 1
+end
+
+local function dedupe_unit_positions(list)
+  local used = {}
+  for _, u in ipairs(list or {}) do
+    local c = math.max(0, math.min(2, math.floor((u.col or 1) + 0.5)))
+    local r = math.max(0, math.min(2, math.floor((u.row or 1) + 0.5)))
+    if used[c .. ":" .. r] then
+      local placed = false
+      for _, cc in ipairs({ 2, 1, 0 }) do
+        for _, rr in ipairs({ 1, 0, 2 }) do
+          if not used[cc .. ":" .. rr] then c, r = cc, rr; placed = true; break end
+        end
+        if placed then break end
+      end
+    end
+    u.col, u.row = c, r
+    used[c .. ":" .. r] = true
+  end
+end
+
 local function get_active_units()
   if not ctx.state or not ctx.state.units then return {} end
   local pool = {}
   for _, u in ipairs(ctx.state.units) do if not u.benched then pool[#pool + 1] = u end end
   if #pool == 0 and #ctx.state.units > 0 then pool[1] = ctx.state.units[1] end
-  local lim = ctx.state.deployLimit
-  if type(lim) == "number" and lim >= 1 and lim < #pool then
+  local lim = tonumber(ctx.state.deployLimit)
+  if lim and lim >= 1 and lim < #pool then
     local out = {}
-    for i = 1, lim do out[i] = pool[i] end
+    for i = 1, math.floor(lim) do out[i] = pool[i] end
     return out
   end
   return pool
@@ -258,9 +295,10 @@ local function set_deploy_limit(lim)
   if not lim or lim >= #ctx.state.units then
     ctx.state.deployLimit = nil
     for _, u in ipairs(ctx.state.units) do u.benched = false end
+    dedupe_unit_positions(ctx.state.units)
     notify("ALL " .. #ctx.state.units .. " heroes set to fight!")
   else
-    ctx.state.deployLimit = math.max(1, math.min(#ctx.state.units, lim))
+    ctx.state.deployLimit = math.max(1, math.min(#ctx.state.units, math.floor(lim)))
     local unb = 0
     for _, u in ipairs(ctx.state.units) do if not u.benched then unb = unb + 1 end end
     for _, u in ipairs(ctx.state.units) do
@@ -275,11 +313,12 @@ end
 
 local function tag_in_reserve(in_unit, mode)
   if ctx.screen ~= "combat" or not ctx.combatSim or ctx.combatSim.done then return end
+  local tag_opts = { metaUnlocks = ctx.meta.unlocks or {}, equippedSword = ctx.meta.equippedSword }
   local ok, res
   if mode == "deploy" then
-    ok, res = combat_mod.deploy_reserve_ally(ctx.combatSim, in_unit, ctx.state.relics)
+    ok, res = combat_mod.deploy_reserve_ally(ctx.combatSim, in_unit, ctx.state.relics, tag_opts)
   else
-    ok, res = combat_mod.swap_ally(ctx.combatSim, ctx.selectedUid, in_unit, ctx.state.relics)
+    ok, res = combat_mod.swap_ally(ctx.combatSim, ctx.selectedUid, in_unit, ctx.state.relics, tag_opts)
   end
   if not ok then notify(res); return end
   ctx.selectedUid = in_unit.uid
@@ -322,10 +361,15 @@ local function start_combat()
     ctx.screen = "combat"
     return
   end
-  ctx.state.units = active_squad
-  ctx.combatSim = run_mgr.create_combat(ctx.state, ctx.meta)
-  ctx.state.units = full_units
+  dedupe_unit_positions(active_squad)
+  ctx.combatSim = run_mgr.create_combat(ctx.state, ctx.meta, { activeUnits = active_squad })
   ctx.combatAccum = 0
+  if #active_squad > 1 then
+    local sk_note = (ctx.combatSim.activeSkills and #ctx.combatSim.activeSkills > 0) and (" · Skills: " .. #ctx.combatSim.activeSkills) or ""
+    notify(#active_squad .. "/" .. #full_units .. " heroes fighting" .. sk_note, 2.2)
+  elseif ctx.combatSim.activeSkills and #ctx.combatSim.activeSkills > 0 then
+    notify("Skills active: " .. table.concat(ctx.combatSim.activeSkills, ", "), 2.2)
+  end
   local wdef = run_mgr.current_wave_def(ctx.state)
   if wdef.isBoss then audio.set_track("boss"); audio.play("boss") else audio.set_track("combat"); audio.play("click") end
   ctx.screen = "combat"
@@ -1064,6 +1108,7 @@ local function draw_modal(fx, fy, fw, fh)
       style = cur_own and "parch" or (cur_req and (ctx.meta.embers or 0) >= cur.cost and "gold" or "plum"),
       onClick = function()
         reconcile_embers()
+        ctx.meta.unlocks = ctx.meta.unlocks or {}
         if has(ctx.meta.unlocks, cur.id) then notify(cur.name .. " is already active!"); return end
         if not cur_req then notify("Unlock " .. (by_id[cur.req] and by_id[cur.req].name or "previous perk") .. " first!"); audio.play("click"); return end
         if (ctx.meta.embers or 0) < cur.cost then notify("Need " .. cur.cost .. " Embers (have " .. (ctx.meta.embers or 0) .. ")."); audio.play("click"); return end
@@ -1075,7 +1120,37 @@ local function draw_modal(fx, fy, fw, fh)
           elseif cur.id == "start_gold" then ctx.state.economy.gold = ctx.state.economy.gold + 22
           elseif cur.id == "start_essence" then ctx.state.economy.essence = (ctx.state.economy.essence or 0) + 2
           elseif cur.id == "start_nudge" then ctx.state.economy.nudges = (ctx.state.economy.nudges or 0) + 1; ctx.state.economy.rotates = (ctx.state.economy.rotates or 0) + 1
-          elseif cur.id == "stage_frostveil" then ctx.state.economy.wildTokens = (ctx.state.economy.wildTokens or 0) + 1 end
+          elseif cur.id == "unlock_frost" or cur.id == "stage_frostveil" then ctx.state.economy.wildTokens = (ctx.state.economy.wildTokens or 0) + 1
+          elseif cur.id == "shop_discount" and ctx.state.shopState and ctx.state.shopState.offers then
+            for _, o in ipairs(ctx.state.shopState.offers) do
+              if not o.bought then o.cost = math.max(15, math.floor(o.cost * 0.85 + 0.5)) end
+            end
+            if ctx.state.shopState.contract and not ctx.state.shopState.contract.accepted then
+              ctx.state.shopState.contract.cost = math.max(28, math.floor(ctx.state.shopState.contract.cost * 0.85 + 0.5))
+            end
+          elseif cur.id == "shop_slot" and ctx.state.shopState and ctx.state.shopState.offers and #ctx.state.shopState.offers < 4 then
+            local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
+            local ref = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"), { extraSlot = true, discountMult = has(ctx.meta.unlocks, "shop_discount") and 0.85 or 1.0 })
+            ctx.state.rngSnap = rsvc:snapshot()
+            for _, cand in ipairs(ref.offers) do
+              local dup = false
+              for _, ex in ipairs(ctx.state.shopState.offers) do if ex.id == cand.id then dup = true; break end end
+              if not dup then ctx.state.shopState.offers[#ctx.state.shopState.offers + 1] = cand; break end
+            end
+          end
+          if ctx.combatSim and not ctx.combatSim.done then
+            if cur.id == "combat_might" then
+              for _, a in ipairs(ctx.combatSim.allies) do if a.alive then a.attack = math.floor(a.attack * 1.15); a.magicPower = math.floor(a.magicPower * 1.15) end end
+            elseif cur.id == "combat_iron" then
+              for _, a in ipairs(ctx.combatSim.allies) do if a.alive then a.maxHp = math.floor(a.maxHp * 1.15); a.hp = math.floor(a.hp * 1.15); a.armor = a.armor + 10 end end
+            elseif cur.id == "combat_crit" then
+              for _, a in ipairs(ctx.combatSim.allies) do if a.alive then a.critChance = math.min(0.90, a.critChance + 0.10); a.critDamage = a.critDamage + 0.25 end end
+            elseif cur.id == "combat_surge" then
+              ctx.combatSim.surge = math.max(ctx.combatSim.surge or 0, 50)
+              ctx.combatSim.surgeMult = 1.3
+              for _, a in ipairs(ctx.combatSim.allies) do if a.alive then a.energyGain = (a.energyGain or 0) + 0.30; a.energy = math.min(a.energyMax, a.energy + math.floor(a.energyMax * 0.5)) end end
+            end
+          end
           save.save_run(ctx.state.saveSlot, ctx.state)
         end
         save.save_meta(ctx.meta); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
@@ -1478,7 +1553,10 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(P.ink); love.graphics.print(h.name .. " (" .. h.baseId .. " · " .. (h.element ~= "" and h.element or "steel") .. ")", mx + 24, ry + 6)
         ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 24, "Deploy", { style = "sky", onClick = function()
           if ctx.state and ctx.screen == "prep" then
-            ctx.state.units[#ctx.state.units + 1] = custom_heroes.build_unit(h, 1, 1)
+            local fr, fc = find_free_deploy_cell((h.baseId == "arcanist" or h.baseId == "skirmisher") and 0 or 2)
+            local cu = custom_heroes.build_unit(h, fr, fc)
+            cu.benched = false
+            ctx.state.units[#ctx.state.units + 1] = cu
             notify(h.name .. " deployed!")
           else notify("Start a run first to deploy") end
         end })
@@ -1603,8 +1681,9 @@ local function draw_modal(fx, fy, fw, fh)
       ui_w.button(ctx.ui, "sb_" .. it.id, bx + 206, by + 10, 76, 30, lbl, { style = can_dep and "crimson" or (owned and "sky" or "gold"), onClick = function()
         if can_dep then
           if #ctx.state.units >= ctx.state.armyCap then notify("Army cap reached!"); return end
-          local u = units_mod.create_unit(it.unitId or "vanguard", 1, 1, { advanced = true })
-          u.name = it.name
+          local fr, fc = find_free_deploy_cell((it.unitId == "arcanist" or it.unitId == "skirmisher") and 0 or 2)
+          local u = units_mod.create_unit(it.unitId or "vanguard", fr, fc, { advanced = true })
+          u.name = it.name; u.benched = false
           ctx.state.units[#ctx.state.units + 1] = u
           ctx.state.deployedStoreHeroes = ctx.state.deployedStoreHeroes or {}
           ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = it.id
@@ -1712,7 +1791,11 @@ local function draw_modal(fx, fy, fw, fh)
       local ok, res = custom_heroes.save({ id = d.id, name = ctx.inputs.heroName, baseId = d.baseId, element = d.element, trait = d.trait, primaryIdx = d.primaryIdx, secondaryIdx = d.secondaryIdx, crest = d.crest, stats = stp })
       if ok then
         audio.play("evolve"); notify("Saved " .. res.name .. "!"); set_text_focus(nil)
-        if ctx.state and ctx.screen == "prep" then ctx.state.units[#ctx.state.units + 1] = custom_heroes.build_unit(res, 1, 1) end
+        if ctx.state and ctx.screen == "prep" then
+          local fr, fc = find_free_deploy_cell((res.baseId == "arcanist" or res.baseId == "skirmisher") and 0 or 2)
+          local cu = custom_heroes.build_unit(res, fr, fc); cu.benched = false
+          ctx.state.units[#ctx.state.units + 1] = cu
+        end
       else notify(res) end
     end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 32, "Close", { style = "parch", onClick = function() set_text_focus(nil); ctx.modal = nil end })
@@ -2103,7 +2186,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   battle_view.draw(ctx.bv, ctx.ui, bx + 8, by + 8, bw - 16, bh - 16, {
     mode = ctx.screen == "combat" and "combat" or "prep",
     biomeId = wdef.biome,
-    units = st.units,
+    units = (ctx.screen == "combat") and st.units or get_active_units(),
     waveDef = wdef,
     combatSim = ctx.combatSim,
     selectedUnit = sel_u,
@@ -2124,7 +2207,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
       apwr, epwr = ctx.combatSim.allyPower, ctx.combatSim.enemyPower
     else
       local effs = {}
-      for i, u in ipairs(st.units) do effs[i] = units_mod.compute_effective_stats(u, st.relics) end
+      local active_p = get_active_units()
+      for i, u in ipairs(active_p) do effs[i] = units_mod.compute_effective_stats(u, st.relics) end
       apwr = combat_mod.compute_army_power(effs)
       local raw_e = math.floor(#(wdef.spawns or {}) * 185 * (wdef.scale or 1) + 0.5)
       local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
@@ -2175,24 +2259,27 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
 
   -- Chunky Army Tile Bar hugging parchment frame (HD chroma-keyed sprites + Bench badge!)
+  local active_set = {}
+  for _, au in ipairs(get_active_units()) do active_set[au.uid] = true end
   local max_slots = math.min(9, math.max(#st.units, st.armyCap))
   for i = 1, max_slots do
     local tx, ty = 272 + (i - 1) * 56, 348
     local u = st.units[i]
     if u then
-      local bg = u.benched and { 0.16, 0.18, 0.24, 1 } or (u.uid == ctx.selectedUid) and { 0.44, 0.33, 0.14, 1 } or u.evolutionId and { 0.31, 0.23, 0.12, 1 } or u.advanced and { 0.14, 0.28, 0.38, 1 } or P.plumMid
-      local bd = (u.uid == ctx.selectedUid) and P.gold or u.benched and { 0.45, 0.48, 0.56, 1 } or u.advanced and P.sky or P.plumDark
+      local is_act = (active_set[u.uid] == true)
+      local bg = (not is_act) and { 0.16, 0.18, 0.24, 1 } or (u.uid == ctx.selectedUid) and { 0.44, 0.33, 0.14, 1 } or u.evolutionId and { 0.31, 0.23, 0.12, 1 } or u.advanced and { 0.14, 0.28, 0.38, 1 } or P.plumMid
+      local bd = (u.uid == ctx.selectedUid) and P.gold or (not is_act) and { 0.45, 0.48, 0.56, 1 } or u.advanced and P.sky or P.plumDark
       ui_w.rect_bevel(tx, ty, 50, 48, bg, bd, P.plumDark, P.plumDark)
       local hsp = hd.get_sprite(u.evolutionId or u.baseId)
       if hsp then
         local sf = 40 / math.max(hsp.w, hsp.h)
-        love.graphics.setColor(1, 1, 1, u.benched and 0.62 or 1)
+        love.graphics.setColor(1, 1, 1, (not is_act) and 0.62 or 1)
         love.graphics.draw(hsp.img, hsp.quad, tx + 25 - hsp.w * sf / 2, ty + 25 - hsp.h * sf / 2, 0, sf, sf)
       else
-        love.graphics.setColor(1, 1, 1, u.benched and 0.62 or 1); love.graphics.draw(sprites.get(u.evolutionId or u.baseId), tx + 9, ty + 7, 0, 2.7, 2.7)
+        love.graphics.setColor(1, 1, 1, (not is_act) and 0.62 or 1); love.graphics.draw(sprites.get(u.evolutionId or u.baseId), tx + 9, ty + 7, 0, 2.7, 2.7)
       end
       if u.stars > 1 then love.graphics.setColor(P.gold); love.graphics.print(string.rep("*", u.stars), tx + 3, ty + 1) end
-      if u.benched then love.graphics.setColor(P.sky); love.graphics.print("B", tx + 4, ty + 32) end
+      if not is_act then love.graphics.setColor(P.sky); love.graphics.print("B", tx + 4, ty + 32) end
       if u.locked then love.graphics.setColor(P.goldLight); love.graphics.print("L", tx + 38, ty + 32) end
       ui_w.hitbox(ctx.ui, "at_" .. u.uid, tx, ty, 50, 48, function() ctx.selectedUid = u.uid; audio.play("click") end)
     else
@@ -2211,12 +2298,12 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
   ui_w.button(ctx.ui, "btn_emote", 614, 404, 64, 24, "Emote", { active = ctx.emoteOpen, style = "parch", onClick = function() ctx.emoteOpen = not ctx.emoteOpen; audio.play("click") end })
   if #st.units >= 2 and ctx.screen == "prep" then
-    love.graphics.setColor(P.goldLight); love.graphics.print("Fight:", 686, 409)
+    love.graphics.setColor(P.goldLight); love.graphics.print("Fight:", 682, 409)
     local btn_count = math.min(4, #st.units - 1)
     for n = 1, btn_count do
-      ui_w.button(ctx.ui, "dl_" .. n, 728 + (n - 1) * 28, 404, 24, 24, tostring(n), { active = st.deployLimit == n, onClick = function() set_deploy_limit(n) end })
+      ui_w.button(ctx.ui, "dl_" .. n, 722 + (n - 1) * 26, 404, 24, 24, tostring(n), { active = st.deployLimit == n, onClick = function() set_deploy_limit(n) end })
     end
-    ui_w.button(ctx.ui, "dl_all", 728 + btn_count * 28 + 4, 404, 42, 24, "ALL", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
+    ui_w.button(ctx.ui, "dl_all", 722 + btn_count * 26 + 4, 404, 62, 24, "ALL(" .. #st.units .. ")", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
   elseif #st.units >= 2 and ctx.screen == "combat" and ctx.combatSim then
     local bx_t = 686
     for _, u in ipairs(st.units) do

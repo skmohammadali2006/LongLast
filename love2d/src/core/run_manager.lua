@@ -357,10 +357,24 @@ function M.roll_destiny(state)
   return { ok = true, mod = mod }
 end
 
-function M.create_combat(state, meta_state)
+function M.create_combat(state, meta_state, opts)
+  opts = opts or {}
   local wdef = M.current_wave_def(state)
   local rsvc = rng_mod.RngService.restore(state.rngSnap)
-  local sim = combat_mod.create_combat_sim(state.units, wdef, state.relics, rsvc:stream("combat"), {
+  local combat_units = opts.activeUnits
+  if not combat_units then
+    local pool = {}
+    for _, u in ipairs(state.units or {}) do if not u.benched then pool[#pool + 1] = u end end
+    if #pool == 0 and #(state.units or {}) > 0 then pool[1] = state.units[1] end
+    local lim = state.deployLimit
+    if type(lim) == "number" and lim >= 1 and lim < #pool then
+      combat_units = {}
+      for i = 1, lim do combat_units[i] = pool[i] end
+    else
+      combat_units = pool
+    end
+  end
+  local sim = combat_mod.create_combat_sim(combat_units, wdef, state.relics, rsvc:stream("combat"), {
     overclockDebt = state.economy.overclockDebt,
     fateDebt = state.fateDebt,
     cores = state.cores,
