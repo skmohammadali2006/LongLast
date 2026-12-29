@@ -755,16 +755,36 @@ local function draw_emote_glyph(glyph, cx, cy, col, elapsed)
   love.graphics.pop()
 end
 
+  if love.graphics.setScissor then love.graphics.setScissor() end
+  love.graphics.pop()
+
+  -- Draw Emote speech bubbles & arena-top announcement OUTSIDE setScissor so HiDPI Android scaling NEVER clips them!
+  if #bv.emotes > 0 then
+    local latest = bv.emotes[#bv.emotes]
+    local l_alpha = latest.life < 0.35 and math.max(0, latest.life / 0.35) or 1
+    local top_w, top_h = math.max(118, #latest.label * 9 + 46), 28
+    local top_x = x + w / 2 - top_w / 2
+    local top_y = y + 40
+    love.graphics.setColor(0.06, 0.08, 0.14, 0.94 * l_alpha)
+    love.graphics.rectangle("fill", top_x - 2, top_y - 2, top_w + 4, top_h + 4, 14, 14)
+    love.graphics.setColor(latest.border[1], latest.border[2], latest.border[3], l_alpha)
+    love.graphics.setLineWidth(2)
+    love.graphics.rectangle("line", top_x, top_y, top_w, top_h, 12, 12)
+    draw_emote_glyph(latest.glyph or "star", top_x + 18, top_y + top_h / 2, latest.accent, math.max(0, latest.maxLife - latest.life))
+    love.graphics.setColor(latest.bg[1], latest.bg[2], latest.bg[3], l_alpha)
+    love.graphics.printf(latest.label, top_x + 28, top_y + 7, top_w - 34, "center")
+  end
+
   for _, em in ipairs(bv.emotes) do
-    local ex, ey = em.col, em.row
+    local ex, ey = em.col or 1.5, em.row or 1.0
     if em.ownerUid and opts.combatSim then
       local found = false
       for _, a in ipairs(opts.combatSim.allies or {}) do
-        if a.uid == em.ownerUid and a.alive then ex, ey = a.x, a.y; found = true; break end
+        if a.uid == em.ownerUid and a.alive then ex, ey = a.x or ex, a.y or ey; found = true; break end
       end
       if not found then
         for _, e in ipairs(opts.combatSim.enemies or {}) do
-          if e.uid == em.ownerUid and e.alive then ex, ey = e.x, e.y; found = true; break end
+          if e.uid == em.ownerUid and e.alive then ex, ey = e.x or ex, e.y or ey; found = true; break end
         end
       end
       if found then em.col, em.row = ex, ey end
@@ -776,9 +796,9 @@ end
     local px, py = cell_center(ex, ey)
     local elapsed = math.max(0, em.maxLife - em.life)
     local pop = elapsed < 0.14 and (0.55 + (elapsed / 0.14) * 0.55) or elapsed < 0.24 and (1.10 - ((elapsed - 0.14) / 0.10) * 0.10) or 1.0
-    local bw, bh = math.max(76, #em.label * 7.8 + 34), 26
-    local bx = math.max(x + bw / 2 + 6, math.min(x + w - bw / 2 - 6, px))
-    local by = math.max(y + bh / 2 + 8, math.min(y + h - bh / 2 - 10, py - 58 + math.sin(bv.time * 7 + ex) * 2.5))
+    local bw, bh = math.max(78, #em.label * 7.8 + 34), 26
+    local bx = math.max(x + bw / 2 + 4, math.min(x + w - bw / 2 - 4, px))
+    local by = math.max(y + bh / 2 + 4, math.min(y + h - bh / 2 - 6, py - 56 + math.sin(bv.time * 7 + ex) * 2.5))
     local alpha = em.life < 0.35 and math.max(0, em.life / 0.35) or 1
     love.graphics.push()
     love.graphics.translate(bx, by)
@@ -796,9 +816,6 @@ end
     love.graphics.printf(em.label, -bw / 2 + 22, -6, bw - 24, "center")
     love.graphics.pop()
   end
-
-  if love.graphics.setScissor then love.graphics.setScissor() end
-  love.graphics.pop()
 end
 
 return M

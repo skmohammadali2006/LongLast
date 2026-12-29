@@ -209,15 +209,19 @@ local function resolve_eval(state, meta_state, eval, source)
       state.economy.gold = state.economy.gold + 65
       state.economy.gems = (state.economy.gems or 0) + 2
       state.economy.coins = (state.economy.coins or 0) + 2
+      economy.add_bandages(state.economy, 2)
+      meta_state.bandagesCollected = (meta_state.bandagesCollected or 0) + 2
       state.economy.rerolls = state.economy.rerolls + 1
       local u = M.summon_unit(state, meta_state, srng:pick(content.UNIT_ORDER), "Jackpot", true)
       if u then spawned[#spawned + 1] = u end
-      log_msg(state, "JACKPOT! +65g, +2 Gems, +2 Coins, ADV Unit!")
+      log_msg(state, "JACKPOT! +65g, +2 Gems, +2 Coins, +2 Bandages!")
     elseif w.kind == "treasure" then
       state.economy.gold = state.economy.gold + 38
       state.economy.coins = (state.economy.coins or 0) + 2
+      economy.add_bandages(state.economy, 1)
+      meta_state.bandagesCollected = (meta_state.bandagesCollected or 0) + 1
       state.economy.rerolls = state.economy.rerolls + 1
-      log_msg(state, "Coins ×3: +38g, +2 Valor Coins & +1R!")
+      log_msg(state, "Coins ×3: +38g, +2 Coins, +1 Bandage!")
     elseif w.kind == "unit" and w.unitId then
       state.economy.coins = (state.economy.coins or 0) + 1
       local dup = false
@@ -420,6 +424,10 @@ function M.finish_combat(state, meta_state, sim)
     state.economy.essence = (state.economy.essence or 0) + (wdef.isBoss and 2 or 1)
     state.economy.gems = (state.economy.gems or 0) + (wdef.isBoss and 3 or (state.wave % 2 == 0 and 1 or 0))
     state.economy.coins = (state.economy.coins or 0) + (wdef.isBoss and 4 or 2)
+    local b_gain = wdef.isBoss and 2 or 1
+    economy.add_bandages(state.economy, b_gain)
+    meta_state.bandagesCollected = (meta_state.bandagesCollected or 0) + b_gain
+    meta_state.discoveredBandage = true
     state.economy.rotates = math.max(1, state.economy.rotates or 0)
     state.economy.rerolls = state.economy.rerolls + (wdef.rerollReward or 1)
     if contains(state.cores, "chrono_core") then state.economy.rerolls = state.economy.rerolls + 1 end
@@ -495,7 +503,15 @@ function M.choose_reward(state, meta_state, choice)
     add_unique(state.relics, choice.id)
     if choice.id == "brass_clock" then state.economy.rerolls = state.economy.rerolls + 1 end
   elseif choice.type == "equipment" then state.inventoryEquipment[#state.inventoryEquipment + 1] = choice.id
-  elseif choice.type == "bundle" then state.economy.gold = state.economy.gold + 45; state.economy.rerolls = state.economy.rerolls + 1; state.economy.wildTokens = state.economy.wildTokens + 1
+  elseif choice.type == "bundle" then state.economy.gold = state.economy.gold + 45; state.economy.rerolls = state.economy.rerolls + 1; state.economy.wildTokens = state.economy.wildTokens + 1; economy.add_bandages(state.economy, 1); meta_state.bandagesCollected = (meta_state.bandagesCollected or 0) + 1
+  elseif choice.type == "bandage" then
+    economy.add_bandages(state.economy, 3)
+    meta_state.bandagesCollected = (meta_state.bandagesCollected or 0) + 3
+    meta_state.discoveredBandage = true
+    for _, u in ipairs(state.units or {}) do
+      local eff = units_mod.compute_effective_stats(u, state.relics)
+      u.currentHp = math.min(eff.maxHp, (u.currentHp or eff.maxHp) + math.floor(eff.maxHp * 0.15))
+    end
   elseif choice.type == "unit_recruit" then M.summon_unit(state, meta_state, choice.id, "Reward") end
 
   local done_w = state.wave
@@ -640,6 +656,10 @@ function M.exchange_coins(state, action)
     if not economy.spend_coins(state.economy, 8) then return { ok = false, reason = "Need 8 Valor Coins." } end
     state.armyCap = math.min(9, (state.armyCap or 6) + 1)
     return { ok = true, msg = "Command Banner: Army Cap +1!" }
+  elseif action == "bandage_pack" then
+    if not economy.spend_coins(state.economy, 2) then return { ok = false, reason = "Need 2 Valor Coins." } end
+    economy.add_bandages(state.economy, 2)
+    return { ok = true, msg = "+2 Health Bandages!" }
   end
   return { ok = false, reason = "Unknown action." }
 end

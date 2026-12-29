@@ -25,10 +25,10 @@ import {
   createUnit, computeEffectiveStats, previewAbsorb, applyAbsorb, rollTrait,
   evolveUnit, getUnitAbility, getUnitColor, syncUidCounter,
 } from '../core/units.js';
-import { createEconomy, addShards, spendGold, spendGems, spendCoins, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js';
+import { createEconomy, addShards, spendGold, spendGems, spendCoins, addBandages, spendBandages, spendColReroll, SHARDS_PER_SUMMON } from '../core/economy.js';
 import { generateRewardChoices } from '../core/rewards.js';
 import { generateShopOffers } from '../core/shop.js';
-import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, computeArmyPower, DT } from '../core/combat.js';
+import { createCombatSim, stepCombat, commandUnitMove, commandSquadRally, triggerForgeSurge, swapCombatAlly, deployReserveAlly, useBandage, computeArmyPower, DT } from '../core/combat.js';
 import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, buildBossRushWave, getDailyChallenge } from '../core/map.js';
 import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js';
 import {
@@ -604,15 +604,23 @@ function resolveSpinEvaluation(evaluation, sourceLabel, rng) {
       state.economy.gold += 65;
       state.economy.gems = (state.economy.gems || 0) + 2;
       state.economy.coins = (state.economy.coins || 0) + 2;
+      addBandages(state.economy, 2);
+      meta.bandagesCollected = (meta.bandagesCollected || 0) + 2;
+      meta.discoveredBandage = true;
+      saveMeta(meta);
       state.economy.rerolls += 1;
       summonUnitOrShard(rng.pick(Object.keys(UNITS)), 'Jackpot');
-      showToast('JACKPOT! +65g · +2 Gems · +2 Coins');
+      showToast('JACKPOT! +65g · +2 Gems · +2 Coins · +2 Bandages');
     } else if (w.kind === 'treasure') {
       state.economy.gold += 36;
       state.economy.coins = (state.economy.coins || 0) + 2;
+      addBandages(state.economy, 1);
+      meta.bandagesCollected = (meta.bandagesCollected || 0) + 1;
+      meta.discoveredBandage = true;
+      saveMeta(meta);
       state.economy.rerolls += 1;
-      showToast('Coins ×3! +36g · +2 Valor Coins');
-      addLog('Coins ×3: +36g, +2 Valor Coins, +1 Reroll');
+      showToast('Coins ×3! +36g · +2 Valor Coins · +1 Bandage');
+      addLog('Coins ×3: +36g, +2 Valor Coins, +1 Bandage, +1 Reroll');
     } else if (w.kind === 'unit' && w.unitId) {
       state.economy.coins = (state.economy.coins || 0) + 1;
       const dup = state.units.some((u) => u.baseId === w.unitId);
@@ -1158,6 +1166,11 @@ function drainCombatEvents() {
     } else if (ev.type === 'heal') {
       battleRenderer.addPopup(ev.x, ev.y, `+${ev.amount}`, '#4ade80', false);
       audio.heal();
+    } else if (ev.type === 'revive') {
+      battleRenderer.addPillar(ev.x, ev.y, '#4ade80');
+      battleRenderer.addRing(ev.x, ev.y, '#86efac', 48, 0.65);
+      battleRenderer.addPopup(ev.x, ev.y, `REVIVED +${ev.amount}`, '#86efac', true);
+      audio.evolve();
     } else if (ev.type === 'death') {
       const pt = battleRenderer.cellCenter(ev.x, ev.y);
       battleRenderer.addFireExplosion(ev.x, ev.y, 40);
@@ -1351,6 +1364,10 @@ function finishCombat() {
     state.economy.essence = (state.economy.essence || 0) + (waveDef.isBoss ? 2 : 1);
     state.economy.gems = (state.economy.gems || 0) + (waveDef.isBoss ? 3 : (state.wave % 2 === 0 ? 1 : 0));
     state.economy.coins = (state.economy.coins || 0) + (waveDef.isBoss ? 4 : (grade === 'S' || grade === 'A' ? 3 : 2));
+    const bGain = (waveDef.isBoss ? 2 : 1) + (grade === 'S' ? 1 : 0);
+    addBandages(state.economy, bGain);
+    meta.bandagesCollected = (meta.bandagesCollected || 0) + bGain;
+    meta.discoveredBandage = true;
     state.economy.rotates = Math.max(1, state.economy.rotates || 0);
     if (state.wave % 2 === 0) state.economy.nudges = (state.economy.nudges || 0) + 1;
     state.economy.rerolls += waveDef.rerollReward;
@@ -1539,6 +1556,18 @@ function chooseReward(choice) {
     discoveredNew = recordDiscovery('equipment', choice.id);
   } else if (choice.type === 'bundle') {
     state.economy.gold += 45; state.economy.rerolls += 1; state.economy.wildTokens += 1;
+    addBandages(state.economy, 1);
+    meta.bandagesCollected = (meta.bandagesCollected || 0) + 1;
+    meta.discoveredBandage = true;
+  } else if (choice.type === 'bandage') {
+    addBandages(state.economy, 3);
+    meta.bandagesCollected = (meta.bandagesCollected || 0) + 3;
+    meta.discoveredBandage = true;
+    for (const u of state.units) {
+      const eff = computeEffectiveStats(u, state.relics);
+      u.currentHp = Math.min(eff.maxHp, Math.round((u.currentHp || eff.maxHp) + eff.maxHp * 0.15));
+    }
+    discoveredNew = true;
   } else if (choice.type === 'unit_recruit') {
     summonUnitOrShard(choice.id, 'Reward');
     discoveredNew = recordDiscovery('unit', choice.id);
@@ -1802,6 +1831,7 @@ function render() {
             <div class="battle-wrap">
               <canvas id="battleCanvas" class="battle-canvas"></canvas>
               <div id="waveOverlay" class="overlay-top"></div>
+              <div id="emoteOverlayHost"></div>
               <div id="modeBannerHost"></div>
             </div>
             <div class="side-tabs">
@@ -2012,6 +2042,7 @@ function refreshUI() {
       <span class="hud-chip gold"><img src="${ICO.coin}" />${state.economy.gold}</span>
       <span class="hud-chip" style="color:#7dd3fc;border-color:#38bdf8;" title="Astral Gems">💎${state.economy.gems || 0}</span>
       <span class="hud-chip" style="color:#fbbf24;border-color:#d97706;" title="Valor Coins">🪙${state.economy.coins || 0}</span>
+      <span class="hud-chip" style="color:#86efac;border-color:#22c55e;" title="Health Bandages">🩹${state.economy.bandages || 0}</span>
       <span class="hud-chip reroll"><img src="${ICO.reroll}" />${state.economy.rerolls}</span>
       <span class="hud-chip wave">Lv${state.runLevel || 1}</span>
       <span class="hud-chip" style="color:${(state.morale || 0) >= 0 ? '#4ade80' : '#fb7185'};">${(state.morale || 0) >= 0 ? '▲' : '▼'}${state.morale || 0}</span>
@@ -2258,6 +2289,7 @@ function refreshUI() {
       ${orders.map(([id, lbl]) => `<button class="btn-xs ${state.order === id ? 'btn-active' : ''}" data-ord="${id}">${lbl}</button>`).join('')}
       ${screen === 'combat' ? `
         <button id="btnRally" class="btn-xs ${rallyMode ? 'btn-active' : 'btn-sky'}">Rally</button>
+        <button id="btnBandage" class="btn-xs btn-bandage ${(combatSim?.allies || []).some((a) => !a.alive) && (state.economy.bandages || 0) > 0 ? 'revive-alert' : ''}" ${(state.economy.bandages || 0) <= 0 ? 'disabled' : ''}>🩹${(combatSim?.allies || []).some((a) => !a.alive) ? 'REVIVE' : 'HEAL'} (${state.economy.bandages || 0})</button>
         <button id="btnSurge" class="btn-xs ${surgePct >= 100 ? 'btn-surge-ready' : ''}" ${surgePct < 100 ? 'disabled' : ''}>${surgePct >= 100 ? '⚡ SURGE!' : `⚡ ${surgePct}%`}</button>
       ` : `<button id="btnOdds" class="btn-xs">Odds</button>`}
       <button id="btnEmoteToggle" class="btn-xs ${emoteTrayOpen ? 'btn-active' : 'btn-parch'}">Emote</button>
@@ -2318,12 +2350,37 @@ function refreshUI() {
         battleRenderer.addEmote(ex, ey, em, anchor?.uid || null);
         battleRenderer.addRing(ex, ey, em.accent, 34, 0.45);
       }
+      const emHost = document.getElementById('emoteOverlayHost');
+      if (emHost) {
+        emHost.innerHTML = `<div class="emote-float-banner" style="border-color:${safeColor(em.border)};color:${safeColor(em.bg, '#fef3c7')};">${emoteSvg(em.glyph, em.accent)}<span>${esc(em.label)}</span></div>`;
+        setTimeout(() => { if (emHost) emHost.innerHTML = ''; }, 2300);
+      }
       try { audio.emote(em.id); } catch { /* ignore */ }
       emoteTrayOpen = false;
       showToast(`Emote: ${em.label}`, 1200);
       refreshUI();
     };
   });
+  const bBand = ord.querySelector('#btnBandage');
+  if (bBand) {
+    bBand.onclick = () => {
+      if (screen !== 'combat' || !combatSim || combatSim.done) return;
+      if ((state.economy.bandages || 0) <= 0) { showToast('No Health Bandages left! Collect from waves & rewards.'); return; }
+      const res = useBandage(combatSim, selectedUnitUid);
+      if (!res.ok) { showToast(res.reason); return; }
+      spendBandages(state.economy, 1);
+      if (res.mode === 'revive') {
+        meta.bandagesRevived = (meta.bandagesRevived || 0) + 1;
+        saveMeta(meta);
+        showToast(`🩹 REVIVED ${res.hero.name} at +${res.amount} HP!`, 2000);
+      } else {
+        showToast(`🩹 Mended ${res.hero.name} (+${res.amount} HP)!`, 1600);
+      }
+      drainCombatEvents();
+      persist();
+      refreshUI();
+    };
+  }
   ord.querySelectorAll('[data-ord]').forEach((b) => {
     b.onclick = () => {
       state.order = b.getAttribute('data-ord');
@@ -2580,8 +2637,9 @@ function renderModal() {
         <button id="trVault" class="btn-spin" style="padding:10px 6px;font-size:11px;">VAULT CHEST · 5 Gems<br/><span style="font-size:9px;opacity:.85;">Random Core or +90g</span></button>
       </div>
       <div class="muted" style="font-weight:900;margin:4px 0;">Valor Coins (Match-3 · Wave Clears)</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px;">
         <button id="trHeal" class="btn-parch" style="padding:10px 4px;font-size:10.5px;">HEAL · 3 Coins<br/><span style="font-size:8.5px;opacity:.8;">100% HP squad</span></button>
+        <button id="trBandage" class="btn-bandage" style="padding:10px 4px;font-size:10.5px;">🩹 +2 BANDAGES · 2 Coins<br/><span style="font-size:8.5px;opacity:.9;">In-fight revive stock</span></button>
         <button id="trTonic" class="btn-fight" style="padding:10px 4px;font-size:10.5px;">TONIC · 4 Coins<br/><span style="font-size:8.5px;opacity:.8;">+24 HP · +6 ATK</span></button>
         <button id="trCap" class="btn-spin" style="padding:10px 4px;font-size:10.5px;">BANNER · 8 Coins<br/><span style="font-size:8.5px;opacity:.8;">+1 Army Cap</span></button>
       </div>
@@ -2612,6 +2670,14 @@ function renderModal() {
       if (!spendCoins(state.economy, 3)) { showToast('Need 3 Valor Coins.'); return; }
       for (const u of state.units) u.currentHp = computeEffectiveStats(u, state.relics).maxHp;
       audio.heal(); showToast('Squad healed to 100% HP!'); persist(); refreshUI(); renderModal();
+    };
+    const trBand = host.querySelector('#trBandage');
+    if (trBand) trBand.onclick = () => {
+      if (!spendCoins(state.economy, 2)) { showToast('Need 2 Valor Coins.'); return; }
+      addBandages(state.economy, 2);
+      meta.bandagesCollected = (meta.bandagesCollected || 0) + 2;
+      meta.discoveredBandage = true;
+      saveMeta(meta); audio.heal(); showToast('+2 Health Bandages added!'); persist(); refreshUI(); renderModal();
     };
     const trTonic = host.querySelector('#trTonic');
     if (trTonic) trTonic.onclick = () => {
@@ -3605,6 +3671,12 @@ function renderModal() {
         else if (o.type === 'relic') { if (!state.relics.includes(o.id)) state.relics.push(o.id); if (o.id === 'brass_clock') state.economy.rerolls += 1; }
         else if (o.type === 'equipment') state.inventoryEquipment.push(o.id);
         else if (o.type === 'nudge') state.economy.nudges = (state.economy.nudges || 0) + 2;
+        else if (o.type === 'bandage') {
+          addBandages(state.economy, 2);
+          meta.bandagesCollected = (meta.bandagesCollected || 0) + 2;
+          meta.discoveredBandage = true;
+          saveMeta(meta);
+        }
         else if (o.type === 'wild') state.economy.wildTokens += 1;
         audio.match();
         showToast(`Purchased ${o.name}!`);
@@ -3825,8 +3897,12 @@ function renderModal() {
             u.currentHp = computeEffectiveStats(u, state.relics).maxHp;
           }
           state.morale = Math.min(24, (state.morale || 0) + 6);
+          addBandages(state.economy, 1);
+          meta.bandagesCollected = (meta.bandagesCollected || 0) + 1;
+          meta.discoveredBandage = true;
+          saveMeta(meta);
           audio.heal();
-          showToast(`${curNode.name}: Full Heal, +15 Max HP & +6 Morale!`, 2400);
+          showToast(`${curNode.name}: Full Heal, +15 HP, +6 Morale & +1 Bandage!`, 2400);
           selectedMapNodeId = prog.available[0] || curNode.id;
           persist(); refreshUI(); renderModal();
           return;
@@ -3836,10 +3912,15 @@ function renderModal() {
           state.economy.gold += 55;
           state.economy.wildTokens += 1;
           state.economy.essence = (state.economy.essence || 0) + 1;
+          addBandages(state.economy, 2);
+          meta.bandagesCollected = (meta.bandagesCollected || 0) + 2;
+          meta.discoveredBandage = true;
+          saveMeta(meta);
           chestLoot = [
             { name: '+55 Gold', rarity: 'rare', img: ICO.coin },
             { name: '+1 Wild', rarity: 'epic', img: ICO.wild },
             { name: '+1 Essence', rarity: 'legendary', img: ICO.gem },
+            { name: '+2 Bandages', rarity: 'common', img: ICO.heart },
           ];
           audio.chest();
           modal = { type: 'chest', returnToPrep: true, returnToMap: true };
@@ -4026,7 +4107,8 @@ function renderModal() {
         + Object.values(CORES).map((c) => `<div style="padding:4px 0;border-bottom:1px solid var(--parch-shade);font-size:11px;">${discCores.has(c.id) ? '✓ ' : '○ '}<b>${c.name}</b> — ${c.desc}</div>`).join('')
         + `<div style="margin-top:6px;font-weight:900;font-size:11px;">Relics &amp; Gear</div>`
         + Object.values(RELICS).map((r) => `<div style="padding:3px 0;font-size:10.5px;">${discRelics.has(r.id) ? '✓ ' : '○ '}<b>${r.name}</b></div>`).join('')
-        + Object.values(EQUIPMENT).map((eq) => `<div style="padding:3px 0;font-size:10.5px;">${discEquip.has(eq.id) ? '✓ ' : '○ '}<b>${eq.name}</b></div>`).join('');
+        + Object.values(EQUIPMENT).map((eq) => `<div style="padding:3px 0;font-size:10.5px;">${discEquip.has(eq.id) ? '✓ ' : '○ '}<b>${eq.name}</b></div>`).join('')
+        + `<div class="bandage-codex-card"><b>🩹 Health Bandage</b> ${meta.discoveredBandage !== false ? '✓' : '○'}<br/>Stock: <b>${state?.economy?.bandages ?? 0}</b> · Collected: <b>${meta.bandagesCollected || 0}</b> · Revives: <b>${meta.bandagesRevived || 0}</b><br/><span class="muted">Revives a fallen hero mid-fight at 60% HP (or heals +45% HP). Earn from Wave Clears, Bosses, Reward Packs, Jackpots, Coins×3, Shrines, Treasure Chests, Forge Shop &amp; Vault!</span></div>`;
       rightHtml = `<div style="font-size:10.5px;max-height:280px;overflow-y:auto;"><b>Synergies (${SYNERGIES.length})</b>${SYNERGIES.map((s) => `<div style="padding:4px 0;border-bottom:1px solid var(--parch-shade);"><b>${s.name}</b><br/><span class="muted">${s.parts}</span> — ${s.effect}</div>`).join('')}</div>`;
     } else if (codexTab === 'rivals') {
       leftHtml = RIVALS.slice(0, 3).map((r) => `<div style="padding:6px 0;border-bottom:1px solid var(--parch-shade);font-size:11px;"><b>${r.name}</b> (${r.theme})<br/><span class="muted">${r.desc}</span></div>`).join('');

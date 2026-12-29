@@ -1137,3 +1137,39 @@ export function runCombatToEnd(sim, rng, maxTicks = 1200) {
   }
   return sim;
 }
+
+/**
+ * In-fight Health Bandage revive & emergency mend!
+ * - If any ally has fallen (!alive), revives the chosen (or first) fallen ally at 60% Max HP!
+ * - Otherwise heals the most-injured living ally for +45% Max HP!
+ */
+export function useBandage(sim, targetUid = null) {
+  if (!sim || sim.done) return { ok: false, reason: 'Combat not active.' };
+  const fallen = sim.allies.filter((a) => !a.alive);
+  if (fallen.length) {
+    const hero = (targetUid && fallen.find((a) => a.uid === targetUid)) || fallen[0];
+    const healHp = Math.max(40, Math.round(hero.maxHp * 0.60));
+    hero.alive = true;
+    hero.hp = healHp;
+    hero.shield = Math.max(hero.shield || 0, Math.round(hero.maxHp * 0.12));
+    hero.flashTimer = 0.45;
+    hero.statuses = { burn: 0, burnTimer: 0, poisonStacks: 0, poisonTimer: 0, hasteTimer: 2.5, armorBuffTimer: 2.5, chillTimer: 0, silenceTimer: 0 };
+    sim.events.push({ type: 'revive', x: hero.x, y: hero.y, amount: healHp, name: hero.name, color: '#4ade80' });
+    sim.events.push({ type: 'text', x: hero.x, y: hero.y - 0.35, text: 'REVIVED!', color: '#4ade80' });
+    return { ok: true, mode: 'revive', hero, amount: healHp };
+  }
+  const alive = sim.allies.filter((a) => a.alive);
+  if (!alive.length) return { ok: false, reason: 'No allies available.' };
+  const target = (targetUid && alive.find((a) => a.uid === targetUid))
+    || alive.slice().sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))[0];
+  if (target.hp >= target.maxHp) return { ok: false, reason: 'Squad already at full HP!' };
+  const healAmt = Math.max(25, Math.round(target.maxHp * 0.45));
+  const before = target.hp;
+  target.hp = Math.min(target.maxHp, target.hp + healAmt);
+  const gained = target.hp - before;
+  target.healingDone = (target.healingDone || 0) + gained;
+  target.flashTimer = 0.25;
+  sim.events.push({ type: 'heal', x: target.x, y: target.y, amount: gained, color: '#4ade80' });
+  sim.events.push({ type: 'text', x: target.x, y: target.y - 0.3, text: `+${gained} HP`, color: '#4ade80' });
+  return { ok: true, mode: 'heal', hero: target, amount: gained };
+}

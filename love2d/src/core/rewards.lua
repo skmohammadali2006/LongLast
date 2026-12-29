@@ -37,7 +37,8 @@ function M.generate_reward_choices(state, rng)
     local u = content.UNITS[uid]
     pool[#pool + 1] = { type = "unit_recruit", id = uid, name = "Recruit " .. u.name, rarity = u.rarity, color = u.color, desc = "Deploy " .. u.name .. " (" .. u.role .. ")." }
   end
-  pool[#pool + 1] = { type = "bundle", id = "supply_bundle", name = "Supply Crate", rarity = "uncommon", color = { 0.96, 0.82, 0.28 }, desc = "+45g, +1 Reroll, +1 Wild Token." }
+  pool[#pool + 1] = { type = "bundle", id = "supply_bundle", name = "Supply Crate", rarity = "uncommon", color = { 0.96, 0.82, 0.28 }, desc = "+45g, +1 Reroll, +1 Wild & +1 Bandage." }
+  pool[#pool + 1] = { type = "bandage", id = "bandage_pack", name = "Health Bandage Pack", rarity = "common", color = { 0.29, 0.87, 0.50 }, desc = "+3 Health Bandages to revive fallen heroes!" }
 
   local shuffled = rng:shuffle(pool)
   local choices = {}
@@ -66,6 +67,12 @@ function M.generate_shop_offers(state, rng, opts)
     offers[#offers + 1] = {
       type = r.type, id = r.id, name = r.name, desc = r.desc, color = r.color,
       cost = math.max(15, math.floor(base_cost * disc + 0.5)), bought = false,
+    }
+  end
+  if #offers < count then
+    offers[#offers + 1] = {
+      type = "bandage", id = "bandage_pair", name = "+2 Bandages", desc = "Revive fallen heroes mid-fight!",
+      color = { 0.29, 0.87, 0.50 }, cost = math.max(14, math.floor(26 * disc)), bought = false,
     }
   end
   if #offers < count then

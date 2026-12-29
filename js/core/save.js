@@ -144,6 +144,9 @@ export function loadMeta(customStorage = null) {
     discoveredRelics: [],
     discoveredEquipment: [],
     discoveredBosses: [],
+    bandagesCollected: 2,
+    bandagesRevived: 0,
+    discoveredBandage: true,
   };
   if (!store) return empty;
   try {
@@ -165,6 +168,9 @@ export function loadMeta(customStorage = null) {
       discoveredRelics: strArr(p.discoveredRelics),
       discoveredEquipment: strArr(p.discoveredEquipment),
       discoveredBosses: strArr(p.discoveredBosses),
+      bandagesCollected: Math.max(0, Math.floor(Number(p.bandagesCollected) || 0)),
+      bandagesRevived: Math.max(0, Math.floor(Number(p.bandagesRevived) || 0)),
+      discoveredBandage: p.discoveredBandage !== false,
     };
   } catch {
     return empty;

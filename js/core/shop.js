@@ -24,6 +24,7 @@ export function generateShopOffers(state, rng, opts = {}) {
     pool.push({ type: 'equipment', id: e.id, name: e.name, rarity: e.rarity, color: e.color, desc: e.desc, cost: price(38), weight: 11 });
   }
   pool.push({ type: 'nudge', id: 'nudge_pack', name: '+2 Nudges', rarity: 'common', color: '#38bdf8', desc: 'Gain +2 Reel Nudge charges.', cost: price(24), weight: 10 });
+  pool.push({ type: 'bandage', id: 'bandage_pair', name: '+2 Bandages', rarity: 'common', color: '#4ade80', desc: 'Health Bandages to revive or heal heroes mid-fight.', cost: price(26), weight: 12 });
   pool.push({ type: 'wild', id: 'wild_tok', name: 'Wild Token', rarity: 'uncommon', color: '#e879f9', desc: 'Gain +1 Wild Conversion token.', cost: price(30), weight: 9 });
 
   const targetCount = extraSlot ? 4 : 3;

@@ -9,6 +9,7 @@ export function createEconomy() {
     essence: 2, // Secondary currency for Shop rerolls
     gems: 2,    // Astral Gems: Bosses / Jackpots -> Evolution Boost & Vault Chest
     coins: 3,   // Valor Coins: Match-3 / High Ranks -> War Tonic, Squad Heal & Army Cap
+    bandages: 2, // Health Bandages: In-fight Revive (60% HP) or Emergency Heal (+45% HP)
     nudges: 1,  // Manual reel nudge charges
     rerolls: COMMANDER.startingRerolls,
     wildTokens: COMMANDER.startingWildTokens,
@@ -65,6 +66,22 @@ export function spendCoins(economy, amount) {
   const bal = Math.max(0, Math.floor(Number(economy.coins) || 0));
   if (bal < amt) return false;
   economy.coins = bal - amt;
+  return true;
+}
+
+export function addBandages(economy, amount = 1) {
+  const amt = Math.floor(Number(amount));
+  if (!Number.isFinite(amt) || amt <= 0) return 0;
+  economy.bandages = Math.max(0, Math.floor(Number(economy.bandages) || 0)) + amt;
+  return amt;
+}
+
+export function spendBandages(economy, amount = 1) {
+  const amt = Math.floor(Number(amount));
+  if (!Number.isFinite(amt) || amt < 0) return false;
+  const bal = Math.max(0, Math.floor(Number(economy.bandages) || 0));
+  if (bal < amt) return false;
+  economy.bandages = bal - amt;
   return true;
 }
 

@@ -56,8 +56,18 @@ export function generateRewardChoices(state, rng) {
     name: 'Forge Cache',
     rarity: 'common',
     color: '#f3c969',
-    desc: '+45 Gold, +1 Reroll charge, and +1 Wild Token.',
+    desc: '+45 Gold, +1 Reroll, +1 Wild Token & +1 Bandage.',
     weight: 7,
+  });
+
+  pool.push({
+    type: 'bandage',
+    id: 'bandage_pack',
+    name: 'Health Bandage Pack',
+    rarity: 'common',
+    color: '#4ade80',
+    desc: '+3 Health Bandages to revive fallen heroes in battle (+15% squad heal).',
+    weight: 11,
   });
 
   const unitIds = Object.keys(UNITS);

@@ -753,4 +753,46 @@ function M.deploy_reserve_ally(sim, in_unit, relics)
   return true, inc
 end
 
+-- In-fight Health Bandage Revive (60% HP) & Emergency Mend (+45% HP)!
+function M.use_bandage(sim, target_uid)
+  if not sim or sim.done then return false, "Combat not active" end
+  local fallen = {}
+  for _, a in ipairs(sim.allies) do if not a.alive then fallen[#fallen + 1] = a end end
+  if #fallen > 0 then
+    local hero = fallen[1]
+    if target_uid then
+      for _, f in ipairs(fallen) do if f.uid == target_uid then hero = f; break end end
+    end
+    local heal_hp = math.max(40, math.floor(hero.maxHp * 0.60 + 0.5))
+    hero.alive = true
+    hero.hp = heal_hp
+    hero.shield = math.max(hero.shield or 0, math.floor(hero.maxHp * 0.12))
+    hero.flashTimer = 0.45
+    hero.statuses = { burnTimer = 0, poisonStacks = 0, chillTimer = 0, silenceTimer = 0 }
+    emit(sim, { type = "revive", x = hero.x, y = hero.y, amount = heal_hp, name = hero.name })
+    emit(sim, { type = "text", x = hero.x, y = hero.y - 0.35, text = "REVIVED!" })
+    return true, { mode = "revive", hero = hero, amount = heal_hp }
+  end
+  local best = nil
+  local best_r = 2.0
+  for _, a in ipairs(sim.allies) do
+    if a.alive then
+      if target_uid and a.uid == target_uid then best = a; break end
+      local r = a.hp / math.max(1, a.maxHp)
+      if r < best_r then best_r = r; best = a end
+    end
+  end
+  if not best then return false, "No allies available" end
+  if best.hp >= best.maxHp then return false, "Squad at full HP!" end
+  local gain = math.max(25, math.floor(best.maxHp * 0.45 + 0.5))
+  local before = best.hp
+  best.hp = math.min(best.maxHp, best.hp + gain)
+  local actual = best.hp - before
+  best.healingDone = (best.healingDone or 0) + actual
+  best.flashTimer = 0.25
+  emit(sim, { type = "heal", x = best.x, y = best.y, amount = actual })
+  emit(sim, { type = "text", x = best.x, y = best.y - 0.3, text = "+" .. actual .. " HP" })
+  return true, { mode = "heal", hero = best, amount = actual }
+end
+
 return M

@@ -350,6 +350,11 @@ local function drain_events()
     elseif ev.type == "heal" then
       battle_view.popup(ctx.bv, px, py, "+" .. ev.amount, P.jade, false)
       audio.play("heal")
+    elseif ev.type == "revive" then
+      battle_view.add_pillar(ctx.bv, px, py, P.jade)
+      battle_view.burst(ctx.bv, px, py, P.jade, 18)
+      battle_view.popup(ctx.bv, px, py, "REVIVED +" .. ev.amount, P.jade, true)
+      audio.play("evolve")
     elseif ev.type == "death" then
       battle_view.add_fire_blast(ctx.bv, px, py, 44)
       battle_view.burst(ctx.bv, px, py, ev.color, 12)
@@ -609,7 +614,13 @@ local function draw_modal(fx, fy, fw, fh)
             if o.type == "core" then ctx.state.cores[#ctx.state.cores + 1] = o.id
             elseif o.type == "relic" then ctx.state.relics[#ctx.state.relics + 1] = o.id
             elseif o.type == "equipment" then ctx.state.inventoryEquipment[#ctx.state.inventoryEquipment + 1] = o.id
-            elseif o.type == "nudge" then ctx.state.economy.nudges = (ctx.state.economy.nudges or 0) + 2 end
+            elseif o.type == "nudge" then ctx.state.economy.nudges = (ctx.state.economy.nudges or 0) + 2
+            elseif o.type == "bandage" then
+              economy.add_bandages(ctx.state.economy, 2)
+              ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 2
+              ctx.meta.discoveredBandage = true
+              save.save_meta(ctx.meta)
+            end
             audio.play("match"); notify("Bought " .. o.name)
           end
         end,
@@ -863,13 +874,19 @@ local function draw_modal(fx, fy, fw, fh)
         end
         idx = idx + 1
       end
-      love.graphics.setColor(P.ink); love.graphics.print("Relics & Gear:", rp_x + 12, rp_y + 10)
+      love.graphics.setColor(P.ink); love.graphics.print("Relics, Gear & Items:", rp_x + 12, rp_y + 10)
       local ri = 0
       for _, r in pairs(items.RELICS) do
         local ry = rp_y + 30 + ri * 18
-        if ry < rp_y + rp_h - 14 then love.graphics.setColor(P.inkSoft); love.graphics.print("- " .. r.name, rp_x + 12, ry) end
+        if ry < rp_y + rp_h - 68 then love.graphics.setColor(P.inkSoft); love.graphics.print("- " .. r.name, rp_x + 12, ry) end
         ri = ri + 1
       end
+      ui_w.rect_bevel(rp_x + 10, rp_y + rp_h - 60, rp_w - 20, 52, { 0.85, 0.96, 0.87, 1 }, P.jade, P.plumDark, P.jade)
+      love.graphics.setColor(P.ink); love.graphics.print("Health Bandage  [+]", rp_x + 18, rp_y + rp_h - 54)
+      love.graphics.setColor(P.inkSoft)
+      local bs = (ctx.state and ctx.state.economy and ctx.state.economy.bandages) or 0
+      love.graphics.print("Stock:" .. bs .. "  Col:" .. (ctx.meta.bandagesCollected or 0) .. "  Rev:" .. (ctx.meta.bandagesRevived or 0), rp_x + 18, rp_y + rp_h - 36)
+      love.graphics.print("Revives fallen ally at 60% HP!", rp_x + 18, rp_y + rp_h - 22)
     elseif ctx.codexTab == "synergies" then
       local per_page = 6
       local max_page = math.max(1, math.ceil(#meta_data.SYNERGIES / per_page))
@@ -1084,15 +1101,24 @@ local function draw_modal(fx, fy, fw, fh)
       if r.ok then audio.play("chest"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
     end })
     love.graphics.setColor(0.96, 0.72, 0.30); love.graphics.print("VALOR COINS (" .. tostring(eco.coins or 0) .. ")  —  Earned from Match-3 & Wave Clears", mx + 24, my + 160)
-    ui_w.button(ctx.ui, "tr_hl", mx + 24, my + 186, 190, 58, "SQUAD HEAL · 3 Coins\n100% HP all heroes", { style = "parch", onClick = function()
+    ui_w.button(ctx.ui, "tr_hl", mx + 24, my + 184, 290, 44, "SQUAD HEAL · 3 Coins (100% HP)", { style = "parch", onClick = function()
       local r = run_mgr.exchange_coins(ctx.state, "heal_all")
       if r.ok then audio.play("heal"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
     end })
-    ui_w.button(ctx.ui, "tr_tn", mx + 224, my + 186, 190, 58, "WAR TONIC · 4 Coins\n+24 HP & +6 ATK/MAG", { style = "crimson", onClick = function()
+    ui_w.button(ctx.ui, "tr_bd", mx + 326, my + 184, 290, 44, "+2 BANDAGES · 2 Coins (Revive!)", { style = "sky", onClick = function()
+      local r = run_mgr.exchange_coins(ctx.state, "bandage_pack")
+      if r.ok then
+        ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 2
+        ctx.meta.discoveredBandage = true
+        save.save_meta(ctx.meta); audio.play("heal"); save.save_run(ctx.state.saveSlot, ctx.state)
+      end
+      notify(r.msg or r.reason)
+    end })
+    ui_w.button(ctx.ui, "tr_tn", mx + 24, my + 236, 290, 44, "WAR TONIC · 4 Coins (+24HP/+6ATK)", { style = "crimson", onClick = function()
       local r = run_mgr.exchange_coins(ctx.state, "tonic")
       if r.ok then audio.play("evolve"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
     end })
-    ui_w.button(ctx.ui, "tr_cp", mx + 424, my + 186, 192, 58, "BANNER · 8 Coins\n+1 Army Cap (max 9)", { style = "gold", onClick = function()
+    ui_w.button(ctx.ui, "tr_cp", mx + 326, my + 236, 290, 44, "BANNER · 8 Coins (+1 Army Cap)", { style = "gold", onClick = function()
       local r = run_mgr.exchange_coins(ctx.state, "cap_banner")
       if r.ok then audio.play("jackpot"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
     end })
@@ -1739,10 +1765,16 @@ local function draw_modal(fx, fy, fw, fh)
         if not is_av then notify(is_cl and "Already cleared!" or "Unlock previous node first"); return end
         if n.type == "shrine" then
           for _, u in ipairs(ctx.state.units) do u.bonusStats.maxHp = (u.bonusStats.maxHp or 0) + 15; u.currentHp = 9999 end
-          arena_maps.mark_cleared(prog, n.id); audio.play("heal"); notify("Shrine: Full Heal +15 HP!")
+          economy.add_bandages(ctx.state.economy, 1)
+          ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 1
+          ctx.meta.discoveredBandage = true; save.save_meta(ctx.meta)
+          arena_maps.mark_cleared(prog, n.id); audio.play("heal"); notify("Shrine: Full Heal +15 HP & +1 Bandage!")
         elseif n.type == "treasure" then
           ctx.state.economy.gold = ctx.state.economy.gold + 55; ctx.state.economy.wildTokens = ctx.state.economy.wildTokens + 1
-          arena_maps.mark_cleared(prog, n.id); audio.play("chest"); notify("Treasure: +55g & +1 Wild!")
+          economy.add_bandages(ctx.state.economy, 2)
+          ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 2
+          ctx.meta.discoveredBandage = true; save.save_meta(ctx.meta)
+          arena_maps.mark_cleared(prog, n.id); audio.play("chest"); notify("Treasure: +55g, +1 Wild & +2 Bandages!")
         elseif n.type == "shop" then
           arena_maps.mark_cleared(prog, n.id)
           if not ctx.state.shopState then
@@ -1971,7 +2003,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   local acc_lv = (ctx.account and ctx.account.level) or 1
   ui_w.rect_bevel(fx + 8, 6, fw - 16, 30, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight)
-  love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
+  love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  B" .. (st.economy.bandages or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
   ui_w.button(ctx.ui, "hud_tr",  fx + fw - 348, 10, 66, 22, "Vault", { style = "gold", onClick = function() ctx.modal = { type = "treasury" }; audio.play("click") end })
   ui_w.button(ctx.ui, "hud_map", fx + fw - 274, 10, 64, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
@@ -2190,7 +2222,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
     for _, u in ipairs(st.units) do
       local alive_in = false
       for _, a in ipairs(ctx.combatSim.allies) do if a.alive and a.uid == u.uid then alive_in = true end end
-      if not alive_in and bx_t < 890 then
+      if not alive_in and bx_t < 750 then
         local target_u = u
         ui_w.button(ctx.ui, "tg_" .. u.uid, bx_t, 404, 56, 24, "IN:" .. u.name:sub(1, 3), { style = "sky", onClick = function() tag_in_reserve(target_u, "swap") end })
         bx_t = bx_t + 60
@@ -2198,11 +2230,29 @@ function M.draw(mx, my, fx, fy, fw, fh)
     end
   end
   if ctx.screen == "combat" and ctx.combatSim then
+    local has_fallen = false
+    for _, a in ipairs(ctx.combatSim.allies or {}) do if not a.alive then has_fallen = true; break end end
+    local bc = (st.economy.bandages or 0)
+    ui_w.button(ctx.ui, "btn_bnd", 808, 404, 86, 24, (has_fallen and "REV " or "HEAL ") .. bc, { style = has_fallen and "gold" or "sky", disabled = bc <= 0, onClick = function()
+      local ok, res = combat_mod.use_bandage(ctx.combatSim, ctx.selectedUid)
+      if not ok then notify(res); return end
+      economy.spend_bandages(st.economy, 1)
+      if res.mode == "revive" then
+        ctx.meta.bandagesRevived = (ctx.meta.bandagesRevived or 0) + 1
+        save.save_meta(ctx.meta)
+        notify("REVIVED " .. res.hero.name .. " +" .. res.amount .. " HP!", 2.0)
+      else
+        notify("Healed " .. res.hero.name .. " +" .. res.amount .. " HP!", 1.5)
+      end
+      drain_events()
+      save.save_run(st.saveSlot, st)
+    end })
     love.graphics.setColor(P.goldLight); love.graphics.print(string.format("%.1fs", ctx.combatSim.time), 900, 409)
   end
   if ctx.emoteOpen then
     local acc = ctx.account or accounts.get_active()
-    ui_w.rect_bevel(272, 338, 434, 62, { 0.06, 0.09, 0.16, 0.96 }, P.gold, P.plumDark, P.gold)
+    ui_w.hitbox(ctx.ui, "em_bg", 268, 334, 444, 70, function() end)
+    ui_w.rect_bevel(272, 338, 434, 62, { 0.06, 0.09, 0.16, 0.98 }, P.gold, P.plumDark, P.gold)
     ui_w.button(ctx.ui, "em_close", 682, 342, 20, 20, "X", { style = "crimson", onClick = function() ctx.emoteOpen = false; audio.play("click") end })
     for i, em in ipairs(emotes_data.EMOTES) do
       local col_i = (i - 1) % 5
