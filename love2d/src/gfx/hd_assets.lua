@@ -389,8 +389,8 @@ function M.init_fast()
   fast_inited = true
   ensure_fonts()
   if has_love_gfx() then
-    if not splash_img then splash_img = load_image_safe("assets/splash_cover.jpg") end
     if not cover_img then cover_img = load_image_safe("assets/cover_art.jpg") end
+    if not splash_img then splash_img = cover_img or load_image_safe("assets/splash_cover.jpg") end
   end
   ensure_queue()
 end

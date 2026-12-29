@@ -11,8 +11,14 @@ function M.new()
   return {
     time = 0, shake = 0, beamTimer = 0, beamX = 0, beamCol = P.gold,
     shakeEnabled = true, popupsEnabled = true,
-    particles = {}, popups = {}, lightnings = {}, pillars = {}, fires = {}, fireBlasts = {}, lasers = {}, gems = {}, emotes = {},
+    particles = {}, popups = {}, lightnings = {}, pillars = {}, fires = {}, fireBlasts = {}, lasers = {}, gems = {}, emotes = {}, slashes = {},
   }
+end
+
+function M.add_slash(bv, x, y, dir, color)
+  bv.slashes[#bv.slashes + 1] = { x = x, y = y, dir = dir or 1, color = color or P.gold, life = 0.26, maxLife = 0.26 }
+  if #bv.slashes > 14 then table.remove(bv.slashes, 1) end
+  M.burst(bv, x, y, color or P.goldLight, 6)
 end
 
 function M.add_fire_blast(bv, x, y, radius)
@@ -198,6 +204,9 @@ function M.update(bv, dt, allow_shake)
   local emk = {}
   for _, em in ipairs(bv.emotes) do em.life = em.life - dt; if em.life > 0 then emk[#emk + 1] = em end end
   bv.emotes = emk
+  local slk = {}
+  for _, s in ipairs(bv.slashes or {}) do s.life = s.life - dt; if s.life > 0 then slk[#slk + 1] = s end end
+  bv.slashes = slk
   local pp = {}
   for _, p in ipairs(bv.popups) do
     p.y = p.y + p.vy * dt; p.vy = p.vy * 0.92; p.life = p.life - dt
@@ -621,7 +630,29 @@ function M.draw(bv, ui, x, y, w, h, opts)
       local is_ally = u.team == "ally"
       local id = is_ally and (u.evolutionId or u.baseId) or u.enemyId
       local rim = is_ally and { 1, 0.98, 0.94 } or (sim.order == "focus" and sim.focusEnemyUid == u.uid and P.crimson or nil)
-      draw_entity(id, cx, cy, u.isBoss and 3.8 or 2.9, not is_ally, u.flashTimer > 0, u.hp / u.maxHp, is_ally and (u.energy / u.energyMax) or nil, not is_ally, u.isBoss, rim, u.shield, false, false, u.uid, u.customPrimary, u.customCrest)
+      local sw_t = (u.swingTimer or 0) / 0.28
+      local lunge_x = sw_t > 0 and (math.sin(sw_t * math.pi) * (is_ally and 13 or -13)) or 0
+      draw_entity(id, cx + lunge_x, cy, u.isBoss and 3.8 or 2.9, not is_ally, u.flashTimer > 0, u.hp / u.maxHp, is_ally and (u.energy / u.energyMax) or nil, not is_ally, u.isBoss, rim, u.shield, false, false, u.uid, u.customPrimary, u.customCrest)
+      -- Animated gleaming Sword weapon for melee fighters & swings!
+      if (u.range or 1) <= 1.8 then
+        local dir = is_ally and 1 or -1
+        local sw_col = is_ally and (sim.swordColor or { 0.96, 0.81, 0.37 }) or { 0.98, 0.44, 0.52 }
+        local ang = sw_t > 0 and (dir * (-1.35 + (1 - sw_t) * 2.75)) or (dir * -0.55)
+        love.graphics.push()
+        love.graphics.translate(cx + lunge_x + dir * 10, cy - 6)
+        love.graphics.rotate(ang)
+        -- Hilt & crossguard
+        love.graphics.setColor(0.36, 0.24, 0.14, 1)
+        love.graphics.rectangle("fill", -2, 0, 4, 8)
+        love.graphics.setColor(0.95, 0.78, 0.28, 1)
+        love.graphics.rectangle("fill", -7, -2, 14, 3)
+        -- Glowing steel blade
+        love.graphics.setColor(sw_col[1], sw_col[2], sw_col[3], 1)
+        love.graphics.polygon("fill", -3, -2, -2, -26, 0, -32, 2, -26, 3, -2)
+        love.graphics.setColor(1, 1, 1, sw_t > 0 and 0.95 or 0.55)
+        love.graphics.rectangle("fill", -0.8, -28, 1.6, 25)
+        love.graphics.pop()
+      end
       if not is_ally then
         local eu = u.uid
         ui.hits[#ui.hits + 1] = { id = "foe_" .. eu, x = cx - 22, y = cy - 28, w = 44, h = 48, fn = function() if opts.onFocus then opts.onFocus(eu) end end }
@@ -657,6 +688,25 @@ function M.draw(bv, ui, x, y, w, h, opts)
   for _, f in ipairs(bv.fires) do
     local a = math.min(1, f.life / math.max(0.5, f.maxLife * 0.4))
     draw_fire(bv.time, f.x, f.y, 13 * math.max(0.45, a), f.seed, a)
+  end
+  -- Glowing melee Sword Slash crescent arcs!
+  for _, sl in ipairs(bv.slashes or {}) do
+    local p = 1 - math.max(0, sl.life / sl.maxLife)
+    local a = math.max(0, sl.life / sl.maxLife)
+    local sc = sl.color or P.goldLight
+    love.graphics.push()
+    love.graphics.translate(sl.x, sl.y - 6)
+    love.graphics.scale(sl.dir or 1, 1)
+    love.graphics.setBlendMode("add")
+    local r = 20 + p * 18
+    love.graphics.setColor(sc[1], sc[2], sc[3], a * 0.92)
+    love.graphics.setLineWidth(7 * a + 1.5)
+    love.graphics.arc("line", "open", -6, 0, r, -1.25 + p * 0.5, 0.85 + p * 0.55)
+    love.graphics.setColor(1, 1, 1, a)
+    love.graphics.setLineWidth(2.5 * a + 0.5)
+    love.graphics.arc("line", "open", -6, 0, r, -1.1 + p * 0.5, 0.72 + p * 0.55)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.pop()
   end
   for _, b in ipairs(bv.fireBlasts) do
     local p = 1 - math.max(0, b.life / b.maxLife)

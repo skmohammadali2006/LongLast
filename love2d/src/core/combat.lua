@@ -571,6 +571,7 @@ function M.step_combat(sim, rng, dt)
   for _, u in ipairs(allies) do
     if u.alive then
     u.flashTimer = math.max(0, u.flashTimer - dt)
+    u.swingTimer = math.max(0, (u.swingTimer or 0) - dt)
     u.statuses.chillTimer = math.max(0, u.statuses.chillTimer - dt)
     u.statuses.silenceTimer = math.max(0, u.statuses.silenceTimer - dt)
     local cur_foes = living(sim.enemies)
@@ -626,6 +627,9 @@ function M.step_combat(sim, rng, dt)
             fromX = u.x, fromY = u.y, toX = target.x, toY = target.y, life = 0.20,
             color = is_magic and { 0.72, 0.52, 0.98 } or { 0.98, 0.92, 0.56 },
           }
+        else
+          u.swingTimer = 0.28
+          emit(sim, { type = "slash", x = (u.x + target.x) * 0.5, y = target.y, dir = 1, color = sim.swordColor or { 0.96, 0.81, 0.37 } })
         end
         apply_damage(sim, u, target, raw, is_magic, is_crit and { 1, 0.92, 0.34 } or { 0.98, 0.96, 0.88 }, is_crit, rng)
 
@@ -653,6 +657,7 @@ function M.step_combat(sim, rng, dt)
   for _, e in ipairs(enemies) do
     if e.alive then
     e.flashTimer = math.max(0, e.flashTimer - dt)
+    e.swingTimer = math.max(0, (e.swingTimer or 0) - dt)
     e.statuses.burnTimer = math.max(0, e.statuses.burnTimer - dt)
     e.statuses.chillTimer = math.max(0, e.statuses.chillTimer - dt)
     e.statuses.silenceTimer = math.max(0, e.statuses.silenceTimer - dt)
@@ -701,6 +706,9 @@ function M.step_combat(sim, rng, dt)
             fromX = e.x, fromY = e.y, toX = target.x, toY = target.y, life = 0.20,
             color = { 0.96, 0.34, 0.34 },
           }
+        else
+          e.swingTimer = 0.28
+          emit(sim, { type = "slash", x = (e.x + target.x) * 0.5, y = target.y, dir = -1, color = { 0.98, 0.44, 0.52 } })
         end
         local raw = (e.archetype == "mimic" and target.attack) and math.max(e.attack, target.attack * 0.75) or e.attack
         apply_damage(sim, e, target, raw * dmg_mult, e.archetype == "disruptor", { 0.96, 0.42, 0.42 }, false, rng)

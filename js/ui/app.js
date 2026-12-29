@@ -1177,7 +1177,11 @@ function drainCombatEvents() {
   if (!combatSim || !battleRenderer) return;
   while (combatSim.events.length) {
     const ev = combatSim.events.shift();
-    if (ev.type === 'dmg') {
+    if (ev.type === 'slash') {
+      const pt = battleRenderer.cellCenter(ev.x, ev.y);
+      battleRenderer.spawnBurst(pt.x, pt.y, ev.color || '#f6cf5e', 7, 90);
+      audio.slash();
+    } else if (ev.type === 'dmg') {
       hitFxCounter++;
       battleRenderer.addPopup(ev.x, ev.y, ev.crit ? `${ev.amount}!!` : `-${ev.amount}`, ev.crit ? '#f6cf5e' : ev.color, ev.crit);
       battleRenderer.addSlash(ev.x, ev.y, ev.crit ? '#fef08a' : (combatSim?.swordColor || '#e2e8f0'));
@@ -1464,7 +1468,7 @@ function finishCombat() {
         awardAccountXp(140);
         state.result = 'victory';
         state.resultReason = `All 8 Realms Conquered! +${embers} Embers · Lv.${account.level}`;
-        clearRun(); audio.victory(); screen = 'results'; render(); return;
+        clearRun(); audio.levelClear(); screen = 'results'; render(); return;
       }
     }
 
@@ -1478,14 +1482,14 @@ function finishCombat() {
       awardAccountXp(120);
       state.result = 'victory';
       state.resultReason = `Victory! +${embers} Embers · Lv.${account.level}`;
-      clearRun(); audio.victory(); screen = 'results'; render(); return;
+      clearRun(); audio.levelClear(); screen = 'results'; render(); return;
     }
 
     const rngSvc = getRng();
     state.rewardChoices = generateRewardChoices(state, rngSvc.stream('rewards'));
     syncRng(rngSvc);
     audio.setTrack('prep');
-    audio.match();
+    audio.waveClear();
     screen = 'reward';
     if (waveDef.isBoss) {
       audio.chest();
@@ -1732,7 +1736,7 @@ function render() {
     applyAccountTheme();
     root.innerHTML = `
       <div class="splash-screen" id="splashSkip">
-        <img class="splash-bg" src="assets/splash_cover.jpg" alt="" />
+        <img class="splash-bg" src="assets/cover_art.jpg" alt="" />
         <div class="splash-inner">
           <div class="splash-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></div>
           <div class="splash-bottom">
@@ -2129,9 +2133,10 @@ function refreshUI() {
         return `PWR ${aPwr}v${Math.max(rawE, targetE)}`;
       })();
   wo.innerHTML = `
-    <span class="badge ${waveDef.isBoss || waveDef.isJudgment ? 'boss' : ''}">${destinyObj ? destinyObj.name : biome.name}${waveDef.stepPct ? ` · +${waveDef.stepPct}% (×${waveDef.scale})` : ''}</span>
+    <span class="badge wave-crest ${waveDef.isBoss || waveDef.isJudgment ? 'boss' : ''}">${waveDef.isBoss ? '☠ BOSS' : `W${state.wave}`} · ${destinyObj ? destinyObj.name : biome.name}${waveDef.stepPct ? ` +${waveDef.stepPct}%` : ''}</span>
+    <span class="wave-pips">${[1, 2, 3].map((p) => `<i class="${p === 3 ? 'pip-boss' : (((state.wave - 1) % 3) + 1 >= p ? 'pip-on' : '')}"></i>`).join('')}</span>
     <span class="badge" style="color:#ffd166;border-color:#d4a64a;">${pwrText}</span>
-    <span class="wave-timeline">${timeline.join(' ')} <span style="margin-left:6px;color:#ffd4cc;font-size:9.5px;">${foesLeft} foes</span></span>
+    <span class="wave-timeline">${timeline.join(' ')} <span style="margin-left:5px;color:#ffd4cc;font-size:9.5px;">${foesLeft} foes</span></span>
     <button id="btnPlayOverlay" class="overlay-play-btn ${screen === 'prep' ? '' : 'is-combat'}" title="Start Battle" ${screen !== 'prep' ? 'disabled' : ''}>▶</button>
   `;
   const bpo = wo.querySelector('#btnPlayOverlay');
@@ -2164,9 +2169,8 @@ function refreshUI() {
   ];
   sc.innerHTML = `
     <div class="slot-right-ctrl">
-      <div class="primary-row">
-        <button id="btnSpin" class="btn-spin" ${screen !== 'prep' || slotRenderer?.spinning || state.economy.gold < spinCost ? 'disabled' : ''}>SPIN · ${spinCost}g</button>
-        <button id="btnFight" class="btn-fight" ${screen !== 'prep' ? 'disabled' : ''}>${mpState && mpState.turn === 1 ? 'P1 → P2' : 'FIGHT'}</button>
+      <div class="primary-row" style="grid-template-columns:1fr;">
+        <button id="btnFight" class="btn-fight" style="width:100%;" ${screen !== 'prep' ? 'disabled' : ''}>${mpState && mpState.turn === 1 ? 'P1 → P2' : `FIGHT · Lever Spins (${spinCost}g)`}</button>
       </div>
       <div class="fortune-wrap">
         <div class="fortune-bar ${fortunePct >= 100 ? 'ready' : ''}" style="width:${fortunePct}%"></div>
@@ -2197,6 +2201,13 @@ function refreshUI() {
         ${trayItems.slice(5, 10).map((it, idx) => `<div class="shelf-item ${it.cls}" ${it.eqId ? `data-eq="${it.eqId}"` : `data-tray="${idx + 5}"`} title="${it.label}: ${it.tip}"><img src="${it.img}" /></div>`).join('')}
       </div>
     </div>
+    <div class="gear-quickbar">
+      <button id="btnCycleSword" class="btn-xs btn-parch" title="Switch owned Store Sword live">⚔ ${esc(getEquippedSword()?.name || 'Iron Blade')}</button>
+      ${(() => {
+        const ph = STORE_ITEMS.find((x) => x.type === 'character' && x.unitId && (account?.ownedItems || []).includes(x.id) && !(state.deployedStoreHeroes || []).includes(x.id));
+        return ph && screen === 'prep' ? `<button id="btnQuickDeployHero" class="btn-xs btn-spin">+ Deploy ${esc(ph.name)}</button>` : '';
+      })()}
+    </div>
   `;
   sc.querySelectorAll('[data-rr]').forEach((b) => { b.onclick = () => handleColReroll(Number(b.getAttribute('data-rr'))); });
   sc.querySelectorAll('[data-eq]').forEach((b) => { b.onclick = () => equipOnSelected(b.getAttribute('data-eq')); });
@@ -2206,7 +2217,29 @@ function refreshUI() {
       if (it) showToast(`${it.label}: ${it.tip}`, 2400);
     };
   });
-  sc.querySelector('#btnSpin').onclick = handleSpin;
+  const ownedSwords = STORE_ITEMS.filter((x) => x.type === 'sword' && (x.id === 'sword_iron' || (account?.ownedItems || []).includes(x.id)));
+  const pendingHero = STORE_ITEMS.find((x) => x.type === 'character' && x.unitId && (account?.ownedItems || []).includes(x.id) && !(state.deployedStoreHeroes || []).includes(x.id));
+  const bcs = sc.querySelector('#btnCycleSword');
+  if (bcs) bcs.onclick = () => {
+    if (ownedSwords.length <= 1) { showToast('Buy more Swords in Account → Store!'); return; }
+    const idx = ownedSwords.findIndex((s) => s.id === (account?.equippedSword || 'sword_iron'));
+    const nxt = ownedSwords[(idx + 1) % ownedSwords.length];
+    account.equippedSword = nxt.id;
+    saveAccount(account);
+    if (combatSim) combatSim.swordColor = nxt.color;
+    audio.equip();
+    showToast(`Equipped ${nxt.name}!`, 1500);
+    refreshUI();
+  };
+  const bqdh = sc.querySelector('#btnQuickDeployHero');
+  if (bqdh && pendingHero) bqdh.onclick = () => {
+    if (!state.deployedStoreHeroes) state.deployedStoreHeroes = [];
+    summonUnitOrShard(pendingHero.unitId, pendingHero.name);
+    state.deployedStoreHeroes.push(pendingHero.id);
+    audio.evolve();
+    showToast(`${pendingHero.name} joined your squad!`, 1800);
+    persist(); refreshUI();
+  };
   sc.querySelector('#btnFight').onclick = startCombat;
   const csm = sc.querySelector('#btnCancelSlotMode');
   if (csm) csm.onclick = () => { nudgeMode = false; rotateMode = false; wildConvertMode = false; audio.click(); refreshUI(); };

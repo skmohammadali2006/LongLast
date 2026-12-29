@@ -69,16 +69,34 @@ function M.init(settings)
   if not has_love_audio() then return end
   -- Rich distinct action SFX
   sfx.click     = make_tone({ { 540, 0.04, 0.22 } }, "square")
-  sfx.spin      = make_tone({ { 210, 0.06, 0.20 }, { 280, 0.06, 0.22 }, { 360, 0.07, 0.22 } }, "square")
+  -- Cool mechanical slot lever pull + rapid ascending reel whirr + lock clack
+  sfx.spin      = make_tone({
+    { 130, 0.055, 0.30 }, { 92, 0.04, 0.26 },
+    { 240, 0.032, 0.22 }, { 320, 0.032, 0.22 }, { 420, 0.032, 0.24 }, { 560, 0.032, 0.26 }, { 700, 0.035, 0.28 },
+    { 185, 0.045, 0.28 },
+  }, "triangle")
+  sfx.slash     = make_tone({ { 980, 0.035, 0.26 }, { 420, 0.055, 0.24 }, { 210, 0.045, 0.18 } }, "saw")
   sfx.match     = make_tone({ { 440, 0.09, 0.28 }, { 554.37, 0.09, 0.28 }, { 659.25, 0.16, 0.30 } }, "triangle")
   sfx.jackpot   = make_tone({ { 523.25, 0.08, 0.30 }, { 659.25, 0.08, 0.30 }, { 783.99, 0.10, 0.32 }, { 1046.5, 0.24, 0.34 } }, "square")
   sfx.chest     = make_tone({ { 392, 0.08, 0.26 }, { 493.88, 0.08, 0.28 }, { 587.33, 0.10, 0.30 }, { 783.99, 0.22, 0.32 } }, "triangle")
   sfx.hit       = make_tone({ { 150, 0.05, 0.22 }, { 90, 0.05, 0.18 } }, "noise")
   sfx.crit      = make_tone({ { 620, 0.05, 0.30 }, { 880, 0.09, 0.30 } }, "saw")
-  sfx.fireball  = make_tone({ { 220, 0.10, 0.28 }, { 120, 0.12, 0.22 } }, "noise")
+  -- Upgraded layered roaring Fire sound (sub ignition boom + crackle whoosh + sizzle tail!)
+  sfx.fireball  = make_tone({
+    { 105, 0.07, 0.36 }, { 195, 0.06, 0.34 }, { 145, 0.08, 0.32 },
+    { 310, 0.04, 0.26 }, { 95, 0.09, 0.28 }, { 62, 0.11, 0.20 },
+  }, "noise")
   sfx.lightning = make_tone({ { 1200, 0.05, 0.26 }, { 540, 0.07, 0.24 }, { 980, 0.05, 0.22 } }, "square")
   sfx.heal      = make_tone({ { 520, 0.08, 0.20 }, { 740, 0.12, 0.22 } }, "sine")
   sfx.evolve    = make_tone({ { 392, 0.10, 0.28 }, { 523.25, 0.10, 0.28 }, { 659.25, 0.12, 0.30 }, { 783.99, 0.22, 0.34 } }, "triangle")
+  sfx.wave_clear = make_tone({
+    { 392.00, 0.09, 0.28 }, { 493.88, 0.09, 0.28 }, { 587.33, 0.10, 0.32 },
+    { 783.99, 0.12, 0.34 }, { 987.77, 0.28, 0.36 },
+  }, "triangle")
+  sfx.level_clear = make_tone({
+    { 261.63, 0.08, 0.28 }, { 329.63, 0.08, 0.30 }, { 392.00, 0.08, 0.30 },
+    { 523.25, 0.10, 0.34 }, { 659.25, 0.12, 0.34 }, { 783.99, 0.14, 0.36 }, { 1046.50, 0.38, 0.38 },
+  }, "triangle")
   sfx.boss      = make_tone({ { 146.83, 0.22, 0.34 }, { 110.00, 0.32, 0.36 } }, "saw")
   sfx.victory   = make_tone({ { 523.25, 0.12, 0.30 }, { 659.25, 0.12, 0.30 }, { 783.99, 0.14, 0.32 }, { 1046.5, 0.36, 0.36 } }, "triangle")
   sfx.defeat    = make_tone({ { 293.66, 0.18, 0.28 }, { 261.63, 0.18, 0.26 }, { 220.00, 0.32, 0.28 } }, "saw")

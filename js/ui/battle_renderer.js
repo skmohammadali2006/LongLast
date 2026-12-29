@@ -1653,9 +1653,11 @@ export class BattleRenderer {
         const cx = m.wallW + (u.x + 0.5) * m.cellW;
         const cy = m.laneTop + (u.y + 0.5) * m.cellH;
         const isAlly = u.team === 'ally';
+        const swT = Math.max(0, (u.swingTimer || 0) / 0.28);
+        const lungeX = swT > 0 ? Math.sin(swT * Math.PI) * (isAlly ? 14 : -14) : 0;
         this.drawSpriteEntity({
           spriteId: isAlly ? (u.evolutionId || u.baseId) : u.enemyId,
-          cx, cy,
+          cx: cx + lungeX, cy,
           scale: u.isBoss ? Math.max(2.9, Math.min(4.1, this.height / 82)) : Math.max(2.3, Math.min(3.3, this.height / 100)),
           flipX: !isAlly,
           flash: u.flashTimer > 0,
@@ -1673,6 +1675,46 @@ export class BattleRenderer {
           customCrest: isAlly ? u.customCrest || null : null,
           emote: this.getActiveEmoteFor(u.uid),
         });
+        // Real animated Sword weapon & glowing melee slash arc!
+        if ((u.range || 1) <= 1.6) {
+          const dir = isAlly ? 1 : -1;
+          const swCol = isAlly ? (combatSim.swordColor || '#f6cf5e') : '#fb7185';
+          const ang = swT > 0 ? dir * (-1.35 + (1 - swT) * 2.8) : dir * -0.52;
+          ctx.save();
+          ctx.translate(cx + lungeX + dir * 11, cy - 6);
+          ctx.rotate(ang);
+          ctx.fillStyle = '#5c3b20';
+          ctx.fillRect(-2, 0, 4, 8);
+          ctx.fillStyle = '#f5c542';
+          ctx.fillRect(-7, -2, 14, 3);
+          ctx.fillStyle = swCol;
+          ctx.beginPath();
+          ctx.moveTo(-3, -2); ctx.lineTo(-2, -26); ctx.lineTo(0, -33); ctx.lineTo(2, -26); ctx.lineTo(3, -2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = swT > 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.55)';
+          ctx.fillRect(-0.8, -28, 1.6, 25);
+          ctx.restore();
+          if (swT > 0) {
+            const p = 1 - swT;
+            ctx.save();
+            ctx.translate(cx + dir * 14, cy - 6);
+            ctx.scale(dir, 1);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = swCol;
+            ctx.globalAlpha = swT * 0.9;
+            ctx.lineWidth = 7 * swT + 1.5;
+            ctx.beginPath();
+            ctx.arc(-4, 0, 22 + p * 16, -1.2 + p * 0.5, 0.8 + p * 0.55);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5 * swT + 0.5;
+            ctx.beginPath();
+            ctx.arc(-4, 0, 22 + p * 16, -1.05 + p * 0.5, 0.65 + p * 0.55);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
         if (isAlly && u.activeTileBuff) {
           ctx.fillStyle = u.activeTileBuff === 'aether' ? '#38bdf8' : u.activeTileBuff === 'bastion' ? '#f6cf5e' : '#4ade80';
           ctx.fillRect(Math.round(cx - 3), Math.round(cy - 44), 6, 6);

@@ -92,11 +92,9 @@ assert.equal(typeof els.get('btnStartNow').onclick, 'function');
 els.get('btnStartNow').onclick();
 tickFrames(5);
 
-// 2. SPIN button AND Slot Lever ("spin holder") press/pull (must both complete cleanly!)
-assert.equal(typeof els.get('btnSpin').onclick, 'function');
-els.get('btnSpin').onclick();
-tickFrames(45, 25); // Past 620ms wall-clock stop
-
+// 2. Standalone SPIN button must be REMOVED; Slot Lever ("spin holder") press/pull must spin cleanly!
+assert.ok(!els.get('slotControlsHost').innerHTML.includes('id="btnSpin"'), 'Standalone btnSpin must be removed (lever handles spinning)');
+assert.equal(typeof els.get('btnFight').onclick, 'function');
 const scEl = els.get('slotCanvas');
 assert.equal(typeof scEl.onpointerdown, 'function');
 scEl.onpointerdown({ clientX: 632, clientY: 80, pointerId: 1 });

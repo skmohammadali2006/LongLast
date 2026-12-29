@@ -527,8 +527,19 @@ class AudioManager {
   lock()      { this.tone(760, 0.055, 'square', 0.11, 0, 500); }
   nudge()     { this.tone(360, 0.085, 'triangle', 0.19, 0, 560); }
   rotate()    { this.tone(310, 0.06, 'triangle', 0.17, 0, 440); this.tone(440, 0.07, 'triangle', 0.17, 0.06, 600); }
-  spin()      { this.tone(175, 0.09, 'sawtooth', 0.12, 0, 120); [220, 270, 320, 370, 420].forEach((f, i) => this.tone(f, 0.04, 'square', 0.06, 0.06 + i * 0.07)); }
-  reelStop()  { this.tone(200, 0.045, 'square', 0.10, 0, 110); }
+  spin() {
+    // Cool mechanical slot lever clunk + rapid ascending reel ticks + lock chime
+    this.tone(128, 0.065, 'triangle', 0.22, 0, 78);
+    this.tone(240, 0.04, 'square', 0.11, 0.03, 180);
+    [290, 355, 430, 515, 610, 720].forEach((f, i) => this.tone(f, 0.032, 'triangle', 0.11, 0.06 + i * 0.055, f * 1.12));
+    this.tone(195, 0.05, 'square', 0.12, 0.41, 110);
+  }
+  slash() {
+    this._noiseBurst(0.065, 0.13);
+    this.tone(920, 0.055, 'sawtooth', 0.12, 0, 260);
+    this.tone(1320, 0.035, 'triangle', 0.08, 0.01, 640);
+  }
+  reelStop()  { this.tone(215, 0.045, 'square', 0.12, 0, 105); }
   match()     { [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.17, 'triangle', 0.22, i * 0.05)); }
   jackpot()   { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.26, i * 0.055)); }
   chest()     { [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.24, i * 0.07)); }
@@ -538,14 +549,26 @@ class AudioManager {
   absorb()    { this.tone(180, 0.22, 'sawtooth', 0.14, 0, 540); this.tone(480, 0.16, 'sine', 0.18, 0.12, 760); }
   hit()       { this._noiseBurst(0.05, 0.09); this.tone(145, 0.055, 'square', 0.08, 0, 68); }
   crit()      { this._noiseBurst(0.08, 0.14); this.tone(260, 0.08, 'sawtooth', 0.14, 0, 88); this.tone(820, 0.1, 'triangle', 0.14, 0.01, 460); }
-  fireball()  { this._noiseBurst(0.18, 0.16); this.tone(240, 0.22, 'sawtooth', 0.12, 0, 72); }
+  fireball() {
+    // Layered roaring blaze: sub ignition boom + crackle burst + flame whoosh tail
+    this._noiseBurst(0.28, 0.22, 0);
+    this._noiseBurst(0.16, 0.18, 0.05);
+    this.tone(115, 0.26, 'sawtooth', 0.18, 0, 42);
+    this.tone(290, 0.19, 'triangle', 0.15, 0.02, 74);
+    this.tone(620, 0.05, 'square', 0.05, 0.08, 220);
+  }
   lightning() { this._noiseBurst(0.11, 0.18); this.tone(1180, 0.06, 'square', 0.10, 0, 260); this.tone(860, 0.08, 'square', 0.08, 0.05, 190); }
   arrow()     { this.tone(920, 0.05, 'triangle', 0.09, 0, 340); }
   shield()    { this.tone(440, 0.12, 'sine', 0.16, 0, 620); }
   death()     { this._noiseBurst(0.14, 0.13); this.tone(160, 0.18, 'sawtooth', 0.10, 0, 55); }
   heal()      { this.tone(520, 0.11, 'sine', 0.14, 0, 680); this.tone(680, 0.14, 'sine', 0.14, 0.06, 860); }
   evolve()    { [330, 440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.24, 'sine', 0.22, i * 0.065)); }
-  levelUp()   { [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.24, i * 0.07)); }
+  waveClear() { [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.24, i * 0.065)); }
+  levelClear() {
+    [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.34, 'triangle', 0.25, i * 0.07));
+    this.tone(523.25, 0.48, 'sine', 0.18, 0.42);
+  }
+  levelUp()   { this.levelClear(); }
   bossHorn()  { this.tone(110, 0.44, 'sawtooth', 0.22, 0, 92); this.tone(82.4, 0.55, 'sawtooth', 0.18, 0.09, 70); }
   victory()   { [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.32, 'triangle', 0.26, i * 0.085)); }
   defeat()    { [293.66, 261.63, 220, 164.81].forEach((f, i) => this.tone(f, 0.30, 'sawtooth', 0.17, i * 0.1)); }

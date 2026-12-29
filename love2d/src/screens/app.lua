@@ -382,7 +382,10 @@ local function drain_events()
   while #ctx.combatSim.events > 0 do
     local ev = table.remove(ctx.combatSim.events, 1)
     local px, py = battle_view.cell_center(bx, by, bw, bh, ev.x or 2, ev.y or 1)
-    if ev.type == "dmg" then
+    if ev.type == "slash" then
+      battle_view.add_slash(ctx.bv, px, py, ev.dir or 1, ev.color or P.gold)
+      audio.play("slash")
+    elseif ev.type == "dmg" then
       battle_view.popup(ctx.bv, px, py, ev.crit and (ev.amount .. "!!") or ("-" .. ev.amount), ev.crit and P.gold or ev.color, ev.crit)
       battle_view.add_fire(ctx.bv, px, py, 2.8)
       if ev.crit then
@@ -543,11 +546,11 @@ function M.update(dt)
         accounts.save(ctx.account)
       end
       if map_win_note and res.status ~= "victory" then notify(map_win_note, 2.4) end
-      if res.status == "victory" then audio.set_track("menu"); audio.play("victory"); ctx.screen = "results"
+      if res.status == "victory" then audio.set_track("menu"); audio.play("level_clear"); ctx.screen = "results"
       elseif res.status == "defeat" then audio.set_track("menu"); audio.play("defeat"); ctx.screen = "results"
-      elseif res.status == "reward" then audio.set_track("prep"); audio.play("match"); ctx.screen = "prep"; ctx.modal = { type = "reward" }
-      elseif res.status == "lab_clear" then audio.set_track("prep"); notify("Lab clear in " .. string.format("%.1fs", res.time)); ctx.screen = "prep"
-      elseif res.status == "rival_win" then audio.set_track("prep"); notify("Rival defeated! +Essence"); audio.play("match"); ctx.screen = "prep"
+      elseif res.status == "reward" then audio.set_track("prep"); audio.play("wave_clear"); ctx.screen = "prep"; ctx.modal = { type = "reward" }
+      elseif res.status == "lab_clear" then audio.set_track("prep"); audio.play("wave_clear"); notify("Lab clear in " .. string.format("%.1fs", res.time)); ctx.screen = "prep"
+      elseif res.status == "rival_win" then audio.set_track("prep"); notify("Rival defeated! +Essence"); audio.play("wave_clear"); ctx.screen = "prep"
       else audio.set_track("prep"); notify("Wave failed · " .. res.livesLeft .. " lives left"); audio.play("defeat"); ctx.screen = "prep" end
     end
   end
@@ -1946,6 +1949,13 @@ local function draw_modal(fx, fy, fw, fh)
     local map_x, map_y, map_w, map_h = mx + 24, my + 52, mw - 48, mh - 140
     local bg = hd.get_bg(prog.biomeId)
     if bg then hd.draw_cover(bg, map_x, map_y, map_w, map_h, 0.45) else love.graphics.setColor(0.1, 0.14, 0.22); love.graphics.rectangle("fill", map_x, map_y, map_w, map_h) end
+    -- Ornate golden Compass Rose & pulsing beacon rings on World Map!
+    local comp_x, comp_y = map_x + map_w - 38, map_y + 38
+    love.graphics.setColor(0.06, 0.08, 0.14, 0.72); love.graphics.circle("fill", comp_x, comp_y, 22)
+    love.graphics.setColor(P.gold); love.graphics.setLineWidth(1.5); love.graphics.circle("line", comp_x, comp_y, 22)
+    love.graphics.polygon("fill", comp_x, comp_y - 18, comp_x + 5, comp_y, comp_x, comp_y + 18, comp_x - 5, comp_y)
+    love.graphics.polygon("fill", comp_x - 18, comp_y, comp_x, comp_y - 4, comp_x + 18, comp_y, comp_x, comp_y + 4)
+    love.graphics.setColor(P.goldLight); love.graphics.printf("N", comp_x - 6, comp_y - 29, 12, "center")
     -- Road casing + colored active trail
     for _, n in ipairs(amap.nodes) do
       local nx, ny = map_x + (n.x / 100) * map_w, map_y + (n.y / 100) * map_h
@@ -2025,9 +2035,14 @@ local function draw_modal(fx, fy, fw, fh)
       local is_sel = (sel_node.id == n.id)
       local is_cur = (prog.currentNodeId == n.id)
       local col = arena_maps.NODE_COLORS[n.type] or P.gold
+      if is_av and not is_cl then
+        local pulse_r = 16 + math.sin(ctx.bv.time * 5 + nx * 0.05) * 4
+        love.graphics.setColor(col[1], col[2], col[3], 0.45)
+        love.graphics.setLineWidth(2); love.graphics.circle("line", nx, ny, pulse_r)
+      end
       if is_sel then
         love.graphics.setColor(P.goldLight)
-        love.graphics.circle("line", nx, ny, 18)
+        love.graphics.setLineWidth(2.5); love.graphics.circle("line", nx, ny, 20)
       end
       love.graphics.setColor(is_cl and { 0.2, 0.7, 0.35 } or is_av and col or { 0.35, 0.38, 0.45 })
       love.graphics.circle("fill", nx, ny, (n.type == "boss" or is_av) and 13 or 10)
@@ -2232,16 +2247,18 @@ function M.draw(mx, my, fx, fy, fw, fh)
       -- Title Emblem (yellow-orange LongLast wordmark; crest logo is used as app icon only)
       hd.draw_longlast_logo(0, 92, VW, ctx.bv.time, "title")
 
-      -- Clean Minimalist Homepage: ONLY the bold golden PLAY button!
-      -- (Skill Tree, Hero Forge, Collection, Store & Best/Wins live inside Account -> Hub!)
-      ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 392, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
+      -- Clean Minimalist Homepage: PLAY moved to bottom-right & 20% shorter (280 -> 224)!
+      local play_w, play_h = 224, 50
+      local play_x = fx + fw - play_w - 28
+      local play_y = fy + fh - play_h - 24
+      ui_w.button(ctx.ui, "btn_play", play_x, play_y, play_w, play_h, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
       do
         local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
         local pf = hd.get_play_font()
         if pf and love.graphics.setFont then love.graphics.setFont(pf) end
         love.graphics.setColor(0.10, 0.07, 0.04, 0.98)
-        local py_off = pf and pf.getHeight and math.floor((50 - pf:getHeight()) / 2) - 1 or 10
-        love.graphics.printf("PLAY", VW / 2 - 140, 392 + py_off, 280, "center")
+        local py_off = pf and pf.getHeight and math.floor((play_h - pf:getHeight()) / 2) - 1 or 10
+        love.graphics.printf("PLAY", play_x, play_y + py_off, play_w, "center")
         if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
       end
     end
@@ -2284,8 +2301,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
     onCell = handle_cell_click,
     onNudge = function(col) ctx.nudgeMode = true; ctx.rotateMode = false; ctx.wildMode = false; handle_cell_click(col) end,
   }, { nudge = ctx.nudgeMode, rotate = ctx.rotateMode })
-  ui_w.button(ctx.ui, "btn_spin", 10, 278, 128, 34, "SPIN " .. spin_cost .. "g", { style = "gold", disabled = ctx.screen ~= "prep" or ctx.sv.spinning or st.economy.gold < spin_cost, onClick = do_spin })
-  ui_w.button(ctx.ui, "btn_fgt", 144, 278, 108, 34, "FIGHT", { style = "crimson", disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = start_combat })
+  -- SPIN button removed (slot lever handle + reel plaque spin directly!); FIGHT expanded full-width!
+  ui_w.button(ctx.ui, "btn_fgt", 10, 278, 242, 34, ctx.mpState and ctx.mpState.turn == 1 and "P1 -> P2 DRAFT" or ("FIGHT  (" .. tostring(spin_cost) .. "g LEVER)"), { style = "crimson", disabled = ctx.screen ~= "prep" or ctx.sv.spinning, onClick = start_combat })
 
   -- Fortune bar
   local fpct = math.min(1, st.slot.fortuneCharge / slot_engine.FORTUNE_THRESHOLD)
@@ -2374,12 +2391,56 @@ function M.draw(mx, my, fx, fy, fw, fh)
     onCell = handle_board_click,
     onFocus = function(uid) if ctx.combatSim then ctx.combatSim.focusEnemyUid = uid; st.order = "focus"; ctx.combatSim.order = "focus"; notify("Focusing target!") end end,
   })
-  -- Top wave timeline & biome badge + top-right Play button inside arena!
+  -- Live Owned Gear / Store Sword quick-cycle & Store Hero Deploy strip during gameplay!
+  do
+    local acc_g = ctx.account or accounts.get_active()
+    local eq_sw = ctx.meta.equippedSword or store_cat.get_sword("sword_iron")
+    ui_w.button(ctx.ui, "btn_sw_cyc", 766, 348, 174, 22, "Blade: " .. (eq_sw and eq_sw.name:sub(1, 13) or "Iron"), { style = "plum", onClick = function()
+      local owned_sw = {}
+      for _, it in ipairs(store_cat.by_type("sword")) do
+        if it.id == "sword_iron" or accounts.owns(acc_g, it.id) then owned_sw[#owned_sw + 1] = it end
+      end
+      if #owned_sw <= 1 then notify("Buy more Swords in Store!"); return end
+      local idx = 1
+      for k, s in ipairs(owned_sw) do if s.id == (acc_g.equippedSword or "sword_iron") then idx = k; break end end
+      local nxt = owned_sw[(idx % #owned_sw) + 1]
+      acc_g.equippedSword = nxt.id; accounts.save(acc_g)
+      ctx.meta.equippedSword = store_cat.get_sword(nxt.id); save.save_meta(ctx.meta)
+      if ctx.combatSim then ctx.combatSim.swordColor = nxt.color end
+      audio.play("click"); notify("Equipped " .. nxt.name .. "!", 1.6)
+    end })
+    if ctx.screen == "prep" then
+      local dep_hero = nil
+      for _, it in ipairs(store_cat.by_type("character")) do
+        if accounts.owns(acc_g, it.id) and not has(st.deployedStoreHeroes, it.id) then dep_hero = it; break end
+      end
+      if dep_hero then
+        ui_w.button(ctx.ui, "btn_qdep", 766, 374, 174, 22, "+ Deploy " .. dep_hero.name:sub(1, 10), { style = "gold", onClick = function()
+          if #st.units >= st.armyCap then notify("Army cap reached!"); return end
+          local fr, fc = find_free_deploy_cell((dep_hero.unitId == "arcanist" or dep_hero.unitId == "skirmisher") and 0 or 2)
+          local u = units_mod.create_unit(dep_hero.unitId or "vanguard", fr, fc, { advanced = true })
+          u.name = dep_hero.name; u.benched = false
+          st.units[#st.units + 1] = u
+          st.deployedStoreHeroes = st.deployedStoreHeroes or {}
+          st.deployedStoreHeroes[#st.deployedStoreHeroes + 1] = dep_hero.id
+          ctx.selectedUid = u.uid; audio.play("evolve"); notify(dep_hero.name .. " deployed!")
+        end })
+      end
+    end
+  end
+  -- Top wave timeline & biome crest ribbon + Boss progress pips!
   local bname = content.BIOMES[wdef.biome] and content.BIOMES[wdef.biome].name or wdef.biome
-  ui_w.rect_bevel(bx + 20, by + 14, 150, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
-  love.graphics.setColor(P.parchLight); love.graphics.printf(bname, bx + 20, by + 18, 150, "center")
-  ui_w.rect_bevel(bx + bw / 2 - 64, by + 14, 128, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
-  love.graphics.setColor(P.goldLight); love.graphics.printf(wdef.name:sub(1, 18), bx + bw / 2 - 64, by + 18, 128, "center")
+  ui_w.rect_bevel(bx + 16, by + 12, 152, 24, { 0.06, 0.09, 0.16, 0.94 }, P.gold, P.plumDark, P.gold)
+  love.graphics.setColor(P.goldLight); love.graphics.printf(bname:sub(1, 18), bx + 18, by + 17, 148, "center")
+  ui_w.rect_bevel(bx + 174, by + 12, 182, 24, wdef.isBoss and { 0.36, 0.08, 0.12, 0.96 } or { 0.08, 0.12, 0.22, 0.94 }, wdef.isBoss and P.crimson or P.gold, P.plumDark, P.gold)
+  love.graphics.setColor(wdef.isBoss and { 1, 0.72, 0.68 } or P.goldLight)
+  love.graphics.printf("W" .. tostring(st.wave) .. " · " .. wdef.name:sub(1, 16), bx + 176, by + 17, 178, "center")
+  for wi = 1, 3 do
+    local pwx = bx + 362 + (wi - 1) * 10
+    local lit = ((st.wave - 1) % 3) + 1 >= wi
+    love.graphics.setColor(wi == 3 and P.crimson or (lit and P.gold or { 0.3, 0.34, 0.44 }))
+    love.graphics.circle("fill", pwx + 4, by + 24, wi == 3 and 4 or 3)
+  end
   do
     local apwr, epwr = 0, 0
     if ctx.screen == "combat" and ctx.combatSim and ctx.combatSim.allyPower then
@@ -2393,9 +2454,9 @@ function M.draw(mx, my, fx, fy, fw, fh)
       local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
       epwr = math.max(raw_e, tgt_e)
     end
-    ui_w.rect_bevel(bx + bw / 2 + 72, by + 14, 158, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
+    ui_w.rect_bevel(bx + 402, by + 12, 156, 24, { 0.06, 0.09, 0.16, 0.94 }, epwr > apwr and P.crimson or P.gold, P.plumDark, P.plumDark)
     love.graphics.setColor(epwr > apwr and P.crimson or P.goldLight)
-    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), bx + bw / 2 + 72, by + 18, 158, "center")
+    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), bx + 404, by + 17, 152, "center")
   end
   if ctx.screen == "prep" then
     -- Crisp vector play triangle (default bitmap font lacked Unicode ▶ glyph!)
