@@ -1,4 +1,4 @@
-/* FATEFORGE — Warm Plum-Charcoal & Cream Parchment Pixel-Art Game UI
+/* LongLast — Warm Plum-Charcoal & Cream Parchment Pixel-Art Game UI
  * 100% original clean-room implementation matching cozy indie pixel-art craft:
  * - Matte plum-charcoal frame, cream parchment borders & dog-ear corner
  * - Crisp 0px/2px pixel-beveled borders (zero neon SaaS blur, zero rounded pills)
@@ -755,7 +755,28 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   margin-top: auto;
   width: 100%;
 }
-/* Anime + Slotbound Hybrid FateForce Wordmark — PirataOne blade spikes (F, F, E) + ReggaeOne anime strokes (ATE, ORC) */
+/* Official LongLast Crest Logo */
+.splash-logo-img {
+  width: min(320px, 68vw);
+  max-height: min(56vh, 330px);
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: lighten;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.72));
+  animation: ffSplashPulse 2.8s ease-in-out infinite;
+}
+.splash-logo-img.is-cutout { mix-blend-mode: normal; }
+.title-logo-img {
+  width: min(285px, 62vw);
+  max-height: min(46vh, 275px);
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: lighten;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.68));
+  animation: ffTitleShimmer 3.2s ease-in-out infinite;
+}
+.title-logo-img.is-cutout { mix-blend-mode: normal; }
+/* LongLast Display Wordmark fallback */
 .ff-wordmark {
   display: inline-flex;
   align-items: baseline;

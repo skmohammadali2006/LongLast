@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Cozy Daylight / Earthy Pixel-Art Battlefield Renderer.
+ * LongLast — Cozy Daylight / Earthy Pixel-Art Battlefield Renderer.
  * Matches clean classic indie pixel-art craft (bright sunlit meadow, leafy trees,
  * warm cream clouds, bold ink-outlined sprites with rarity glow, Boss HP bar,
  * golden summon light beam, and crisp icy ridge for Frostveil Citadel).

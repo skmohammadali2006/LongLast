@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Offline-First Account, Profile, XP/Level & Cosmetic Store Service.
+ * LongLast — Offline-First Account, Profile, XP/Level & Cosmetic Store Service.
  * Zero external backend required (matches brief Section 12.2: offline-capable local saves).
  * Stores hashed passcodes per account — never plaintext passwords.
  */

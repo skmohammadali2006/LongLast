@@ -1,4 +1,4 @@
--- FATEFORGE LÖVE2D — 10 Battle Emotes Catalog
+-- LongLast LÖVE2D — 10 Battle Emotes Catalog
 local M = {}
 
 M.EMOTES = {

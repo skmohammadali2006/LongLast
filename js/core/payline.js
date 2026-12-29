@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Configurable 8-Payline Evaluator.
+ * LongLast — Configurable 8-Payline Evaluator.
  * Handles:
  *  - 3x identical unit symbol (with Aether Wild substitution)
  *  - 3x Aether Wild = JACKPOT

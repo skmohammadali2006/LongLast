@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Unit Factory, Stat Aggregation, Locking, Absorption & Evolution.
+ * LongLast — Unit Factory, Stat Aggregation, Locking, Absorption & Evolution.
  */
 import { UNITS, EVOLUTIONS, EQUIPMENT, IMPRINTS, TRAITS, ELEMENTS } from '../data/content.js';
 

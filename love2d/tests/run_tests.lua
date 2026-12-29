@@ -1,4 +1,4 @@
--- Headless Automated Test Suite for FATEFORGE (LÖVE2D / LuaJIT / Lua 5.1)
+-- Headless Automated Test Suite for LongLast (LÖVE2D / LuaJIT / Lua 5.1)
 -- Run: luajit tests/run_tests.lua   OR   lua5.1 tests/run_tests.lua
 local registry = require("src.core.registry")
 local rng_mod = require("src.core.rng")
@@ -27,7 +27,7 @@ local function test(name, fn)
   end
 end
 
-print("FATEFORGE Lua / LÖVE2D Test Suite")
+print("LongLast Lua / LÖVE2D Test Suite")
 print("---------------------------------")
 
 test("Content registry validates all units, evos, commanders, symbols & waves", function()

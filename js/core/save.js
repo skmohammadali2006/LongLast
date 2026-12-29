@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Versioned Save Manager with safe backup & validation.
+ * LongLast — Versioned Save Manager with safe backup & validation.
  * Works in browser localStorage and falls back gracefully in Node.js tests.
  */
 import { SCHEMA_VERSION } from '../data/content.js';

@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Headless Monte Carlo Balance Simulation (300 runs).
+ * LongLast — Headless Monte Carlo Balance Simulation (300 runs).
  * Run: node tests/balance_sim.mjs
  */
 import { RngService } from '../js/core/rng.js';
@@ -122,7 +122,7 @@ for (let i = 0; i < RUNS; i++) {
   }
 }
 
-console.log(`FATEFORGE Balance Simulation (${RUNS} automated runs)`);
+console.log(`LongLast Balance Simulation (${RUNS} automated runs)`);
 console.log('----------------------------------------------');
 waveClears.forEach((c, i) => {
   console.log(`  Wave ${i + 1} (${WAVES[i].name.padEnd(24)}): ${((c / RUNS) * 100).toFixed(1)}% clear`);

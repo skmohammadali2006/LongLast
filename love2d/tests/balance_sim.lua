@@ -53,7 +53,7 @@ for i = 1, RUNS do
   total_matches = total_matches + st.stats.matches
 end
 
-print(string.format("FATEFORGE Balance Simulation (%d runs x 12 waves)", RUNS))
+print(string.format("LongLast Balance Simulation (%d runs x 12 waves)", RUNS))
 print(string.format("Victory Rate: %.1f%% | Avg Spins/Run: %.1f | Avg Matches/Run: %.1f", (victories / RUNS) * 100, total_spins / RUNS, total_matches / RUNS))
 for w = 1, 12 do
   print(string.format("  W%02d clear rate: %.1f%%", w, (wave_clears[w] / RUNS) * 100))

@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Original Pixel-Art Shop Interior & Blacksmith NPC Renderer.
+ * LongLast — Original Pixel-Art Shop Interior & Blacksmith NPC Renderer.
  * Clean-room original character: "The Forgekeeper" (brass-visored automaton smith).
  */
 

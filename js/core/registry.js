@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Content Registry & Startup Data Validator.
+ * LongLast — Content Registry & Startup Data Validator.
  */
 import * as Content from '../data/content.js';
 

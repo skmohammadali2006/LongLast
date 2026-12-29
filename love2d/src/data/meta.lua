@@ -1,4 +1,4 @@
--- FATEFORGE Data: Waves(12), Bonds(6), Destiny(6), Debt Pacts(4), Rivals(5), Map Nodes(8), Synergies(20), Achievements(10)
+-- LongLast Data: Waves(12), Bonds(6), Destiny(6), Debt Pacts(4), Rivals(5), Map Nodes(8), Synergies(20), Achievements(10)
 local M = {}
 
 M.WAVES = {

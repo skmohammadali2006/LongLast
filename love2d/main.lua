@@ -1,4 +1,4 @@
--- FATEFORGE — Main LÖVE2D 11.5 Entry Point (Desktop + Native Android Touch & Back Button)
+-- LongLast — Main LÖVE2D 11.5 Entry Point (Desktop + Native Android Touch & Back Button)
 -- Fullscreen Edge-to-Edge Renderer: zero black pillar bars on 20:9 / ultrawide / tablet screens!
 -- Safe 960x540 layout stays crisp and centered while backgrounds & frames fill 100% of physical display.
 local app = require("src.screens.app")

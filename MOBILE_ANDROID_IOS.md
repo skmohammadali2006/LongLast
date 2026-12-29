@@ -1,4 +1,4 @@
-# Running & Packaging FATEFORGE for Android and iOS
+# Running & Packaging LongLast for Android and iOS
 
 ## Option 1: Instant Offline App (PWA — Zero Store Required)
 Serve `/scratch/fateforge/` over HTTPS (e.g., GitHub Pages, Netlify, or Cloudflare Pages):

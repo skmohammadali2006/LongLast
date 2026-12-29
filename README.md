@@ -1,4 +1,4 @@
-# FATEFORGE
+# LongLast
 
 > **Forge an army. Manipulate fate. Survive the impossible.**
 

@@ -1,4 +1,4 @@
--- FATEFORGE LÖVE2D — Full 4x10-Node Branching Arena World Maps
+-- LongLast LÖVE2D — Full 4x10-Node Branching Arena World Maps
 local M = {}
 
 M.ARENA_ORDER = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom" }

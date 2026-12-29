@@ -1,10 +1,11 @@
--- FATEFORGE LÖVE2D — Studio HD Asset Loader (Cover Art, 4 Biome Arenas & Chroma-Keyed Character Sprites) + CoverFx
+-- LongLast LÖVE2D — Studio HD Asset Loader (Cover Art, Official Crest Logo, 4 Biome Arenas & Chroma-Keyed Sprites) + CoverFx
 local M = {}
 
 local bg_cache = {}
 local raw_sprite_cache = {}
 local cover_img = nil
 local splash_img = nil
+local logo_img = nil
 local initialized = false
 
 local BG_FILES = {
@@ -143,15 +144,78 @@ function M.get_heading_font()
   return heading_font
 end
 
--- Anime + Slotbound Hybrid LongLast wordmark:
---   L (1.38x PirataOne)  ONG (0.96x ReggaeOne)  L (1.72x PirataOne tallest!)  AS (0.96x ReggaeOne)  T (1.38x PirataOne)
---   Yellow-Orange mixed vertical gradient with crisp dark outline & warm pulsing glow!
+local function has_love_gfx()
+  return type(love) == "table" and love.graphics ~= nil and love.image ~= nil and love.filesystem ~= nil
+end
+
+local function load_image_safe(path)
+  if not has_love_gfx() then return nil end
+  if not love.filesystem.getInfo or not love.filesystem.getInfo(path) then return nil end
+  local ok, img = pcall(love.graphics.newImage, path)
+  if not ok or not img then return nil end
+  img:setFilter("linear", "linear")
+  return img
+end
+
+local function load_black_keyed_logo(path)
+  if not has_love_gfx() then return nil end
+  if love.filesystem and love.filesystem.getInfo and not love.filesystem.getInfo(path) then return nil end
+  if not (love.image and love.image.newImageData) then return load_image_safe(path) end
+  local ok, data = pcall(love.image.newImageData, path)
+  if not ok or not data then return load_image_safe(path) end
+  local w, h = data:getDimensions()
+  -- Flood-fill ONLY exterior pure-black background (connected to the 4 outer borders)
+  local visited = {}
+  local queue = {}
+  local qh, qt = 1, 0
+  local function push_if_bg(px, py)
+    local idx = py * w + px + 1
+    if visited[idx] then return end
+    local r, g, b = data:getPixel(px, py)
+    if r <= 0.11 and g <= 0.11 and b <= 0.11 then
+      visited[idx] = true
+      qt = qt + 1
+      queue[qt] = idx - 1
+    end
+  end
+  for x = 0, w - 1 do push_if_bg(x, 0); push_if_bg(x, h - 1) end
+  for y = 0, h - 1 do push_if_bg(0, y); push_if_bg(w - 1, y) end
+  while qh <= qt do
+    local cur = queue[qh]; qh = qh + 1
+    local cy = math.floor(cur / w)
+    local cx = cur - cy * w
+    local r, g, b = data:getPixel(cx, cy)
+    data:setPixel(cx, cy, r, g, b, 0)
+    if cx > 0     then push_if_bg(cx - 1, cy) end
+    if cx < w - 1 then push_if_bg(cx + 1, cy) end
+    if cy > 0     then push_if_bg(cx, cy - 1) end
+    if cy < h - 1 then push_if_bg(cx, cy + 1) end
+  end
+  local ok2, img = pcall(love.graphics.newImage, data)
+  if not ok2 or not img then return nil end
+  img:setFilter("linear", "linear")
+  return img
+end
+
+-- Official LongLast Crest Logo (image-first on Splash & Title with gentle breathing pulse!)
 function M.draw_longlast_logo(x, y, w, time, style)
-  ensure_fonts()
   local is_splash = (style == "splash" or style == true)
+  local cx = x + w / 2
+  if not logo_img then logo_img = load_black_keyed_logo("assets/logo_longlast.jpg") end
+  if logo_img and has_love_gfx() then
+    local iw, ih = logo_img:getDimensions()
+    local pulse = 1.0 + 0.014 * math.sin((time or 0) * 2.2)
+    local target_h = is_splash and 300 or 268
+    local sc = (target_h / math.max(1, ih)) * pulse
+    local dw = iw * sc
+    local draw_y = is_splash and (y - 36) or (y - 18)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(logo_img, cx - dw / 2, draw_y, 0, sc, sc)
+    return
+  end
+  ensure_fonts()
   local prev = love.graphics.getFont and love.graphics.getFont() or nil
   local pulse = 0.72 + 0.28 * math.sin((time or 0) * 3.0)
-  local cx = x + w / 2
 
   local segs = {
     { text = "L",   font = logo_fonts.flank  },
@@ -245,7 +309,6 @@ function M.draw_longlast_logo(x, y, w, time, style)
 
   if prev and love.graphics.setFont then love.graphics.setFont(prev) end
 end
-M.draw_fateforce_logo = M.draw_longlast_logo
 
 -- Crisp vector Settings gear icon (used on Title & HUD — icon only, no "Settings" text!)
 function M.draw_gear_icon(cx, cy, r, col)
@@ -276,19 +339,6 @@ M.AVATAR_FILES = {
   sunweaver  = "assets/sunweaver.jpg",
   warg       = "assets/warg.jpg",
 }
-
-local function has_love_gfx()
-  return type(love) == "table" and love.graphics ~= nil and love.image ~= nil and love.filesystem ~= nil
-end
-
-local function load_image_safe(path)
-  if not has_love_gfx() then return nil end
-  if not love.filesystem.getInfo or not love.filesystem.getInfo(path) then return nil end
-  local ok, img = pcall(love.graphics.newImage, path)
-  if not ok or not img then return nil end
-  img:setFilter("linear", "linear")
-  return img
-end
 
 -- Exact magenta chroma-key + purple JPEG bleed defringe + tight bounding-box quad crop
 local function load_chroma_sprite(path)
@@ -358,6 +408,7 @@ function M.init_fast()
   if has_love_gfx() then
     if not splash_img then splash_img = load_image_safe("assets/splash_cover.jpg") end
     if not cover_img then cover_img = load_image_safe("assets/cover_art.jpg") end
+    if not logo_img then logo_img = load_black_keyed_logo("assets/logo_longlast.jpg") end
   end
   ensure_queue()
 end

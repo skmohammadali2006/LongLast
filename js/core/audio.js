@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Multi-Track Dynamic Music & Rich Action SFX Engine.
+ * LongLast — Multi-Track Dynamic Music & Rich Action SFX Engine.
  * Supports 4 distinct layered music tracks (menu, prep, combat, boss) that switch
  * automatically by game state, 22 distinct synthesized SFX, and a PCM WAV fallback
  * so audio is reliably audible on Android WebView, iOS Safari, and desktop!

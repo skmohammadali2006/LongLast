@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Custom Hero Forge Studio (Offline-First Persistent Character Creator).
+ * LongLast — Custom Hero Forge Studio (Offline-First Persistent Character Creator).
  * Lets players design, customize, color, name, allocate balanced stat points, save,
  * and deploy their own original champions directly into battle!
  */

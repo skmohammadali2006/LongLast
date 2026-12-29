@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Data-driven content definitions (clean-room, 100% original).
+ * LongLast — Data-driven content definitions (clean-room, 100% original).
  * SchemaVersion: 1
  * All IDs, stats, weights, and effects are validated by registry.js at startup.
  */

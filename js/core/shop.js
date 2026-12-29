@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Between-Wave Forge Shop & Deferrable Contracts.
+ * LongLast — Between-Wave Forge Shop & Deferrable Contracts.
  */
 import { CORES, RELICS, EQUIPMENT, UNITS } from '../data/content.js';
 

@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Hand-authored original pixel-art sprite matrices & cache.
+ * LongLast — Hand-authored original pixel-art sprite matrices & cache.
  * Every sprite uses warm dark outlines, layered shading, and rim highlights.
  * Rendered crisply with imageSmoothingEnabled = false.
  */

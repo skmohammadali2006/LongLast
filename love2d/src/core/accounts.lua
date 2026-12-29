@@ -1,4 +1,4 @@
--- FATEFORGE LÖVE2D — Offline-First Account, Profile, Store & Persistent Battle Reports Manager
+-- LongLast LÖVE2D — Offline-First Account, Profile, Store & Persistent Battle Reports Manager
 local json = require("src.core.json")
 local store_cat = require("src.data.store_catalog")
 

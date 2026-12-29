@@ -1,4 +1,4 @@
--- FATEFORGE LÖVE2D — Store Catalog (8 Heroes, 6 Paid Emotes, 8 Dual-Color Adaptive Themes)
+-- LongLast LÖVE2D — Store Catalog (8 Heroes, 6 Paid Emotes, 8 Dual-Color Adaptive Themes)
 local M = {}
 
 M.ITEMS = {

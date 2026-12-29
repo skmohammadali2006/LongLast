@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Hanging Plum-Wood & Cream-Parchment 3x3 Slot Cabinet Canvas.
+ * LongLast — Hanging Plum-Wood & Cream-Parchment 3x3 Slot Cabinet Canvas.
  * Original clean-room crest (Forged Gear Crown), 3 cream vertical reel strips,
  * steel/ruby pull lever, 3 integrated column nudge arrows beneath the reels,
  * and golden win flash!

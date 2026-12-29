@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Economy Manager (Gold, Rerolls, Shards, Wild Tokens, Overclock Debt).
+ * LongLast — Economy Manager (Gold, Rerolls, Shards, Wild Tokens, Overclock Debt).
  */
 import { COMMANDER } from '../data/content.js';
 

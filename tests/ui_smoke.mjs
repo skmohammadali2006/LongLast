@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — End-to-End Headless UI Click-Through Smoke Test.
+ * LongLast — End-to-End Headless UI Click-Through Smoke Test.
  * Catches runtime crashes across every button & game path in js/ui/app.js!
  * Run: node tests/ui_smoke.mjs
  */

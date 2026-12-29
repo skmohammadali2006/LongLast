@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Automated Unit & Integration Test Suite (Node.js).
+ * LongLast — Automated Unit & Integration Test Suite (Node.js).
  * Run: node tests/run_tests.mjs
  */
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ function test(name, fn) {
   console.log(`  ✓ ${name}`);
 }
 
-console.log('FATEFORGE Automated Test Suite\n------------------------------');
+console.log('LongLast Automated Test Suite\n------------------------------');
 
 test('Content registry validates cleanly with zero errors', () => {
   const res = validateContent();

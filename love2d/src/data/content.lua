@@ -1,4 +1,4 @@
--- FATEFORGE Data: Biomes(4), Commanders(6), Units(10), Evolutions(20), Enemies(8), Bosses(5)
+-- LongLast Data: Biomes(4), Commanders(6), Units(10), Evolutions(20), Enemies(8), Bosses(5)
 local M = {}
 
 -- Brief §9.4 Environmental Biomes with REAL combat effects

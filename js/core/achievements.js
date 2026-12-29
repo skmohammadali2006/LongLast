@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Persistent Achievements System.
+ * LongLast — Persistent Achievements System.
  */
 export const ACHIEVEMENTS = [
   { id: 'first_win', name: 'First Blood', desc: 'Clear any wave.', check: (ctx) => ctx.bestWave >= 1 },

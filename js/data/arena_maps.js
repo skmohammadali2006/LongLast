@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Full 10-Node Branching World Maps & Encounter Generator for ALL 4 Arenas.
+ * LongLast — Full 10-Node Branching World Maps & Encounter Generator for ALL 4 Arenas.
  * Every arena guarantees its own biome theme, exact Boss, curved SVG routes,
  * crisp inline SVG node icons, short mobile-safe labels, and real working rewards.
  */

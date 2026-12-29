@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Deterministic Fixed-Timestep Combat Engine.
+ * LongLast — Deterministic Fixed-Timestep Combat Engine.
  * Grid: 5 columns (0..4) x 3 rows (0..2).
  *   Cols 0..2 = Player deployment side (Back / Mid / Front)
  *   Cols 3..4 = Enemy approach side

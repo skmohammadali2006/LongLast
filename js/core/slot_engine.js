@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Slot Engine (Weighted 3x3 machine with player agency).
+ * LongLast — Slot Engine (Weighted 3x3 machine with player agency).
  * Supports: Symbol Lock (up to 2 cells), Column Reroll, Overclock,
  * Fortune Charge (transparent bonus spin), Wild Conversion, and Probability Lens.
  */

@@ -1,4 +1,4 @@
--- FATEFORGE LÖVE2D — Custom Hero Forge Creator (Persistent Save / Edit / Delete / Deploy)
+-- LongLast LÖVE2D — Custom Hero Forge Creator (Persistent Save / Edit / Delete / Deploy)
 local units_mod = require("src.core.units")
 local json = require("src.core.json")
 

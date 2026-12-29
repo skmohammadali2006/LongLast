@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Original crisp SVG emblems for symbols, units, enemies & boss.
+ * LongLast — Original crisp SVG emblems for symbols, units, enemies & boss.
  */
 
 export function symbolIcon(id, size = 32) {

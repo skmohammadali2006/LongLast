@@ -1,4 +1,4 @@
-# FATEFORGE — LÖVE2D (Lua 5.1 / LuaJIT) Edition
+# LongLast — LÖVE2D (Lua 5.1 / LuaJIT) Edition
 
 Original clean-room single-player roguelite 3×3 slot-based tactical auto-battler defense game written in **Lua / LÖVE2D 11.5**.
 

@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Battle Emote Catalog & Crisp Vector-Badge Renderer.
+ * LongLast — Battle Emote Catalog & Crisp Vector-Badge Renderer.
  * Uses clean inline SVG icons with bold outlines (zero broken emoji tofu on older Android WebViews).
  * 4 Free Starters + 6 Purchasable Emotes (earned Embers — zero real money).
  */

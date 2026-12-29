@@ -1,4 +1,4 @@
--- FATEFORGE Data: Symbols, Paylines, Cores(10), Relics(12), Equipment(10), Traits(6), Imprints(8), Elements(3)
+-- LongLast Data: Symbols, Paylines, Cores(10), Relics(12), Equipment(10), Traits(6), Imprints(8), Elements(3)
 local M = {}
 
 -- 8 paylines across 1-indexed 3x3 grid:

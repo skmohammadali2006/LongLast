@@ -1,10 +1,10 @@
 /**
- * FATEFORGE — Seeded RNG Service with independent split streams.
+ * LongLast — Seeded RNG Service with independent split streams.
  * Algorithm: Mulberry32 (fast, deterministic, well-distributed for games).
  */
 
 export function hashSeed(input) {
-  const str = String(input ?? 'FATEFORGE');
+  const str = String(input ?? 'LONGLAST');
   let h = 2166136261 >>> 0;
   for (let i = 0; i < str.length; i++) {
     h ^= str.charCodeAt(i);

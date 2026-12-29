@@ -58,9 +58,12 @@ jobs:
               os.makedirs(os.path.dirname(path), exist_ok=True)
               im.resize((sz, sz), Image.LANCZOS).save(path, "PNG")
               print(f"Generated {path} ({sz}x{sz})")
+          for pwa_path, sz in [("icons/icon-192.png", 192), ("icons/icon-512.png", 512)]:
+              im.resize((sz, sz), Image.LANCZOS).save(pwa_path, "PNG")
+              print(f"Generated {pwa_path} ({sz}x{sz})")
           PY
 
-      - name: Run FATEFORGE Lua unit & mock smoke tests
+      - name: Run LongLast Lua unit & mock smoke tests
         working-directory: love2d
         run: |
           lua5.1 tests/run_tests.lua

@@ -1,5 +1,5 @@
 /**
- * FATEFORGE — Branching World Map, Unit Bonding & Fate Debt Pacts.
+ * LongLast — Branching World Map, Unit Bonding & Fate Debt Pacts.
  */
 import { BONDS, RIVALS } from '../data/content.js';
 
