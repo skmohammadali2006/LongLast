@@ -526,14 +526,7 @@ function M.draw_cover_fx(time, x, y, w, h)
     end
   end
   love.graphics.setBlendMode("add")
-  -- 1. Diagonal golden sunbeams sweeping upper-right sky
-  for i = 0, 2 do
-    local sway = math.sin(time * 0.55 + i * 1.9) * w * 0.03
-    local a = 0.055 + 0.025 * math.sin(time * 0.8 + i * 2.1)
-    local bx = x + w * (0.58 + i * 0.14) + sway
-    love.graphics.setColor(1.0, 0.88, 0.55, a)
-    love.graphics.polygon("fill", bx - 28, y, bx + 42, y, bx - w * 0.16, y + h * 0.84, bx - w * 0.34, y + h * 0.84)
-  end
+  -- 1. Subtle ambient hero motes only (no full-screen sweeping sky beams!)
   -- 2. Lionheart Paladin golden shield breath gleam (left hero)
   local sx, sy = x + w * 0.21, y + h * 0.58 + math.sin(time * 1.7) * 2
   local sp = 0.55 + 0.45 * math.sin(time * 2.4)

@@ -20,6 +20,24 @@ export const AVATAR_CHOICES = [
   { id: 'warg',       label: 'Warglord',  img: 'assets/warg.jpg' },
 ];
 
+export const FRAME_COLORS = [
+  { id: 1, name: 'Gold',    hex: '#e6b847' },
+  { id: 2, name: 'Cyan',    hex: '#38ccfa' },
+  { id: 3, name: 'Crimson', hex: '#f0525c' },
+  { id: 4, name: 'Emerald', hex: '#4ddb80' },
+  { id: 5, name: 'Violet',  hex: '#bd7afa' },
+  { id: 6, name: 'Silver',  hex: '#d1dbe8' },
+];
+
+export const TITLE_BADGES = [
+  'Forge Knight',
+  'Slot Master',
+  'Boss Slayer',
+  'Arcane Ace',
+  'Mythic Hunter',
+  'Arena Legend',
+];
+
 export const DEFAULT_PREFS = {
   defaultSpeed: 1,
   screenShake: true,
@@ -103,6 +121,8 @@ function defaultAccount(username, isGuest = false) {
     passHash: '',
     createdAt: new Date().toISOString().slice(0, 10),
     avatar: 'vanguard',
+    frameColor: 1,
+    titleBadge: 'Forge Knight',
     bio: 'Forge Challenger',
     activeCustomHeroId: null,
     prefs: { ...DEFAULT_PREFS },
@@ -200,6 +220,12 @@ export function updateAccountProfile(account, patch = {}, customStore = null) {
   if (!account) return { ok: false, reason: 'No active account.' };
   if (typeof patch.avatar === 'string' && AVATAR_CHOICES.some((a) => a.id === patch.avatar)) {
     account.avatar = patch.avatar;
+  }
+  if (typeof patch.frameColor === 'number' && patch.frameColor >= 1 && patch.frameColor <= FRAME_COLORS.length) {
+    account.frameColor = Math.round(patch.frameColor);
+  }
+  if (typeof patch.titleBadge === 'string' && TITLE_BADGES.includes(patch.titleBadge)) {
+    account.titleBadge = patch.titleBadge;
   }
   if (typeof patch.bio === 'string') {
     account.bio = patch.bio.trim().slice(0, 48);

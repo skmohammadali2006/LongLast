@@ -980,26 +980,25 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "settings" then
     local st = audio.get_state()
     local muted = audio.is_muted()
-    love.graphics.printf("SETTINGS, PROFILE & AUDIO", mx, my + 14, mw, "center")
-    love.graphics.setColor(P.ink)
-    love.graphics.print("Player: " .. ((ctx.meta.profile and ctx.meta.profile.username) or "Forgemaster"), mx + 80, my + 40)
-    ui_w.button(ctx.ui, "set_all", mx + 80, my + 62, 480, 32, muted and "TURN ALL AUDIO ON" or "TURN ALL AUDIO OFF (HARD MUTE)", { style = muted and "gold" or "crimson", onClick = function() audio.set_all_enabled(muted); ctx.meta.settings.sfxEnabled = audio.get_state().sfxEnabled; ctx.meta.settings.musicEnabled = audio.get_state().musicEnabled; save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_sfx", mx + 80, my + 102, 220, 34, "SFX: " .. (st.sfxEnabled and "ON" or "OFF"), { active = st.sfxEnabled, style = "parch", onClick = function() ctx.meta.settings.sfxEnabled = audio.toggle_sfx(); save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_mus", mx + 340, my + 102, 220, 34, "Music: " .. (st.musicEnabled and "ON" or "OFF"), { active = st.musicEnabled, style = "parch", onClick = function() ctx.meta.settings.musicEnabled = audio.toggle_music(); save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_vd", mx + 80, my + 144, 140, 30, "Vol -", { style = "parch", onClick = function() audio.set_master(st.masterVol - 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
-    love.graphics.setColor(P.ink); love.graphics.printf("Master: " .. math.floor(st.masterVol * 100 + 0.5) .. "%", mx + 220, my + 151, 200, "center")
-    ui_w.button(ctx.ui, "set_vu", mx + 420, my + 144, 140, 30, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
-    ui_w.button(ctx.ui, "set_shk", mx + 80, my + 184, 220, 32, "Shake: " .. (ctx.meta.settings.shakeEnabled ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.shakeEnabled = not ctx.meta.settings.shakeEnabled; save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_pop", mx + 340, my + 184, 220, 32, "Popups: " .. (ctx.meta.settings.showPopups ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.showPopups = (ctx.meta.settings.showPopups == false); save.save_meta(ctx.meta) end })
-    ui_w.button(ctx.ui, "set_tst", mx + 80, my + 224, 220, 32, "Test SFX Chime", { style = "gold", onClick = function() audio.play("jackpot"); notify("Played chime!") end })
-    ui_w.button(ctx.ui, "set_fs",  mx + 340, my + 224, 220, 32, "Fullscreen", { style = "sky", onClick = function() local fs = love.window.getFullscreen(); love.window.setFullscreen(not fs) end })
+    draw_modal_title("SETTINGS", mx, my + 10, mw)
+    ui_w.button(ctx.ui, "set_all", mx + 80, my + 48, 480, 32, muted and "TURN ALL AUDIO ON" or "TURN ALL AUDIO OFF (HARD MUTE)", { style = muted and "gold" or "crimson", onClick = function() audio.set_all_enabled(muted); ctx.meta.settings.sfxEnabled = audio.get_state().sfxEnabled; ctx.meta.settings.musicEnabled = audio.get_state().musicEnabled; save.save_meta(ctx.meta) end })
+    ui_w.button(ctx.ui, "set_sfx", mx + 80, my + 88, 220, 32, "SFX: " .. (st.sfxEnabled and "ON" or "OFF"), { active = st.sfxEnabled, style = "parch", onClick = function() ctx.meta.settings.sfxEnabled = audio.toggle_sfx(); save.save_meta(ctx.meta) end })
+    ui_w.button(ctx.ui, "set_mus", mx + 340, my + 88, 220, 32, "Music: " .. (st.musicEnabled and "ON" or "OFF"), { active = st.musicEnabled, style = "parch", onClick = function() ctx.meta.settings.musicEnabled = audio.toggle_music(); save.save_meta(ctx.meta) end })
+    ui_w.button(ctx.ui, "set_vd", mx + 80, my + 128, 140, 28, "Vol -", { style = "parch", onClick = function() audio.set_master(st.masterVol - 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
+    love.graphics.setColor(P.ink); love.graphics.printf("Master: " .. math.floor(st.masterVol * 100 + 0.5) .. "%", mx + 220, my + 135, 200, "center")
+    ui_w.button(ctx.ui, "set_vu", mx + 420, my + 128, 140, 28, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
+    ui_w.button(ctx.ui, "set_shk", mx + 80, my + 166, 220, 30, "Shake: " .. (ctx.meta.settings.shakeEnabled ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.shakeEnabled = not ctx.meta.settings.shakeEnabled; save.save_meta(ctx.meta) end })
+    ui_w.button(ctx.ui, "set_pop", mx + 340, my + 166, 220, 30, "Popups: " .. (ctx.meta.settings.showPopups ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.showPopups = (ctx.meta.settings.showPopups == false); save.save_meta(ctx.meta) end })
+    ui_w.button(ctx.ui, "set_spd", mx + 80, my + 204, 220, 30, "Default Speed: " .. tostring(ctx.meta.settings.defaultSpeed or 1) .. "x", { style = "parch", onClick = function() local ns = ((ctx.meta.settings.defaultSpeed or 1) % 3) + 1; ctx.meta.settings.defaultSpeed = ns; ctx.speed = ns; save.save_meta(ctx.meta) end })
+    ui_w.button(ctx.ui, "set_tst", mx + 340, my + 204, 220, 30, "Test SFX Chime", { style = "gold", onClick = function() audio.play("jackpot"); notify("Played chime!") end })
+    ui_w.button(ctx.ui, "set_lg",  mx + 80, my + 244, 220, 30, "About / Legal / Report", { style = "sky", onClick = function() ctx.legalTab = "about"; ctx.modal = { type = "legal" } end })
     if ctx.confirmReset then
-      ui_w.button(ctx.ui, "set_rst_y", mx + 80, my + 266, 220, 30, "CONFIRM CLEAR SLOT " .. ctx.menuSlot, { style = "crimson", onClick = function() save.clear_run(ctx.menuSlot); ctx.confirmReset = false; notify("Cleared Save Slot " .. ctx.menuSlot) end })
-      ui_w.button(ctx.ui, "set_rst_n", mx + 340, my + 266, 220, 30, "Cancel", { style = "parch", onClick = function() ctx.confirmReset = false end })
+      ui_w.button(ctx.ui, "set_rst_y", mx + 340, my + 244, 146, 30, "CONFIRM RESET", { style = "crimson", onClick = function() save.clear_run(ctx.menuSlot); ctx.confirmReset = false; notify("Cleared Save Slot " .. ctx.menuSlot) end })
+      ui_w.button(ctx.ui, "set_rst_n", mx + 492, my + 244, 68, 30, "No", { style = "parch", onClick = function() ctx.confirmReset = false end })
     else
-      ui_w.button(ctx.ui, "set_rst", mx + 80, my + 266, 220, 30, "Clear Save Slot " .. ctx.menuSlot, { style = "crimson", onClick = function() ctx.confirmReset = true end })
+      ui_w.button(ctx.ui, "set_rst", mx + 340, my + 244, 220, 30, "Clear Save Slot " .. ctx.menuSlot, { style = "crimson", onClick = function() ctx.confirmReset = true end })
     end
-    ui_w.button(ctx.ui, "set_rep", mx + 340, my + 266, 220, 30, "Battle Reports", { style = "sky", onClick = function() ctx.reportsTab = "history"; ctx.modal = { type = "stats" } end })
+    ui_w.button(ctx.ui, "set_fs", mx + 80, my + 284, 480, 28, "Toggle Fullscreen", { style = "parch", onClick = function() local fs = love.window.getFullscreen(); love.window.setFullscreen(not fs) end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.confirmReset = false; ctx.modal = nil; ctx.paused = false end })
 
   elseif m.type == "pause" then
@@ -1069,87 +1068,150 @@ local function draw_modal(fx, fy, fw, fh)
 
   elseif m.type == "account" then
     local acc = ctx.account or accounts.get_active()
-    draw_modal_title("ACCOUNT & SETTINGS", mx, my + 8, mw)
-    local atabs = { { "profile", "Profile" }, { "heroes", "Heroes" }, { "reports", "Reports" }, { "settings", "Settings" } }
-    for i, t in ipairs(atabs) do
-      ui_w.button(ctx.ui, "atab_" .. t[1], mx + 24 + (i - 1) * 148, my + 38, 140, 26, t[2], { active = ctx.accTab == t[1], style = "parch", onClick = function() ctx.accTab = t[1]; set_text_focus(nil); audio.play("click") end })
+    if ctx.accTab == "settings" then ctx.accTab = "hub" end
+    draw_modal_title("ACCOUNT  ·  " .. (acc.isGuest and "GUEST" or string.upper(acc.username)), mx, my + 8, mw)
+    local atabs = { { "hub", "Hub" }, { "profile", "Profile" }, { "heroes", "Heroes" }, { "reports", "Reports" }, { "switch", "Accounts" } }
+    for idx, t in ipairs(atabs) do
+      ui_w.button(ctx.ui, "atab_" .. t[1], mx + 24 + (idx - 1) * 119, my + 36, 113, 26, t[2], { active = ctx.accTab == t[1], style = "parch", onClick = function() ctx.accTab = t[1]; set_text_focus(nil); audio.play("click") end })
     end
-    if ctx.accTab == "profile" then
-      -- HD Chroma-Keyed Avatar Portrait matching HTML Account modal!
+    local frame_cols = {
+      { 0.90, 0.72, 0.28 }, { 0.22, 0.80, 0.98 }, { 0.94, 0.32, 0.36 },
+      { 0.30, 0.86, 0.50 }, { 0.74, 0.48, 0.98 }, { 0.82, 0.86, 0.92 },
+    }
+    local fcol = frame_cols[acc.frameColor or 1] or frame_cols[1]
+    local titles = { "Forge Knight", "Slot Master", "Boss Slayer", "Arcane Ace", "Mythic Hunter", "Arena Legend" }
+
+    if ctx.accTab == "hub" or not ctx.accTab then
+      ctx.accTab = "hub"
+      local saved_r = save.load_battle_reports()
+      local wins_r = 0
+      for _, r in ipairs(saved_r) do if r.outcome == "win" then wins_r = wins_r + 1 end end
+      local wr = (#saved_r > 0) and math.floor((wins_r / #saved_r) * 100 + 0.5) or 0
+      ui_w.rect_bevel(mx + 24, my + 70, mw - 48, 70, { 0.08, 0.11, 0.18, 1 }, fcol, P.plumDark, fcol)
+      ui_w.rect_bevel(mx + 34, my + 79, 52, 52, { 0.05, 0.07, 0.12, 1 }, fcol, P.plumDark, fcol)
       local av_sp = hd.get_avatar(acc.avatar)
-      ui_w.rect_bevel(mx + 24, my + 72, 48, 48, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.plumDark)
       if av_sp then
-        local s_fit = 42 / math.max(av_sp.w, av_sp.h)
+        local af = 46 / math.max(av_sp.w, av_sp.h)
         love.graphics.setColor(1, 1, 1)
-        love.graphics.draw(av_sp.img, av_sp.quad, mx + 48 - av_sp.w * s_fit / 2, my + 96 - av_sp.h * s_fit / 2, 0, s_fit, s_fit)
+        love.graphics.draw(av_sp.img, av_sp.quad, mx + 60 - av_sp.w * af / 2, my + 105 - av_sp.h * af / 2, 0, af, af)
+      end
+      love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.print(acc.username .. "   [" .. (acc.titleBadge or "Forge Knight") .. "]", mx + 98, my + 82)
+      love.graphics.setColor(fcol); love.graphics.print("Lv." .. (acc.level or 1) .. "   ·   " .. (ctx.meta.embers or 0) .. " Embers   ·   " .. (acc.bio or "Forge Challenger"), mx + 98, my + 102)
+      love.graphics.setColor(0.76, 0.84, 0.94); love.graphics.print("Best W" .. (ctx.meta.bestWave or 0) .. "   ·   Wins " .. (ctx.meta.wins or 0) .. "   ·   Battles " .. #saved_r .. "   ·   Win Rate " .. wr .. "%", mx + 98, my + 120)
+
+      local cards = {
+        { id = "meta_tree",  title = "SKILL TREE",  sub = "Unlock 12 permanent perks",    col = { 0.96, 0.81, 0.37 } },
+        { id = "hero_forge", title = "HERO FORGE",  sub = "Create & save custom heroes",  col = { 0.32, 0.78, 0.98 } },
+        { id = "codex",      title = "COLLECTION",  sub = "Units, bosses, cores & book",  col = { 0.34, 0.88, 0.54 } },
+        { id = "store",      title = "STORE",       sub = "Heroes, emotes & 8 themes",    col = { 0.96, 0.56, 0.24 } },
+      }
+      for idx, c in ipairs(cards) do
+        local cx_c = mx + 24 + ((idx - 1) % 2) * 300
+        local cy_c = my + 154 + math.floor((idx - 1) / 2) * 86
+        ui_w.rect_bevel(cx_c, cy_c, 290, 74, { 0.10, 0.14, 0.23, 1 }, c.col, P.plumDark, c.col)
+        love.graphics.setColor(c.col); love.graphics.print(c.title, cx_c + 16, cy_c + 16)
+        love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print(c.sub, cx_c + 16, cy_c + 40)
+        ui_w.button(ctx.ui, "hub_" .. c.id, cx_c + 206, cy_c + 21, 72, 32, "OPEN", { style = "gold", onClick = function() ctx.modal = { type = c.id }; audio.play("click") end })
+      end
+
+    elseif ctx.accTab == "profile" then
+      ui_w.rect_bevel(mx + 24, my + 70, 56, 56, { 0.06, 0.08, 0.14, 1 }, fcol, P.plumDark, fcol)
+      local av_sp = hd.get_avatar(acc.avatar)
+      if av_sp then
+        local af = 50 / math.max(av_sp.w, av_sp.h)
+        love.graphics.setColor(1, 1, 1)
+        love.graphics.draw(av_sp.img, av_sp.quad, mx + 52 - av_sp.w * af / 2, my + 98 - av_sp.h * af / 2, 0, af, af)
       end
       love.graphics.setColor(P.ink)
-      love.graphics.print(acc.username .. "   Lv." .. (acc.level or 1) .. "   Embers: " .. (acc.embers or 0), mx + 82, my + 76)
-      love.graphics.setColor(P.inkSoft)
-      love.graphics.print((acc.bio or "Forge Challenger"), mx + 82, my + 96)
-      love.graphics.setColor(P.ink)
-      love.graphics.print("Change Username:", mx + 24, my + 128)
-      ui_w.button(ctx.ui, "in_ren", mx + 148, my + 124, 240, 26, (ctx.inputs.rename or "") .. (ctx.textFocus == "rename" and "_" or ""), { active = ctx.textFocus == "rename", style = "parch", onClick = function() set_text_focus("rename") end })
-      ui_w.button(ctx.ui, "btn_ren", mx + 394, my + 124, 110, 26, "Save Name", { style = "gold", onClick = function()
+      love.graphics.print(acc.username .. "   [" .. (acc.titleBadge or "Forge Knight") .. "]   Lv." .. (acc.level or 1), mx + 92, my + 74)
+      love.graphics.setColor(P.inkSoft); love.graphics.print("Bio: " .. (acc.bio or "Forge Challenger") .. "   ·   Embers: " .. (ctx.meta.embers or 0), mx + 92, my + 92)
+      local xp_need = 100 + math.max(0, (acc.level or 1) - 1) * 60
+      local xp_pct = math.min(1, (acc.xp or 0) / math.max(1, xp_need))
+      ui_w.rect_bevel(mx + 92, my + 110, 420, 12, { 0.10, 0.12, 0.18, 1 }, P.plumDark, P.plumDark, P.plumDark)
+      love.graphics.setColor(0.32, 0.78, 0.96); love.graphics.rectangle("fill", mx + 93, my + 111, 418 * xp_pct, 10)
+
+      love.graphics.setColor(P.ink); love.graphics.print("Avatar:", mx + 24, my + 144)
+      local avs = { "vanguard", "ironclad", "skirmisher", "arcanist", "sunweaver", "warg" }
+      for idx, av in ipairs(avs) do
+        local ax, ay = mx + 90 + (idx - 1) * 56, my + 132
+        local act = (acc.avatar == av)
+        ui_w.rect_bevel(ax, ay, 46, 40, { 0.08, 0.11, 0.18, 1 }, act and fcol or P.plumDark, P.plumDark, act and fcol or P.plumDark)
+        local asp = hd.get_avatar(av)
+        if asp then
+          local af = 34 / math.max(asp.w, asp.h)
+          love.graphics.setColor(1, 1, 1)
+          love.graphics.draw(asp.img, asp.quad, ax + 23 - asp.w * af / 2, ay + 20 - asp.h * af / 2, 0, af, af)
+        end
+        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 40, function() acc.avatar = av; accounts.save(acc); audio.play("click") end)
+      end
+
+      love.graphics.setColor(P.ink); love.graphics.print("Frame:", mx + 24, my + 186)
+      for idx, col in ipairs(frame_cols) do
+        local fx_c, fy_c = mx + 90 + (idx - 1) * 44, my + 180
+        love.graphics.setColor(col); love.graphics.rectangle("fill", fx_c, fy_c, 34, 22)
+        love.graphics.setColor((acc.frameColor or 1) == idx and { 1, 1, 1 } or P.plumDark)
+        love.graphics.setLineWidth((acc.frameColor or 1) == idx and 3 or 1); love.graphics.rectangle("line", fx_c, fy_c, 34, 22)
+        ui_w.hitbox(ctx.ui, "fc_" .. idx, fx_c, fy_c, 34, 22, function() acc.frameColor = idx; accounts.save(acc); audio.play("click") end)
+      end
+
+      love.graphics.setColor(P.ink); love.graphics.print("Badge:", mx + 24, my + 216)
+      for idx, tt in ipairs(titles) do
+        ui_w.button(ctx.ui, "tb_" .. idx, mx + 90 + ((idx - 1) % 3) * 168, my + 210 + math.floor((idx - 1) / 3) * 26, 160, 22, tt, { active = (acc.titleBadge or "Forge Knight") == tt, style = "parch", onClick = function() acc.titleBadge = tt; accounts.save(acc); audio.play("click") end })
+      end
+
+      love.graphics.setColor(P.ink); love.graphics.print("Name:", mx + 24, my + 276)
+      ui_w.button(ctx.ui, "in_ren", mx + 90, my + 270, 320, 26, (ctx.inputs.rename or "") .. (ctx.textFocus == "rename" and "_" or ""), { active = ctx.textFocus == "rename", style = "parch", onClick = function() set_text_focus("rename") end })
+      ui_w.button(ctx.ui, "btn_ren", mx + 418, my + 270, 108, 26, "Save Name", { style = "gold", onClick = function()
         local ok, res = accounts.rename(acc, ctx.inputs.rename)
         if ok then ctx.account = res; notify("Renamed to " .. res.username); set_text_focus(nil) else notify(res) end
       end })
-      love.graphics.setColor(P.ink); love.graphics.print("Avatar:", mx + 24, my + 170)
-      local avs = { "vanguard", "ironclad", "skirmisher", "arcanist", "sunweaver", "warg" }
-      for i, av in ipairs(avs) do
-        local ax, ay = mx + 86 + (i - 1) * 56, my + 156
-        local act = (acc.avatar == av)
-        ui_w.rect_bevel(ax, ay, 46, 42, { 0.08, 0.11, 0.18, 1 }, act and P.gold or P.plumDark, P.plumDark, act and P.gold or P.plumDark)
-        local asp = hd.get_avatar(av)
-        if asp then
-          local af = 36 / math.max(asp.w, asp.h)
-          love.graphics.setColor(1, 1, 1)
-          love.graphics.draw(asp.img, asp.quad, ax + 23 - asp.w * af / 2, ay + 21 - asp.h * af / 2, 0, af, af)
-        end
-        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 42, function() acc.avatar = av; accounts.save(acc); audio.play("click") end)
-      end
+      love.graphics.setColor(P.ink); love.graphics.print("Bio:", mx + 24, my + 310)
+      ui_w.button(ctx.ui, "in_bio", mx + 90, my + 304, 320, 26, (ctx.inputs.bio or "") .. (ctx.textFocus == "bio" and "_" or ""), { active = ctx.textFocus == "bio", style = "parch", onClick = function() set_text_focus("bio") end })
+      ui_w.button(ctx.ui, "btn_bio", mx + 418, my + 304, 108, 26, "Save Bio", { style = "sky", onClick = function()
+        accounts.update_profile(acc, { bio = ctx.inputs.bio }); set_text_focus(nil); notify("Bio updated!")
+      end })
+
+    elseif ctx.accTab == "switch" then
       local list = accounts.list()
-      if #list > 0 and not acc.isGuest then
-        ui_w.button(ctx.ui, "btn_lo", mx + mw - 108, my + 228, 84, 26, "Guest", { style = "crimson", onClick = function()
+      love.graphics.setColor(P.ink); love.graphics.print("Saved Accounts (" .. #list .. "):", mx + 24, my + 74)
+      for idx = 1, math.min(4, #list) do
+        local sa = list[idx]
+        ui_w.button(ctx.ui, "swa_" .. sa.id, mx + 24 + (idx - 1) * 146, my + 96, 138, 28, sa.username, { active = sa.id == acc.id, style = "sky", onClick = function()
+          local ok, res = accounts.switch(sa.id); if ok then ctx.account = res; ctx.inputs.rename = res.username; notify("Switched: " .. res.username) end
+        end })
+      end
+      if not acc.isGuest then
+        ui_w.button(ctx.ui, "btn_lo", mx + mw - 124, my + 132, 100, 26, "Sign Out", { style = "crimson", onClick = function()
           local _, g = accounts.sign_out(); ctx.account = g; P.apply_theme(store_cat.get_theme(g.equippedTheme)); notify("Signed out to Guest")
         end })
       end
-      love.graphics.setColor(P.ink); love.graphics.print("Saved Accounts (" .. #list .. "):", mx + 24, my + 206)
-      love.graphics.setColor(P.ink); love.graphics.print("Title / Bio:", mx + 24, my + 304)
-      ui_w.button(ctx.ui, "in_bio", mx + 108, my + 298, 280, 26, (ctx.inputs.bio or "") .. (ctx.textFocus == "bio" and "_" or ""), { active = ctx.textFocus == "bio", style = "parch", onClick = function() set_text_focus("bio") end })
-      ui_w.button(ctx.ui, "btn_bio", mx + 394, my + 298, 86, 26, "Save Bio", { style = "sky", onClick = function()
-        accounts.update_profile(acc, { bio = ctx.inputs.bio }); set_text_focus(nil); notify("Bio updated!")
+      love.graphics.setColor(P.ink); love.graphics.print("Create Account / Sign In:", mx + 24, my + 148)
+      ui_w.button(ctx.ui, "in_au", mx + 24, my + 170, 200, 30, (ctx.inputs.authUser ~= "" and ctx.inputs.authUser or "Username") .. (ctx.textFocus == "authUser" and "_" or ""), { active = ctx.textFocus == "authUser", style = "parch", onClick = function() set_text_focus("authUser") end })
+      ui_w.button(ctx.ui, "in_ap", mx + 234, my + 170, 160, 30, (ctx.inputs.authPass ~= "" and string.rep("*", #ctx.inputs.authPass) or "Password") .. (ctx.textFocus == "authPass" and "_" or ""), { active = ctx.textFocus == "authPass", style = "parch", onClick = function() set_text_focus("authPass") end })
+      ui_w.button(ctx.ui, "btn_su", mx + 404, my + 170, 100, 30, "Sign Up", { style = "gold", onClick = function()
+        local ok, res = accounts.sign_up(ctx.inputs.authUser, ctx.inputs.authPass)
+        if ok then ctx.account = res; ctx.inputs.rename = res.username; set_text_focus(nil); notify("Created " .. res.username) else notify(res) end
+      end })
+      ui_w.button(ctx.ui, "btn_si", mx + 510, my + 170, 106, 30, "Sign In", { style = "sky", onClick = function()
+        local ok, res = accounts.sign_in(ctx.inputs.authUser, ctx.inputs.authPass)
+        if ok then ctx.account = res; ctx.inputs.rename = res.username; set_text_focus(nil); notify("Signed in " .. res.username) else notify(res) end
       end })
       if not acc.isGuest then
-        ui_w.button(ctx.ui, "in_pwc", mx + 24, my + 332, 160, 24, (ctx.inputs.pwCur ~= "" and string.rep("*", #ctx.inputs.pwCur) or "Old Pass") .. (ctx.textFocus == "pwCur" and "_" or ""), { active = ctx.textFocus == "pwCur", style = "parch", onClick = function() set_text_focus("pwCur") end })
-        ui_w.button(ctx.ui, "in_pwn", mx + 190, my + 332, 160, 24, (ctx.inputs.pwNew ~= "" and string.rep("*", #ctx.inputs.pwNew) or "New Pass") .. (ctx.textFocus == "pwNew" and "_" or ""), { active = ctx.textFocus == "pwNew", style = "parch", onClick = function() set_text_focus("pwNew") end })
-        ui_w.button(ctx.ui, "btn_pw", mx + 358, my + 332, 122, 24, "Change Pass", { style = "gold", onClick = function()
+        love.graphics.setColor(P.ink); love.graphics.print("Change Password:", mx + 24, my + 220)
+        ui_w.button(ctx.ui, "in_pwc", mx + 24, my + 242, 180, 28, (ctx.inputs.pwCur ~= "" and string.rep("*", #ctx.inputs.pwCur) or "Current Pass") .. (ctx.textFocus == "pwCur" and "_" or ""), { active = ctx.textFocus == "pwCur", style = "parch", onClick = function() set_text_focus("pwCur") end })
+        ui_w.button(ctx.ui, "in_pwn", mx + 214, my + 242, 180, 28, (ctx.inputs.pwNew ~= "" and string.rep("*", #ctx.inputs.pwNew) or "New Pass") .. (ctx.textFocus == "pwNew" and "_" or ""), { active = ctx.textFocus == "pwNew", style = "parch", onClick = function() set_text_focus("pwNew") end })
+        ui_w.button(ctx.ui, "btn_pw", mx + 404, my + 242, 140, 28, "Update Pass", { style = "gold", onClick = function()
           local ok, err = accounts.change_password(acc, ctx.inputs.pwCur, ctx.inputs.pwNew)
           if ok then ctx.inputs.pwCur = ""; ctx.inputs.pwNew = ""; set_text_focus(nil); notify("Password changed!") else notify(err) end
         end })
       end
-      for i = 1, math.min(4, #list) do
-        local sa = list[i]
-        ui_w.button(ctx.ui, "swa_" .. sa.id, mx + 24 + (i - 1) * 145, my + 228, 138, 26, sa.username, { active = sa.id == acc.id, style = "sky", onClick = function()
-          local ok, res = accounts.switch(sa.id); if ok then ctx.account = res; ctx.inputs.rename = res.username; notify("Switched: " .. res.username) end
-        end })
-      end
-      ui_w.button(ctx.ui, "in_au", mx + 24, my + 266, 200, 28, (ctx.inputs.authUser ~= "" and ctx.inputs.authUser or "New User") .. (ctx.textFocus == "authUser" and "_" or ""), { active = ctx.textFocus == "authUser", style = "parch", onClick = function() set_text_focus("authUser") end })
-      ui_w.button(ctx.ui, "in_ap", mx + 234, my + 266, 160, 28, (ctx.inputs.authPass ~= "" and string.rep("*", #ctx.inputs.authPass) or "Password") .. (ctx.textFocus == "authPass" and "_" or ""), { active = ctx.textFocus == "authPass", style = "parch", onClick = function() set_text_focus("authPass") end })
-      ui_w.button(ctx.ui, "btn_su", mx + 404, my + 266, 100, 28, "Sign Up", { style = "gold", onClick = function()
-        local ok, res = accounts.sign_up(ctx.inputs.authUser, ctx.inputs.authPass)
-        if ok then ctx.account = res; ctx.inputs.rename = res.username; set_text_focus(nil); notify("Created " .. res.username) else notify(res) end
-      end })
-      ui_w.button(ctx.ui, "btn_si", mx + 510, my + 266, 98, 28, "Sign In", { style = "sky", onClick = function()
-        local ok, res = accounts.sign_in(ctx.inputs.authUser, ctx.inputs.authPass)
-        if ok then ctx.account = res; ctx.inputs.rename = res.username; set_text_focus(nil); notify("Signed in " .. res.username) else notify(res) end
-      end })
+
     elseif ctx.accTab == "heroes" then
       local chs = custom_heroes.load_all()
       ui_w.button(ctx.ui, "ah_new", mx + 24, my + 74, 150, 28, "+ Create Hero", { style = "gold", onClick = function() ctx.modal = { type = "hero_forge" } end })
-      for i = 1, math.min(5, #chs) do
-        local h = chs[i]
-        local ry = my + 114 + (i - 1) * 34
+      for idx = 1, math.min(5, #chs) do
+        local h = chs[idx]
+        local ry = my + 114 + (idx - 1) * 34
         love.graphics.setColor(P.ink); love.graphics.print(h.name .. " (" .. h.baseId .. " · " .. (h.element ~= "" and h.element or "steel") .. ")", mx + 24, ry + 6)
         ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 26, "Deploy", { style = "sky", onClick = function()
           if ctx.state and ctx.screen == "prep" then
@@ -1159,52 +1221,56 @@ local function draw_modal(fx, fy, fw, fh)
         end })
         ui_w.button(ctx.ui, "ah_del_" .. h.id, mx + mw - 92, ry, 68, 26, "Delete", { style = "crimson", onClick = function() custom_heroes.delete(h.id); notify("Deleted") end })
       end
-      if #chs == 0 then love.graphics.setColor(P.inkSoft); love.graphics.print("No custom heroes saved yet.", mx + 24, my + 130) end
+      if #chs == 0 then love.graphics.setColor(P.inkSoft); love.graphics.print("No custom heroes saved yet. Tap '+ Create Hero'!", mx + 24, my + 130) end
+
     elseif ctx.accTab == "reports" then
       local saved = save.load_battle_reports()
       local filtered = {}
       for _, r in ipairs(saved) do
-        if ctx.reportFilter == "all" or r.outcome == ctx.reportFilter then filtered[#filtered + 1] = r end
-      end
-      ui_w.button(ctx.ui, "rf_all", mx + 24,  my + 72, 74, 24, "All(" .. #saved .. ")", { active = ctx.reportFilter == "all", style = "parch", onClick = function() ctx.reportFilter = "all" end })
-      ui_w.button(ctx.ui, "rf_win", mx + 104, my + 72, 64, 24, "Wins", { active = ctx.reportFilter == "win", style = "parch", onClick = function() ctx.reportFilter = "win" end })
-      ui_w.button(ctx.ui, "rf_los", mx + 174, my + 72, 72, 24, "Losses", { active = ctx.reportFilter == "lose" or ctx.reportFilter == "loss", style = "parch", onClick = function() ctx.reportFilter = "loss" end })
-      ui_w.button(ctx.ui, "ar_clr", mx + mw - 126, my + 72, 102, 24, "Clear All", { style = "crimson", onClick = function() save.clear_battle_reports(); ctx.expandedReportId = nil; notify("Reports cleared") end })
-      local ry = my + 104
-      for i = 1, math.min(6, #filtered) do
-        local r = filtered[i]
-        local is_open = (ctx.expandedReportId == r.id)
-        local rh = is_open and 60 or 26
-        love.graphics.setColor((r.outcome == "win") and { 0.84, 0.96, 0.84, 1 } or { 0.98, 0.86, 0.86, 1 })
-        love.graphics.rectangle("fill", mx + 24, ry, mw - 48, rh)
-        love.graphics.setColor(P.ink)
-        love.graphics.print(string.upper(r.outcome or "?") .. " · W" .. tostring(r.wave) .. " (" .. tostring(r.mode) .. ") · " .. tostring(r.duration) .. "s · DMG " .. tostring(r.totalDmg), mx + 32, ry + 6)
-        if is_open and r.units then
-          local txt = ""
-          for ui = 1, math.min(4, #r.units) do txt = txt .. (r.units[ui].name or "?") .. ":" .. tostring(r.units[ui].damage or 0) .. "  " end
-          love.graphics.setColor(P.inkSoft); love.graphics.print(txt, mx + 32, ry + 32)
+        local oc = tostring(r.outcome or ""):lower()
+        local is_loss = (oc == "lose" or oc == "loss" or oc == "defeat")
+        if ctx.reportFilter == "all" or (ctx.reportFilter == "win" and oc == "win") or (ctx.reportFilter == "loss" and is_loss) then
+          filtered[#filtered + 1] = r
         end
-        local rid = r.id
-        ui_w.hitbox(ctx.ui, "rep_row_" .. i, mx + 24, ry, mw - 48, rh, function()
-          ctx.expandedReportId = (ctx.expandedReportId == rid) and nil or rid
-        end)
-        ry = ry + rh + 4
-        if ry > my + mh - 60 then break end
       end
-    else
-      -- Settings tab (Audio moved here!)
-      local st = audio.get_state()
-      local muted = audio.is_muted()
-      ui_w.button(ctx.ui, "set_all", mx + 80, my + 78, 480, 32, muted and "TURN ALL AUDIO ON" or "TURN ALL AUDIO OFF (HARD MUTE)", { style = muted and "gold" or "crimson", onClick = function() audio.set_all_enabled(muted); ctx.meta.settings.sfxEnabled = audio.get_state().sfxEnabled; ctx.meta.settings.musicEnabled = audio.get_state().musicEnabled; save.save_meta(ctx.meta) end })
-      ui_w.button(ctx.ui, "set_sfx", mx + 80, my + 120, 220, 32, "SFX: " .. (st.sfxEnabled and "ON" or "OFF"), { active = st.sfxEnabled, style = "parch", onClick = function() ctx.meta.settings.sfxEnabled = audio.toggle_sfx(); save.save_meta(ctx.meta) end })
-      ui_w.button(ctx.ui, "set_mus", mx + 340, my + 120, 220, 32, "Music: " .. (st.musicEnabled and "ON" or "OFF"), { active = st.musicEnabled, style = "parch", onClick = function() ctx.meta.settings.musicEnabled = audio.toggle_music(); save.save_meta(ctx.meta) end })
-      ui_w.button(ctx.ui, "set_vd", mx + 80, my + 162, 140, 28, "Vol -", { style = "parch", onClick = function() audio.set_master(st.masterVol - 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta) end })
-      love.graphics.setColor(P.ink); love.graphics.printf("Master: " .. math.floor(st.masterVol * 100 + 0.5) .. "%", mx + 220, my + 169, 200, "center")
-      ui_w.button(ctx.ui, "set_vu", mx + 420, my + 162, 140, 28, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta) end })
-      ui_w.button(ctx.ui, "set_shk", mx + 80, my + 200, 220, 30, "Shake: " .. (ctx.meta.settings.shakeEnabled ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.shakeEnabled = not ctx.meta.settings.shakeEnabled; save.save_meta(ctx.meta) end })
-      ui_w.button(ctx.ui, "set_pop", mx + 340, my + 200, 220, 30, "Popups: " .. (ctx.meta.settings.showPopups ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.showPopups = (ctx.meta.settings.showPopups == false); save.save_meta(ctx.meta) end })
-      ui_w.button(ctx.ui, "set_tst", mx + 80, my + 240, 220, 30, "Test Chime", { style = "gold", onClick = function() audio.play("jackpot"); notify("Played chime!") end })
-      ui_w.button(ctx.ui, "set_lg",  mx + 340, my + 240, 220, 30, "About / Legal", { style = "sky", onClick = function() ctx.legalTab = "about"; ctx.modal = { type = "legal" } end })
+      ui_w.button(ctx.ui, "rf_all", mx + 24,  my + 72, 82, 24, "All(" .. #saved .. ")", { active = ctx.reportFilter == "all", style = "parch", onClick = function() ctx.reportFilter = "all" end })
+      ui_w.button(ctx.ui, "rf_win", mx + 112, my + 72, 66, 24, "Wins", { active = ctx.reportFilter == "win", style = "parch", onClick = function() ctx.reportFilter = "win" end })
+      ui_w.button(ctx.ui, "rf_los", mx + 184, my + 72, 74, 24, "Losses", { active = ctx.reportFilter == "loss", style = "parch", onClick = function() ctx.reportFilter = "loss" end })
+      ui_w.button(ctx.ui, "ar_bug", mx + mw - 238, my + 72, 108, 24, "Bug Report", { style = "sky", onClick = function() ctx.legalTab = "report"; ctx.modal = { type = "legal" } end })
+      ui_w.button(ctx.ui, "ar_clr", mx + mw - 124, my + 72, 100, 24, "Clear All", { style = "crimson", onClick = function() save.clear_battle_reports(); ctx.expandedReportId = nil; notify("Reports cleared") end })
+      if #filtered == 0 then
+        ui_w.rect_bevel(mx + 24, my + 116, mw - 48, 90, { 0.96, 0.93, 0.84, 1 }, P.parchLight, P.parchShade, P.plumDark)
+        love.graphics.setColor(P.inkSoft)
+        love.graphics.printf(#saved == 0 and "No saved battle reports yet.\nPlay a wave and your full damage breakdown will save here automatically!" or "No reports match this filter.", mx + 36, my + 142, mw - 72, "center")
+      else
+        local ry = my + 104
+        for idx = 1, math.min(6, #filtered) do
+          local r = filtered[idx]
+          local is_open = (ctx.expandedReportId == r.id)
+          local rh = is_open and 62 or 28
+          local oc = tostring(r.outcome or "?"):lower()
+          love.graphics.setColor(oc == "win" and { 0.84, 0.96, 0.84, 1 } or { 0.98, 0.86, 0.86, 1 })
+          love.graphics.rectangle("fill", mx + 24, ry, mw - 48, rh)
+          love.graphics.setColor(oc == "win" and { 0.16, 0.56, 0.24, 1 } or { 0.68, 0.16, 0.18, 1 })
+          love.graphics.setLineWidth(2); love.graphics.rectangle("line", mx + 24, ry, mw - 48, rh)
+          love.graphics.setColor(P.ink)
+          local lbl = (oc == "win" and "WIN" or "LOSS") .. "  ·  W" .. tostring(r.wave or "?") .. " (" .. tostring(r.mode or "campaign") .. ")  ·  " .. tostring(r.duration or 0) .. "s  ·  DMG " .. tostring(r.totalDmg or 0) .. (is_open and "  [-]" or "  [+]")
+          love.graphics.print(lbl, mx + 34, ry + 7)
+          if is_open then
+            local txt = ""
+            for ui_i = 1, math.min(4, #(r.units or {})) do
+              txt = txt .. (r.units[ui_i].name or "?") .. ": " .. tostring(r.units[ui_i].damage or 0) .. "   "
+            end
+            love.graphics.setColor(P.inkSoft); love.graphics.print(txt ~= "" and txt or "No unit breakdown saved.", mx + 34, ry + 34)
+          end
+          local rid = r.id
+          ui_w.hitbox(ctx.ui, "rep_row_" .. idx, mx + 24, ry, mw - 48, rh, function()
+            ctx.expandedReportId = (ctx.expandedReportId == rid) and nil or rid
+          end)
+          ry = ry + rh + 5
+          if ry > my + mh - 56 then break end
+        end
+      end
     end
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() set_text_focus(nil); ctx.modal = nil; ctx.paused = false end })
 
@@ -1450,7 +1516,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
     local th = store_cat.get_theme(ctx.account and ctx.account.equippedTheme)
     local cov = hd.get_cover()
     if cov then
-      hd.draw_cover_animated(cov, fx, fy, fw, fh, ctx.bv.time, 1.0)
+      -- Static cover art + subtle character-only animations (no full-screen zoom/pan!)
+      hd.draw_cover(cov, fx, fy, fw, fh, 1.0)
       hd.draw_cover_fx(ctx.bv.time, fx, fy, fw, fh)
     else
       battle_view.draw(ctx.bv, ctx.ui, fx, fy, fw, fh, { mode = "title", units = ctx.previewUnits, waveDef = director.get_wave_def(4, "campaign"), biomeId = "ancient_forest" })
@@ -1475,9 +1542,14 @@ function M.draw(mx, my, fx, fy, fw, fh)
       love.graphics.setLineWidth(3)
       love.graphics.rectangle("line", fx + 1.5, fy + 1.5, fw - 3, fh - 3)
 
-      -- Top Bar: Square Avatar button ONLY (no "Account" text!) + Embers + Gear icon ONLY
+      -- Top Bar: Square Avatar button (Account ONLY!) + Embers + Gear icon (Settings ONLY!)
       local acc = ctx.account or accounts.get_active()
-      ui_w.rect_bevel(fx + 14, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
+      local fcols = {
+        { 0.90, 0.72, 0.28 }, { 0.22, 0.80, 0.98 }, { 0.94, 0.32, 0.36 },
+        { 0.30, 0.86, 0.50 }, { 0.74, 0.48, 0.98 }, { 0.82, 0.86, 0.92 },
+      }
+      local afc = fcols[acc.frameColor or 1] or th.accent
+      ui_w.rect_bevel(fx + 14, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, afc, P.plumDark, afc)
       do
         local av_sp = hd.get_avatar(acc.avatar)
         if av_sp then
@@ -1486,42 +1558,28 @@ function M.draw(mx, my, fx, fy, fw, fh)
           love.graphics.draw(av_sp.img, av_sp.quad, fx + 30 - av_sp.w * af / 2, fy + 27 - av_sp.h * af / 2, 0, af, af)
         end
       end
-      ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 32, 30, function() ctx.accTab = "profile"; ctx.modal = { type = "account" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_acc", fx + 14, fy + 12, 32, 30, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
       ui_w.rect_bevel(fx + fw - 140, fy + 12, 86, 30, { 0.05, 0.07, 0.12, 0.86 }, th.accent, P.plumDark, th.accent)
       love.graphics.setColor(th.accent); love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Emb", fx + fw - 140, fy + 20, 86, "center")
       ui_w.rect_bevel(fx + fw - 46, fy + 12, 32, 30, { 0.06, 0.09, 0.14, 0.86 }, th.accent, P.plumDark, th.accent)
       hd.draw_gear_icon(fx + fw - 30, fy + 27, 8, { 0.96, 0.93, 0.86, 1 })
-      ui_w.hitbox(ctx.ui, "t_set", fx + fw - 46, fy + 12, 32, 30, function() ctx.accTab = "settings"; ctx.modal = { type = "account" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_set", fx + fw - 46, fy + 12, 32, 30, function() ctx.modal = { type = "settings" }; audio.play("click") end)
 
-      -- Title Emblem (Anime + Slotbound hybrid L-ONG-L-AS-T — Yellow-Orange gradient, NO subtitle!)
-      hd.draw_longlast_logo(0, 88, VW, ctx.bv.time, "title")
+      -- Title Emblem (Anime + Slotbound hybrid L-ONG-L-AS-T — Yellow-Orange gradient!)
+      hd.draw_longlast_logo(0, 92, VW, ctx.bv.time, "title")
 
-      -- Main PLAY button (bold larger Cinzel PLAY text — ZERO change to button dimensions/radius!)
-      ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 300, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
+      -- Clean Minimalist Homepage: ONLY the bold golden PLAY button!
+      -- (Skill Tree, Hero Forge, Collection, Store & Best/Wins live inside Account -> Hub!)
+      ui_w.button(ctx.ui, "btn_play", VW / 2 - 140, 392, 280, 50, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
       do
         local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
         local pf = hd.get_play_font()
         if pf and love.graphics.setFont then love.graphics.setFont(pf) end
         love.graphics.setColor(0.10, 0.07, 0.04, 0.98)
         local py_off = pf and pf.getHeight and math.floor((50 - pf:getHeight()) / 2) - 1 or 10
-        love.graphics.printf("PLAY", VW / 2 - 140, 300 + py_off, 280, "center")
+        love.graphics.printf("PLAY", VW / 2 - 140, 392 + py_off, 280, "center")
         if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
       end
-
-      -- Framed 4-Dock matching HTML .hero-dock (Legal links live cleanly inside Settings!)
-      ui_w.rect_bevel(VW / 2 - 230, 362, 460, 44, { 0.05, 0.07, 0.12, 0.88 }, { 0.83, 0.65, 0.29, 0.88 }, P.plumDark, { 0.83, 0.65, 0.29, 0.92 })
-      ui_w.button(ctx.ui, "m_up", VW / 2 - 220, 368, 104, 32, "SKILL TREE", { style = "plum", onClick = function() ctx.modal = { type = "meta_tree" }; audio.play("click") end })
-      ui_w.button(ctx.ui, "m_hf", VW / 2 - 108, 368, 104, 32, "HERO FORGE", { style = "plum", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
-      ui_w.button(ctx.ui, "m_cx", VW / 2 + 4,   368, 104, 32, "COLLECTION", { style = "plum", onClick = function() ctx.modal = { type = "codex" }; audio.play("click") end })
-      ui_w.button(ctx.ui, "m_st", VW / 2 + 116, 368, 104, 32, "STORE",      { style = "plum", onClick = function() ctx.modal = { type = "store" }; audio.play("click") end })
-
-      -- Footer stats pill positioned cleanly below 4-dock
-      love.graphics.setColor(0.04, 0.06, 0.10, 0.76)
-      love.graphics.rectangle("fill", VW / 2 - 96, 422, 192, 22)
-      love.graphics.setColor(0.42, 0.47, 0.56, 0.55)
-      love.graphics.rectangle("line", VW / 2 - 96, 422, 192, 22)
-      love.graphics.setColor(0.86, 0.89, 0.94, 0.96)
-      love.graphics.printf("Best W" .. (ctx.meta.bestWave or 0) .. "  ·  Wins " .. (ctx.meta.wins or 0), VW / 2 - 96, 426, 192, "center")
     end
     draw_modal(fx, fy, fw, fh)
     return
@@ -1552,7 +1610,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   ui_w.button(ctx.ui, "hud_spd", fx + fw - 202, 10, 68, 22, ctx.speed .. "x Spd", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
   ui_w.rect_bevel(fx + fw - 126, 10, 28, 22, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   hd.draw_gear_icon(fx + fw - 112, 21, 6.5, P.textLight)
-  ui_w.hitbox(ctx.ui, "hud_aud", fx + fw - 126, 10, 28, 22, function() ctx.accTab = "settings"; ctx.modal = { type = "account" } end)
+  ui_w.hitbox(ctx.ui, "hud_aud", fx + fw - 126, 10, 28, 22, function() ctx.modal = { type = "settings" } end)
   ui_w.button(ctx.ui, "hud_pau", fx + fw - 90,  10, 72, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
 
   -- LEFT: Hanging Slot Cabinet

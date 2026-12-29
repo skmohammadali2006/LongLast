@@ -58,13 +58,18 @@ const tickFrames = (n = 40, stepMs = 25) => {
 
 await import('../js/ui/app.js');
 
-// 0. Splash -> Title Screen -> Account / Store / Settings / Legal / Meta Tree
+// 0. Splash -> Minimalist PLAY-only Title Screen -> Account (Hub/Profile/Reports) & standalone Settings
 els.get('splashSkip').onclick();
 els.get('btnAccount').onclick();
+assert.ok(els.get('modalHost').innerHTML.includes('SKILL TREE'), 'Account Hub must expose Skill Tree');
+assert.ok(els.get('modalHost').innerHTML.includes('HERO FORGE'), 'Account Hub must expose Hero Forge');
+assert.ok(els.get('modalHost').innerHTML.includes('COLLECTION'), 'Account Hub must expose Collection');
+assert.ok(els.get('modalHost').innerHTML.includes('STORE'), 'Account Hub must expose Store');
+assert.ok(!els.get('modalHost').innerHTML.includes('data-acctab="settings"'), 'Account modal must NOT contain Settings tab');
 els.get('mClose').onclick();
-els.get('btnStore').onclick();
-els.get('mClose').onclick();
+
 els.get('btnSettings').onclick();
+assert.ok(!els.get('modalHost').innerHTML.includes('data-acctab='), 'Settings modal must NOT contain Account tabs');
 els.get('togAllAudio').onclick();
 els.get('togAllAudio').onclick();
 els.get('togMusic').onclick();
@@ -74,9 +79,9 @@ els.get('btnTestSfx').onclick();
 els.get('btnOpenLegal').onclick();
 els.get('mClose').onclick();
 
-// 1. Menu -> Meta Upgrades -> PLAY
-els.get('btnMetaTree').onclick();
-els.get('mClose').onclick();
+// 1. Minimalist Homepage -> Verify only PLAY is on homepage -> Start Run
+assert.ok(!els.get('app').innerHTML.includes('btnMetaTree'), 'Homepage must not have Skill Tree button');
+assert.ok(!els.get('app').innerHTML.includes('btnStore'), 'Homepage must not have Store button');
 assert.equal(typeof els.get('btnPlay').onclick, 'function');
 els.get('btnPlay').onclick();
 assert.equal(typeof els.get('btnStartNow').onclick, 'function');

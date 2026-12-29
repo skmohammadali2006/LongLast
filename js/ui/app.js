@@ -34,7 +34,7 @@ import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '.
 import {
   getActiveAccount, saveAccount, signUp, signIn, signOutToGuest,
   grantXp, xpForNextLevel, buyStoreItem, STORE_ITEMS,
-  AVATAR_CHOICES, listAccounts, switchAccount, renameAccount,
+  AVATAR_CHOICES, FRAME_COLORS, TITLE_BADGES, listAccounts, switchAccount, renameAccount,
   updateAccountProfile, changeAccountPassword,
   loadBattleReports, saveBattleReport, clearBattleReports,
 } from '../core/accounts.js';
@@ -111,7 +111,7 @@ let codexTab = 'units';
 let codexSelectedId = 'vanguard';
 let selectedMetaNode = 'start_gold';
 let legalTab = 'about';
-let accountTab = 'profile';
+let accountTab = 'hub';
 let reportFilter = 'all';
 let expandedReportId = null;
 let selectedMapNodeId = null;
@@ -1615,13 +1615,14 @@ function render() {
   if (screen === 'menu') {
     applyAccountTheme();
     audio.setTrack('menu');
+    const frameHex = (FRAME_COLORS.find((f) => f.id === (account.frameColor || 1)) || FRAME_COLORS[0]).hex;
     root.innerHTML = `
       <div class="title-screen">
         <img class="title-cover-img" src="assets/cover_art.jpg" alt="LongLast Cover Art" />
         <canvas id="coverFxCanvas" class="title-cover-fx"></canvas>
         <div class="title-vignette"></div>
         <div class="title-top-bar">
-          <button id="btnAccount" class="title-chip-btn title-icon-btn" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;" ${hdImgAttr((AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).id)} alt="Account" /></button>
+          <button id="btnAccount" class="title-chip-btn title-icon-btn" style="border-color:${frameHex};box-shadow:0 0 8px ${frameHex}66;" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;border-color:${frameHex};" ${hdImgAttr((AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).id)} alt="Account" /></button>
           <div style="display:flex;gap:5px;align-items:center;">
             <span class="badge" style="color:#f6cf5e;background:rgba(12,18,30,0.82);border-color:#d4a64a;">${meta.embers || 0}◆</span>
             <button id="btnSettings" class="title-chip-btn title-icon-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
@@ -1633,13 +1634,6 @@ function render() {
           </div>
           <div class="hero-menu-stack">
             <button id="btnPlay" class="hero-play-btn">PLAY</button>
-            <div class="hero-dock hero-dock-4">
-              <button id="btnMetaTree">Skill Tree</button>
-              <button id="btnHeroForge">Hero Forge</button>
-              <button id="btnCodex">Collection</button>
-              <button id="btnStore">Store</button>
-            </div>
-            <div class="title-foot">Best W${meta.bestWave} · Wins ${meta.wins}</div>
           </div>
         </div>
       </div>
@@ -1652,13 +1646,9 @@ function render() {
     if (coverFx) coverFx.resize();
     startLoop();
 
-    document.getElementById('btnAccount').onclick = () => { audio.click(); accountTab = 'profile'; openModal('account'); };
-    document.getElementById('btnStore').onclick = () => { audio.click(); openModal('store'); };
-    document.getElementById('btnMetaTree').onclick = () => { audio.click(); openModal('meta_tree'); };
-    document.getElementById('btnHeroForge').onclick = () => { audio.click(); openModal('hero_forge'); };
+    document.getElementById('btnAccount').onclick = () => { audio.click(); accountTab = 'hub'; openModal('account'); };
     document.getElementById('btnPlay').onclick = () => { audio.click(); openModal('run_select'); };
-    document.getElementById('btnCodex').onclick = () => { audio.click(); openModal('codex'); };
-    document.getElementById('btnSettings').onclick = () => { audio.click(); accountTab = 'settings'; openModal('account'); };
+    document.getElementById('btnSettings').onclick = () => { audio.click(); openModal('settings'); };
     renderModal();
     return;
   }
@@ -2422,43 +2412,139 @@ function renderModal() {
         render();
       } catch { showToast('Invalid challenge code.'); }
     };
-  } else if (modal.type === 'account' || modal.type === 'settings') {
-    if (modal.type === 'settings') {
-      accountTab = 'settings';
-      modal = { type: 'account' };
-    }
+  } else if (modal.type === 'settings') {
+    const ownedThemes = STORE_ITEMS.filter((x) => x.type === 'theme' && (account.ownedItems || ['theme_plum']).includes(x.id));
+    const prefs = account.prefs || {};
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:480px;">
+      <h2 style="margin-bottom:8px;">Settings</h2>
+      <div class="muted" style="font-weight:900;margin-bottom:4px;">Audio Settings</div>
+      <div class="form-field">
+        <label>Master Volume: <b id="volLbl">${Math.round(audio.volume * 100)}%</b></label>
+        <input id="volRange" type="range" min="0" max="100" value="${Math.round(audio.volume * 100)}" />
+      </div>
+      <button id="togAllAudio" class="${audio.muted ? 'btn-spin' : 'btn-fight'}" style="width:100%;margin-bottom:6px;">${audio.muted ? '🔊 Turn ALL Audio ON' : '🔇 Turn ALL Audio OFF'}</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:10px;">
+        <button id="togSfx" class="btn-xs ${audio.sfxEnabled ? 'btn-active' : 'btn-parch'}">${audio.sfxEnabled ? 'SFX On' : 'SFX Off'}</button>
+        <button id="togMusic" class="btn-xs ${audio.musicEnabled ? 'btn-active' : 'btn-parch'}">${audio.musicEnabled ? 'Music On' : 'Music Off'}</button>
+        <button id="btnTestSfx" class="btn-xs btn-sky">Test</button>
+      </div>
+      <div class="muted" style="font-weight:900;margin-bottom:4px;">Gameplay Preferences</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
+        <button id="togShake" class="btn-xs ${prefs.screenShake !== false ? 'btn-active' : 'btn-parch'}">Shake: ${prefs.screenShake !== false ? 'ON' : 'OFF'}</button>
+        <button id="togPopups" class="btn-xs ${prefs.showPopups !== false ? 'btn-active' : 'btn-parch'}">Popups: ${prefs.showPopups !== false ? 'ON' : 'OFF'}</button>
+        <button id="togAutoSave" class="btn-xs ${prefs.autoSave !== false ? 'btn-active' : 'btn-parch'}">Auto-Save: ${prefs.autoSave !== false ? 'ON' : 'OFF'}</button>
+        <button id="togDefSpd" class="btn-xs btn-sky">Speed: ${prefs.defaultSpeed || 1}×</button>
+      </div>
+      <div class="muted" style="font-weight:900;margin-bottom:4px;">Active Theme</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
+        ${ownedThemes.map((th) => `<button class="btn-xs ${account.equippedTheme === th.id ? 'btn-active' : 'btn-parch'}" data-set-theme="${th.id}">${th.name.split(' ')[0]}</button>`).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+        <span class="muted" style="font-size:10px;">Audio Engine: <b>${audio.status}</b></span>
+        <button id="btnOpenLegal" class="btn-xs btn-parch">About · Legal · Report</button>
+      </div>
+      <div class="modal-btns"><button id="mClose" class="btn-spin">Done</button></div>
+    </div></div>`;
+
+    const vr = host.querySelector('#volRange');
+    if (vr) vr.oninput = () => { audio.setVolume(vr.value / 100); host.querySelector('#volLbl').textContent = `${vr.value}%`; };
+    const ta = host.querySelector('#togAllAudio');
+    if (ta) ta.onclick = () => { audio.setAllEnabled(audio.muted); renderModal(); refreshUI(); };
+    const ts = host.querySelector('#togSfx');
+    if (ts) ts.onclick = () => { audio.toggleSfx(); renderModal(); refreshUI(); };
+    const tm = host.querySelector('#togMusic');
+    if (tm) tm.onclick = () => { audio.toggleMusic(); renderModal(); refreshUI(); };
+    const tTest = host.querySelector('#btnTestSfx');
+    if (tTest) tTest.onclick = () => { audio.testSfx(); showToast(audio.sfxEnabled ? 'Played test chime!' : 'SFX is OFF'); };
+    const tShake = host.querySelector('#togShake');
+    if (tShake) tShake.onclick = () => { updateAccountProfile(account, { prefs: { screenShake: prefs.screenShake === false } }); applyAccountTheme(); audio.click(); renderModal(); };
+    const tPop = host.querySelector('#togPopups');
+    if (tPop) tPop.onclick = () => { updateAccountProfile(account, { prefs: { showPopups: prefs.showPopups === false } }); applyAccountTheme(); audio.click(); renderModal(); };
+    const tAuto = host.querySelector('#togAutoSave');
+    if (tAuto) tAuto.onclick = () => { updateAccountProfile(account, { prefs: { autoSave: prefs.autoSave === false } }); audio.click(); renderModal(); };
+    const tSpd = host.querySelector('#togDefSpd');
+    if (tSpd) tSpd.onclick = () => { const next = (prefs.defaultSpeed || 1) === 1 ? 2 : (prefs.defaultSpeed || 1) === 2 ? 3 : 1; updateAccountProfile(account, { prefs: { defaultSpeed: next } }); combatSpeed = next; audio.click(); renderModal(); refreshUI(); };
+    host.querySelectorAll('[data-set-theme]').forEach((b) => {
+      b.onclick = () => { account.equippedTheme = b.getAttribute('data-set-theme'); saveAccount(account); applyAccountTheme(); audio.tab(); renderModal(); };
+    });
+    const ol = host.querySelector('#btnOpenLegal');
+    if (ol) ol.onclick = () => { audio.click(); legalTab = 'about'; modal = { type: 'legal' }; renderModal(); };
+  } else if (modal.type === 'account') {
+    if (accountTab === 'settings') accountTab = 'hub';
     const needXp = xpForNextLevel(account.level || 1);
     const pct = Math.min(100, Math.round(((account.xp || 0) / needXp) * 100));
     const allReports = loadBattleReports(account.id);
-    const totalWinsR = allReports.filter((r) => r.outcome === 'win').length;
+    const normOut = (o) => {
+      const s = String(o || '').toLowerCase();
+      if (s === 'win') return 'win';
+      if (s === 'lose' || s === 'loss' || s === 'defeat') return 'lose';
+      return s;
+    };
+    const totalWinsR = allReports.filter((r) => normOut(r.outcome) === 'win').length;
     const winRate = allReports.length ? Math.round((totalWinsR / allReports.length) * 100) : 0;
     const curAvatar = AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0];
+    const curFrame = FRAME_COLORS.find((f) => f.id === (account.frameColor || 1)) || FRAME_COLORS[0];
+    const curBadge = account.titleBadge || 'Forge Knight';
     const customList = loadCustomHeroes();
     const savedAccounts = listAccounts();
-    const filteredReports = reportFilter === 'all' ? allReports : allReports.filter((r) => r.outcome === reportFilter);
-    const ownedThemes = STORE_ITEMS.filter((x) => x.type === 'theme' && (account.ownedItems || ['theme_plum']).includes(x.id));
-    const prefs = account.prefs || {};
+    const filteredReports = reportFilter === 'all' ? allReports : allReports.filter((r) => normOut(r.outcome) === normOut(reportFilter));
 
     let bodyHtml = '';
-    if (accountTab === 'profile') {
+    if (accountTab === 'hub') {
+      const hubCards = [
+        { id: 'meta_tree',  title: 'SKILL TREE',  sub: 'Unlock 12 permanent perks',   col: '#f6cf5e' },
+        { id: 'hero_forge', title: 'HERO FORGE',  sub: 'Create & save custom heroes', col: '#52c7fa' },
+        { id: 'codex',      title: 'COLLECTION',  sub: 'Units, bosses, cores & book', col: '#57e08a' },
+        { id: 'store',      title: 'STORE',       sub: 'Heroes, emotes & 8 themes',   col: '#f58f3d' },
+      ];
+      bodyHtml = `
+        <div class="acc-hub-banner" style="border-color:${curFrame.hex};">
+          <img ${hdImgAttr(curAvatar.id)} style="width:54px;height:54px;object-fit:contain;background:#0e1524;padding:2px;border:3px solid ${curFrame.hex};box-shadow:0 0 10px ${curFrame.hex}66;flex-shrink:0;" />
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14px;font-weight:900;color:#fff6d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${account.username}<span class="acc-title-pill" style="border-color:${curFrame.hex};color:${curFrame.hex};">${curBadge}</span></div>
+            <div style="font-size:10px;color:${curFrame.hex};margin-top:2px;font-weight:700;">Lv.${account.level || 1} · ${meta.embers || 0}◆ · ${account.bio || 'Forge Challenger'}</div>
+            <div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Best <b>W${meta.bestWave || account.stats?.bestWave || 0}</b> · Wins <b>${meta.wins || account.stats?.wins || 0}</b> · Battles <b>${allReports.length}</b> · Win Rate <b>${winRate}%</b></div>
+          </div>
+        </div>
+        <div class="acc-hub-grid">
+          ${hubCards.map((c) => `
+            <button class="acc-hub-card" data-hub="${c.id}" style="border-color:${c.col};">
+              <div style="min-width:0;">
+                <div class="hub-title" style="color:${c.col};">${c.title}</div>
+                <div class="hub-sub">${c.sub}</div>
+              </div>
+              <span class="hub-open">OPEN</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    } else if (accountTab === 'profile') {
       bodyHtml = `
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-          <img ${hdImgAttr(curAvatar.id)} style="width:52px;height:52px;object-fit:contain;background:#141c2e;padding:2px;border:3px solid #f6cf5e;" />
+          <img ${hdImgAttr(curAvatar.id)} style="width:54px;height:54px;object-fit:contain;background:#141c2e;padding:2px;border:3px solid ${curFrame.hex};box-shadow:0 0 10px ${curFrame.hex}66;" />
           <div style="flex:1;min-width:0;">
-            <div style="font-size:15px;font-weight:900;color:#f6cf5e;">${account.username} <span class="muted" style="font-size:10px;">${account.isGuest ? '(Guest)' : `Lv.${account.level}`}</span></div>
+            <div style="font-size:15px;font-weight:900;color:#f6cf5e;">${account.username}<span class="acc-title-pill" style="border-color:${curFrame.hex};color:${curFrame.hex};">${curBadge}</span> <span class="muted" style="font-size:10px;">${account.isGuest ? '(Guest)' : `Lv.${account.level}`}</span></div>
             <div class="muted" style="font-size:10px;">${account.bio || 'Forge Challenger'} · Embers: <b>${account.embers || 0}◆</b></div>
             <div class="xp-bar" style="margin-top:4px;"><div class="xp-fill" style="width:${pct}%"></div></div>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;">
           <div class="choice-card" style="padding:5px;text-align:center;box-shadow:none;"><b>${account.stats?.runs || 0}</b><span class="muted" style="font-size:9px;">Runs</span></div>
           <div class="choice-card" style="padding:5px;text-align:center;box-shadow:none;"><b>${allReports.length}</b><span class="muted" style="font-size:9px;">Battles</span></div>
           <div class="choice-card" style="padding:5px;text-align:center;box-shadow:none;"><b>${winRate}%</b><span class="muted" style="font-size:9px;">Win Rate</span></div>
-          <div class="choice-card" style="padding:5px;text-align:center;box-shadow:none;"><b>W${account.stats?.bestWave || 0}</b><span class="muted" style="font-size:9px;">Best</span></div>
+          <div class="choice-card" style="padding:5px;text-align:center;box-shadow:none;"><b>W${account.stats?.bestWave || meta.bestWave || 0}</b><span class="muted" style="font-size:9px;">Best</span></div>
         </div>
         <div class="form-field">
           <label>Avatar Portrait</label>
           <div class="acc-avatar-grid">${AVATAR_CHOICES.map((av) => `<button class="acc-avatar-btn ${account.avatar === av.id ? 'active' : ''}" data-pick-av="${av.id}" title="${av.label}"><img ${hdImgAttr(av.id)} alt="${av.label}" style="object-fit:contain;background:#141c2e;" /></button>`).join('')}</div>
+        </div>
+        <div class="form-field">
+          <label>Avatar Frame Aura Color</label>
+          <div class="frame-swatch-row">${FRAME_COLORS.map((f) => `<button class="frame-swatch ${(account.frameColor || 1) === f.id ? 'active' : ''}" data-pick-frame="${f.id}" title="${f.name}" style="background:${f.hex};"></button>`).join('')}</div>
+        </div>
+        <div class="form-field">
+          <label>Player Title Badge</label>
+          <div class="title-badge-grid">${TITLE_BADGES.map((tb) => `<button class="btn-xs ${curBadge === tb ? 'btn-active' : 'btn-parch'}" data-pick-badge="${tb}">${tb}</button>`).join('')}</div>
         </div>
         <div class="form-field">
           <label>Change Username</label>
@@ -2533,66 +2619,39 @@ function renderModal() {
             ${[['all', `All (${allReports.length})`], ['win', 'Wins'], ['lose', 'Losses']].map(([k, l]) => `<button class="btn-xs ${reportFilter === k ? 'btn-active' : 'btn-parch'}" data-rflt="${k}">${l}</button>`).join('')}
           </div>
           <div style="display:flex;gap:4px;">
-            <button id="btnExportReports" class="btn-xs btn-sky">Export</button>
+            <button id="btnBugReportShortcut" class="btn-xs btn-sky">Bug Report</button>
+            <button id="btnExportReports" class="btn-xs btn-parch">Export</button>
             <button id="btnClearReports" class="btn-xs btn-fight">Clear</button>
           </div>
         </div>
         <div style="max-height:270px;overflow-y:auto;">
-          ${!filteredReports.length ? '<p class="muted">No saved battle reports yet. Fight a wave to record full stats automatically!</p>' : filteredReports.map((r) => {
+          ${!filteredReports.length ? `<div class="report-empty">${allReports.length === 0 ? 'No saved battle reports yet.<br/>Play a wave and your full damage breakdown will save here automatically!' : 'No battle reports match this filter.'}</div>` : filteredReports.map((r) => {
             const isOpen = expandedReportId === r.id;
+            const outNorm = normOut(r.outcome);
             const maxD = Math.max(1, ...(r.units || []).map((u) => u.damage || 0));
-            return `<div class="report-card ${r.outcome} ${isOpen ? 'open' : ''}" data-rep-id="${r.id}">
+            return `<div class="report-card ${outNorm === 'win' ? 'win' : 'lose'} ${isOpen ? 'open' : ''}" data-rep-id="${r.id}">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <b style="font-size:11px;color:${r.outcome === 'win' ? '#4ade80' : '#fb7185'};">${r.outcome === 'win' ? 'WIN' : 'LOSS'} · W${r.wave} ${r.waveName}</b>
-                <span class="muted" style="font-size:9.5px;">Rank <b>${r.grade}</b> · ${r.duration}s</span>
+                <b style="font-size:11px;color:${outNorm === 'win' ? '#4ade80' : '#fb7185'};">${outNorm === 'win' ? 'WIN' : 'LOSS'} · W${r.wave} ${r.waveName || ''}</b>
+                <span class="muted" style="font-size:9.5px;">Rank <b>${r.grade || 'B'}</b> · ${r.duration || 0}s ${isOpen ? '▾' : '▸'}</span>
               </div>
-              <div class="muted" style="font-size:9.5px;margin-top:2px;">DMG <b>${r.totalDmg}</b> · HEAL <b>+${r.totalHeal}</b> · Squad ${r.squadCount} · MVP <b>${r.mvpName || '—'}</b></div>
+              <div class="muted" style="font-size:9.5px;margin-top:2px;">DMG <b>${r.totalDmg || 0}</b> · HEAL <b>+${r.totalHeal || 0}</b> · Squad ${r.squadCount || 0} · MVP <b>${r.mvpName || '—'}</b></div>
               ${isOpen && (r.units || []).length ? `<div style="margin-top:6px;border-top:1px solid #2b3854;padding-top:5px;">
                 ${r.units.map((u) => `<div class="dmg-bar-row" style="margin:2px 0;">
                   <span style="display:flex;align-items:center;gap:3px;font-size:10px;"><img src="${getSpriteDataUrl(u.spriteId, 2)}" style="width:16px;height:16px;image-rendering:pixelated;" />${String(u.name || '').split(' ')[0]}</span>
                   <div class="dmg-track"><div class="dmg-fill" style="width:${Math.round(((u.damage || 0) / maxD) * 100)}%"></div></div>
-                  <b style="text-align:right;font-size:10px;">${u.damage}</b>
+                  <b style="text-align:right;font-size:10px;">${u.damage || 0}</b>
                 </div>`).join('')}
-              </div>` : ''}
+              </div>` : (isOpen ? '<div class="muted" style="font-size:9.5px;margin-top:5px;">No unit breakdown saved.</div>' : '')}
             </div>`;
           }).join('')}
         </div>
       `;
-    } else if (accountTab === 'settings') {
-      bodyHtml = `
-        <div class="muted" style="font-weight:900;margin-bottom:4px;">Audio Settings</div>
-        <div class="form-field">
-          <label>Master Volume: <b id="volLbl">${Math.round(audio.volume * 100)}%</b></label>
-          <input id="volRange" type="range" min="0" max="100" value="${Math.round(audio.volume * 100)}" />
-        </div>
-        <button id="togAllAudio" class="${audio.muted ? 'btn-spin' : 'btn-fight'}" style="width:100%;margin-bottom:6px;">${audio.muted ? '🔊 Turn ALL Audio ON' : '🔇 Turn ALL Audio OFF'}</button>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:10px;">
-          <button id="togSfx" class="btn-xs ${audio.sfxEnabled ? 'btn-active' : 'btn-parch'}">${audio.sfxEnabled ? 'SFX On' : 'SFX Off'}</button>
-          <button id="togMusic" class="btn-xs ${audio.musicEnabled ? 'btn-active' : 'btn-parch'}">${audio.musicEnabled ? 'Music On' : 'Music Off'}</button>
-          <button id="btnTestSfx" class="btn-xs btn-sky">Test</button>
-        </div>
-        <div class="muted" style="font-weight:900;margin-bottom:4px;">Gameplay Preferences</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;">
-          <button id="togShake" class="btn-xs ${prefs.screenShake !== false ? 'btn-active' : 'btn-parch'}">Shake: ${prefs.screenShake !== false ? 'ON' : 'OFF'}</button>
-          <button id="togPopups" class="btn-xs ${prefs.showPopups !== false ? 'btn-active' : 'btn-parch'}">Popups: ${prefs.showPopups !== false ? 'ON' : 'OFF'}</button>
-          <button id="togAutoSave" class="btn-xs ${prefs.autoSave !== false ? 'btn-active' : 'btn-parch'}">Auto-Save: ${prefs.autoSave !== false ? 'ON' : 'OFF'}</button>
-          <button id="togDefSpd" class="btn-xs btn-sky">Speed: ${prefs.defaultSpeed || 1}×</button>
-        </div>
-        <div class="muted" style="font-weight:900;margin-bottom:4px;">Active Theme</div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
-          ${ownedThemes.map((th) => `<button class="btn-xs ${account.equippedTheme === th.id ? 'btn-active' : 'btn-parch'}" data-set-theme="${th.id}">${th.name.split(' ')[0]}</button>`).join('')}
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-          <span class="muted" style="font-size:10px;">Audio Engine: <b>${audio.status}</b></span>
-          <button id="btnOpenLegal" class="btn-xs btn-parch">About · Legal · Report</button>
-        </div>
-      `;
     }
 
-    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:500px;">
-      <h2 style="margin-bottom:6px;">Account &amp; Settings</h2>
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:520px;">
+      <h2 style="margin-bottom:6px;">Account · ${account.isGuest ? 'Guest' : account.username}</h2>
       <div class="acc-tabs">
-        ${[['profile', 'Profile'], ['heroes', 'Heroes'], ['reports', `Reports (${allReports.length})`], ['settings', 'Settings']].map(([k, l]) => `<button class="btn-xs ${accountTab === k ? 'btn-active' : 'btn-parch'}" data-acctab="${k}">${l}</button>`).join('')}
+        ${[['hub', 'Hub'], ['profile', 'Profile'], ['heroes', 'Heroes'], ['reports', `Reports (${allReports.length})`]].map(([k, l]) => `<button class="btn-xs ${accountTab === k ? 'btn-active' : 'btn-parch'}" data-acctab="${k}">${l}</button>`).join('')}
       </div>
       ${bodyHtml}
       <div class="modal-btns"><button id="mClose" class="btn-spin">Done</button></div>
@@ -2601,11 +2660,27 @@ function renderModal() {
     host.querySelectorAll('[data-acctab]').forEach((b) => {
       b.onclick = () => { accountTab = b.getAttribute('data-acctab'); audio.tab(); renderModal(); };
     });
+    // Hub quick-launch handlers (Skill Tree, Hero Forge, Collection, Store)
+    host.querySelectorAll('[data-hub]').forEach((b) => {
+      b.onclick = () => { audio.click(); modal = { type: b.getAttribute('data-hub') }; renderModal(); };
+    });
     // Profile handlers
     host.querySelectorAll('[data-pick-av]').forEach((b) => {
       b.onclick = () => {
         updateAccountProfile(account, { avatar: b.getAttribute('data-pick-av') });
         audio.click(); renderModal(); if (screen === 'menu') render();
+      };
+    });
+    host.querySelectorAll('[data-pick-frame]').forEach((b) => {
+      b.onclick = () => {
+        updateAccountProfile(account, { frameColor: Number(b.getAttribute('data-pick-frame')) });
+        audio.click(); renderModal(); if (screen === 'menu') render();
+      };
+    });
+    host.querySelectorAll('[data-pick-badge]').forEach((b) => {
+      b.onclick = () => {
+        updateAccountProfile(account, { titleBadge: b.getAttribute('data-pick-badge') });
+        audio.click(); renderModal();
       };
     });
     const rBtn = host.querySelector('#btnRenameSave');
@@ -2694,6 +2769,8 @@ function renderModal() {
         audio.click(); renderModal();
       };
     });
+    const bugBtn = host.querySelector('#btnBugReportShortcut');
+    if (bugBtn) bugBtn.onclick = () => { audio.click(); legalTab = 'report'; modal = { type: 'legal' }; renderModal(); };
     const expBtn = host.querySelector('#btnExportReports');
     if (expBtn) expBtn.onclick = () => {
       try { navigator.clipboard?.writeText(JSON.stringify(allReports)); } catch { /* ignore */ }
@@ -2701,31 +2778,6 @@ function renderModal() {
     };
     const clrBtn = host.querySelector('#btnClearReports');
     if (clrBtn) clrBtn.onclick = () => { clearBattleReports(account.id); expandedReportId = null; audio.click(); showToast('Battle reports cleared.'); renderModal(); };
-
-    // Settings (with Audio moved inside!)
-    const vr = host.querySelector('#volRange');
-    if (vr) vr.oninput = () => { audio.setVolume(vr.value / 100); host.querySelector('#volLbl').textContent = `${vr.value}%`; };
-    const ta = host.querySelector('#togAllAudio');
-    if (ta) ta.onclick = () => { audio.setAllEnabled(audio.muted); renderModal(); refreshUI(); };
-    const ts = host.querySelector('#togSfx');
-    if (ts) ts.onclick = () => { audio.toggleSfx(); renderModal(); refreshUI(); };
-    const tm = host.querySelector('#togMusic');
-    if (tm) tm.onclick = () => { audio.toggleMusic(); renderModal(); refreshUI(); };
-    const tTest = host.querySelector('#btnTestSfx');
-    if (tTest) tTest.onclick = () => { audio.testSfx(); showToast(audio.sfxEnabled ? 'Played test chime!' : 'SFX is OFF'); };
-    const tShake = host.querySelector('#togShake');
-    if (tShake) tShake.onclick = () => { updateAccountProfile(account, { prefs: { screenShake: prefs.screenShake === false } }); applyAccountTheme(); audio.click(); renderModal(); };
-    const tPop = host.querySelector('#togPopups');
-    if (tPop) tPop.onclick = () => { updateAccountProfile(account, { prefs: { showPopups: prefs.showPopups === false } }); applyAccountTheme(); audio.click(); renderModal(); };
-    const tAuto = host.querySelector('#togAutoSave');
-    if (tAuto) tAuto.onclick = () => { updateAccountProfile(account, { prefs: { autoSave: prefs.autoSave === false } }); audio.click(); renderModal(); };
-    const tSpd = host.querySelector('#togDefSpd');
-    if (tSpd) tSpd.onclick = () => { const next = (prefs.defaultSpeed || 1) === 1 ? 2 : (prefs.defaultSpeed || 1) === 2 ? 3 : 1; updateAccountProfile(account, { prefs: { defaultSpeed: next } }); combatSpeed = next; audio.click(); renderModal(); refreshUI(); };
-    host.querySelectorAll('[data-set-theme]').forEach((b) => {
-      b.onclick = () => { account.equippedTheme = b.getAttribute('data-set-theme'); saveAccount(account); applyAccountTheme(); audio.tab(); renderModal(); };
-    });
-    const ol = host.querySelector('#btnOpenLegal');
-    if (ol) ol.onclick = () => { audio.click(); legalTab = 'about'; modal = { type: 'legal' }; renderModal(); };
   } else if (modal.type === 'store') {
     const heroes = STORE_ITEMS.filter((x) => x.type === 'character');
     const emotes = STORE_ITEMS.filter((x) => x.type === 'emote');

@@ -50,6 +50,8 @@ local function default_account(name, is_guest)
     isGuest = is_guest and true or false,
     passHash = "",
     avatar = "vanguard",
+    frameColor = 1,
+    titleBadge = "Forge Knight",
     bio = "Forge Challenger",
     activeCustomHeroId = nil,
     level = 1, xp = 0, embers = 120,

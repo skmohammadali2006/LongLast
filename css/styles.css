@@ -317,6 +317,88 @@ body.theme-ivory .hud-chip { color: #1a2233; background: #fffdf8; border-color: 
 .report-card.win { border-left: 4px solid #4ade80; }
 .report-card.lose { border-left: 4px solid #fb7185; }
 .report-card.open { border-color: #f6cf5e; }
+.report-empty {
+  background: rgba(14, 19, 30, 0.72);
+  border: 2px dashed #3a4a6e;
+  padding: 18px 12px;
+  text-align: center;
+  color: #cbd5e1;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.acc-hub-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, rgba(16, 23, 38, 0.94), rgba(28, 38, 62, 0.92));
+  border: 2px solid #d4a64a;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+}
+.acc-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.acc-hub-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(180deg, #1b2640, #131b2e);
+  border: 2px solid #d4a64a;
+  padding: 10px 10px;
+  text-align: left;
+  cursor: pointer;
+  color: #f8fafc;
+}
+.acc-hub-card:hover { filter: brightness(1.12); }
+.acc-hub-card .hub-title { font-size: 12px; font-weight: 900; letter-spacing: 0.4px; }
+.acc-hub-card .hub-sub { font-size: 9.5px; color: #b8c7dc; margin-top: 2px; }
+.acc-hub-card .hub-open {
+  background: linear-gradient(180deg, #f6cf5e, #d4a02e);
+  color: #1a1207;
+  font-weight: 900;
+  font-size: 10px;
+  padding: 5px 9px;
+  border: 1px solid #1e181b;
+  flex-shrink: 0;
+}
+.frame-swatch-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.frame-swatch {
+  width: 34px;
+  height: 22px;
+  border: 2px solid #1e181b;
+  cursor: pointer;
+  padding: 0;
+}
+.frame-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.75);
+}
+.title-badge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 4px;
+}
+.acc-title-pill {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border: 1px solid #d4a64a;
+  background: rgba(212, 166, 74, 0.16);
+  color: #f6cf5e;
+  vertical-align: middle;
+}
 .acc-chip-avatar {
   width: 18px;
   height: 18px;
@@ -747,7 +829,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   height: 100%;
   object-fit: cover;
   object-position: center 38%;
-  animation: coverBreathe 18s ease-in-out infinite alternate;
+  animation: none;
   z-index: 1;
 }
 .title-cover-fx {

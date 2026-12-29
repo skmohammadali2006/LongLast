@@ -1,11 +1,12 @@
 /**
- * FATEFORGE — Animated Cover-Art Atmosphere Overlay.
- * Matches exact cover_art.jpg composition:
- *  - Soft golden sunbeams drifting from upper-right cloud break
+ * LongLast — Character-Only Animated Cover-Art Overlay.
+ * Cover background stays static; ONLY subtle character glints/auras animate:
+ *  - Paladin shield gleam
+ *  - Knight greatsword shimmer
  *  - Rotating golden-amber arcane rune circle at the Sorceress's casting hand
  *  - Subtle cyan energy glimmer on the Ranger's arrow tip
- *  - Breathing amber core glow on the distant Gatebreaker siege golem
- *  - Floating sunlit golden ember & pollen motes across the valley
+ *  - Breathing amber core glow on the distant Colossus siege golem
+ *  - Soft floating golden ember & arcane motes near the heroes
  */
 
 export class CoverFx {
@@ -97,26 +98,34 @@ export class CoverFx {
     const h = this.height;
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Diagonal golden sunlit volumetric beams drifting softly from upper-right sky
+    // 1. Subtle hero glints (static sky/background — character-only animations!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 3; i++) {
-      const sway = Math.sin(this.time * 0.55 + i * 1.9) * w * 0.03;
-      const a = 0.065 + 0.035 * Math.sin(this.time * 0.8 + i * 2.1);
-      const bx = w * (0.58 + i * 0.14) + sway;
-      const grad = ctx.createLinearGradient(bx, 0, bx - w * 0.28, h * 0.78);
-      grad.addColorStop(0, `rgba(255, 232, 150, ${a.toFixed(3)})`);
-      grad.addColorStop(0.7, `rgba(251, 191, 36, ${(a * 0.35).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(bx - 28, 0);
-      ctx.lineTo(bx + 42, 0);
-      ctx.lineTo(bx - w * 0.16, h * 0.82);
-      ctx.lineTo(bx - w * 0.34, h * 0.82);
-      ctx.closePath();
-      ctx.fill();
-    }
+    // Paladin lion shield gleam
+    const pxS = w * 0.205, pyS = h * 0.61;
+    const sp = 0.40 + 0.60 * Math.max(0, Math.sin(this.time * 2.1));
+    const sg = ctx.createRadialGradient(pxS, pyS, 1, pxS, pyS, Math.max(18, h * 0.055));
+    sg.addColorStop(0, `rgba(255, 244, 196, ${(0.52 * sp).toFixed(2)})`);
+    sg.addColorStop(0.55, `rgba(245, 190, 72, ${(0.22 * sp).toFixed(2)})`);
+    sg.addColorStop(1, 'rgba(245, 190, 72, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(pxS, pyS, Math.max(18, h * 0.055), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Knight greatsword blade shimmer traveling gently up the steel edge
+    const kFrac = (this.time * 0.42) % 1;
+    const kx = w * (0.285 - kFrac * 0.028);
+    const ky = h * (0.50 - kFrac * 0.20);
+    const ka = Math.sin(kFrac * Math.PI);
+    const kg = ctx.createRadialGradient(kx, ky, 1, kx, ky, Math.max(14, h * 0.04));
+    kg.addColorStop(0, `rgba(235, 247, 255, ${(0.72 * ka).toFixed(2)})`);
+    kg.addColorStop(0.5, `rgba(148, 210, 255, ${(0.28 * ka).toFixed(2)})`);
+    kg.addColorStop(1, 'rgba(148, 210, 255, 0)');
+    ctx.fillStyle = kg;
+    ctx.beginPath();
+    ctx.arc(kx, ky, Math.max(14, h * 0.04), 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     // 2. Rotating golden-amber rune circle hovering at Sorceress's casting hand
