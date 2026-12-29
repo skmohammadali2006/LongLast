@@ -139,6 +139,23 @@ local function start_new_run()
   }, ctx.meta)
   ctx.state.endless = (ctx.menuMode == "infinite")
   ctx.state.preferredBiome = ctx.menuBiome or STAGE_BIOMES[ctx.menuStartStage] or "ancient_forest"
+  ctx.state.deployedStoreHeroes = {}
+  -- Spawn equipped Store Starter Hero FIRST so higher-arena bonus units never crowd it out!
+  do
+    local acc = ctx.account or accounts.get_active()
+    if acc and acc.starterHeroId and accounts.owns(acc, acc.starterHeroId) then
+      local sh = store_cat.find(acc.starterHeroId)
+      if sh and sh.type == "character" and sh.unitId and #ctx.state.units < ctx.state.armyCap then
+        local col = (sh.unitId == "arcanist" or sh.unitId == "skirmisher") and 0 or 2
+        local su = units_mod.create_unit(sh.unitId, 0, col, { advanced = true })
+        su.name = sh.name
+        su.storeHeroId = sh.id
+        su.currentHp = units_mod.compute_effective_stats(su, ctx.state.relics).maxHp
+        ctx.state.units[#ctx.state.units + 1] = su
+        ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = sh.id
+      end
+    end
+  end
   if mode_arg == "campaign" and ctx.menuStartStage > 1 then
     ctx.state.wave = math.min(12, ctx.menuStartStage)
     local tier = math.floor((math.min(12, ctx.menuStartStage) - 1) / 3) -- 1=Cavern, 2=Canyon, 3=Frost
@@ -158,22 +175,6 @@ local function start_new_run()
     end
   end
   ctx.state.arenaMap = arena_maps.create_progress(ctx.state.preferredBiome)
-  ctx.state.deployedStoreHeroes = {}
-  do
-    local acc = ctx.account or accounts.get_active()
-    if acc and acc.starterHeroId and accounts.owns(acc, acc.starterHeroId) then
-      local sh = store_cat.find(acc.starterHeroId)
-      if sh and sh.type == "character" and sh.unitId and #ctx.state.units < ctx.state.armyCap then
-        local col = (sh.unitId == "arcanist" or sh.unitId == "skirmisher") and 0 or 2
-        local su = units_mod.create_unit(sh.unitId, 0, col, { advanced = true })
-        su.name = sh.name
-        su.storeHeroId = sh.id
-        su.currentHp = units_mod.compute_effective_stats(su, ctx.state.relics).maxHp
-        ctx.state.units[#ctx.state.units + 1] = su
-        ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = sh.id
-      end
-    end
-  end
   if is_mp then
     ctx.mpState = { round = 1, p1Wins = 0, p2Wins = 0, turn = 1, p1Units = nil }
     ctx.state.economy.gold = 95
@@ -1103,11 +1104,13 @@ local function draw_modal(fx, fy, fw, fh)
       love.graphics.setColor(active and P.gold or P.plumDark)
       love.graphics.setLineWidth(active and 3 or 2)
       love.graphics.rectangle("line", sx, sy, 142, 48)
-      ui_w.button(ctx.ui, "rs_s_" .. s[3], sx, sy + 48, 142, 18, s[2], { active = active, style = "parch", onClick = function()
+      local pick_arena = function()
         ctx.menuStartStage = s[1]
         ctx.menuBiome = s[3]
         audio.play("click")
-      end })
+      end
+      ui_w.hitbox(ctx.ui, "rs_img_" .. s[3], sx, sy, 142, 48, pick_arena)
+      ui_w.button(ctx.ui, "rs_s_" .. s[3], sx, sy + 48, 142, 18, s[2], { active = active, style = "parch", onClick = pick_arena })
     end
     ui_w.button(ctx.ui, "rs_code", mx + 144, my + mh - 44, 128, 32, "Army Code", { style = "sky", onClick = function() ctx.modal = { type = "mp_code" }; audio.play("click") end })
     ui_w.button(ctx.ui, "rs_back", mx + 24, my + mh - 44, 110, 32, "Back", { style = "parch", onClick = function() ctx.modal = nil end })
@@ -1254,7 +1257,7 @@ local function draw_modal(fx, fy, fw, fh)
           love.graphics.setColor(1, 1, 1)
           love.graphics.draw(asp.img, asp.quad, ax + 23 - asp.w * af / 2, ay + 20 - asp.h * af / 2, 0, af, af)
         end
-        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 40, function() acc.avatar = av; accounts.save(acc); audio.play("click") end)
+        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 40, function() accounts.update_profile(acc, { avatar = av }); audio.play("click") end)
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Frame:", mx + 24, my + 186)
@@ -1289,12 +1292,24 @@ local function draw_modal(fx, fy, fw, fh)
       for idx = 1, math.min(4, #list) do
         local sa = list[idx]
         ui_w.button(ctx.ui, "swa_" .. sa.id, mx + 24 + (idx - 1) * 146, my + 96, 138, 28, sa.username, { active = sa.id == acc.id, style = "sky", onClick = function()
-          local ok, res = accounts.switch(sa.id); if ok then ctx.account = res; ctx.meta.embers = res.embers or ctx.meta.embers; save.save_meta(ctx.meta); ctx.inputs.rename = res.username; notify("Switched: " .. res.username) end
+          local ok, res = accounts.switch(sa.id)
+          if ok then
+            ctx.account = res
+            ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
+            save.save_meta(ctx.meta)
+            P.apply_theme(store_cat.get_theme(res.equippedTheme))
+            ctx.inputs.rename = res.username; notify("Switched: " .. res.username)
+          end
         end })
       end
       if not acc.isGuest then
         ui_w.button(ctx.ui, "btn_lo", mx + mw - 124, my + 132, 100, 26, "Sign Out", { style = "crimson", onClick = function()
-          local _, g = accounts.sign_out(); ctx.account = g; P.apply_theme(store_cat.get_theme(g.equippedTheme)); notify("Signed out to Guest")
+          local _, g = accounts.sign_out()
+          ctx.account = g
+          ctx.meta.embers = math.max(0, math.floor(tonumber(g.embers) or 0))
+          save.save_meta(ctx.meta)
+          P.apply_theme(store_cat.get_theme(g.equippedTheme))
+          ctx.inputs.rename = g.username; notify("Signed out to Guest")
         end })
       end
       love.graphics.setColor(P.ink); love.graphics.print("Create Account / Sign In:", mx + 24, my + 148)
@@ -1302,11 +1317,23 @@ local function draw_modal(fx, fy, fw, fh)
       ui_w.button(ctx.ui, "in_ap", mx + 234, my + 170, 160, 30, (ctx.inputs.authPass ~= "" and string.rep("*", #ctx.inputs.authPass) or "Password") .. (ctx.textFocus == "authPass" and "_" or ""), { active = ctx.textFocus == "authPass", style = "parch", onClick = function() set_text_focus("authPass") end })
       ui_w.button(ctx.ui, "btn_su", mx + 404, my + 170, 100, 30, "Sign Up", { style = "gold", onClick = function()
         local ok, res = accounts.sign_up(ctx.inputs.authUser, ctx.inputs.authPass)
-        if ok then ctx.account = res; ctx.inputs.rename = res.username; set_text_focus(nil); notify("Created " .. res.username) else notify(res) end
+        if ok then
+          ctx.account = res
+          ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
+          save.save_meta(ctx.meta)
+          P.apply_theme(store_cat.get_theme(res.equippedTheme))
+          ctx.inputs.rename = res.username; set_text_focus(nil); notify("Created " .. res.username)
+        else notify(res) end
       end })
       ui_w.button(ctx.ui, "btn_si", mx + 510, my + 170, 106, 30, "Sign In", { style = "sky", onClick = function()
         local ok, res = accounts.sign_in(ctx.inputs.authUser, ctx.inputs.authPass)
-        if ok then ctx.account = res; ctx.inputs.rename = res.username; set_text_focus(nil); notify("Signed in " .. res.username) else notify(res) end
+        if ok then
+          ctx.account = res
+          ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
+          save.save_meta(ctx.meta)
+          P.apply_theme(store_cat.get_theme(res.equippedTheme))
+          ctx.inputs.rename = res.username; set_text_focus(nil); notify("Signed in " .. res.username)
+        else notify(res) end
       end })
       if not acc.isGuest then
         love.graphics.setColor(P.ink); love.graphics.print("Change Password:", mx + 24, my + 220)
@@ -1552,8 +1579,20 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "world_map" then
     local prog = ctx.state and ctx.state.arenaMap or arena_maps.create_progress("ancient_forest")
     local amap = arena_maps.MAPS[prog.biomeId] or arena_maps.MAPS.ancient_forest
-    draw_modal_title(amap.name .. "  ·  WORLD MAP", mx, my + 7, mw)
-    local map_x, map_y, map_w, map_h = mx + 24, my + 36, mw - 48, mh - 88
+    local next_biome = arena_maps.next_biome(prog.biomeId)
+    local arena_done = (#(prog.available or {}) == 0 and prog.currentNodeId ~= nil)
+    draw_modal_title(amap.name .. "  ·  WORLD MAP", mx, my + 6, mw)
+    -- 8-Realm progress bar across top
+    for i, bid in ipairs(arena_maps.ARENA_ORDER) do
+      local rm = arena_maps.MAPS[bid]
+      local rx = mx + 24 + (i - 1) * 74
+      local done = prog.completedArenas and prog.completedArenas[bid]
+      local act = (bid == prog.biomeId)
+      ui_w.rect_bevel(rx, my + 30, 70, 18, act and P.gold or done and { 0.18, 0.45, 0.28, 1 } or { 0.14, 0.18, 0.28, 1 }, act and P.goldLight or P.plumDark, P.plumDark, P.plumDark)
+      love.graphics.setColor(act and P.ink or P.textLight)
+      love.graphics.printf((rm and rm.short or bid):sub(1, 7), rx, my + 33, 70, "center")
+    end
+    local map_x, map_y, map_w, map_h = mx + 24, my + 54, mw - 48, mh - 106
     local bg = hd.get_bg(prog.biomeId)
     if bg then hd.draw_cover(bg, map_x, map_y, map_w, map_h, 0.45) else love.graphics.setColor(0.1, 0.14, 0.22); love.graphics.rectangle("fill", map_x, map_y, map_w, map_h) end
     -- Draw connecting roads
@@ -1574,13 +1613,14 @@ local function draw_modal(fx, fy, fw, fh)
       local is_cl = prog.cleared[n.id]
       local col = arena_maps.NODE_COLORS[n.type] or P.gold
       love.graphics.setColor(is_cl and { 0.2, 0.7, 0.35 } or is_av and col or { 0.35, 0.38, 0.45 })
-      love.graphics.circle("fill", nx, ny, is_av and 15 or 12)
+      love.graphics.circle("fill", nx, ny, is_av and 14 or 11)
       love.graphics.setColor(0.08, 0.06, 0.08)
-      love.graphics.setLineWidth(2); love.graphics.circle("line", nx, ny, is_av and 15 or 12)
+      love.graphics.setLineWidth(2); love.graphics.circle("line", nx, ny, is_av and 14 or 11)
       love.graphics.setColor(1, 1, 1); love.graphics.printf(n.type:sub(1, 1):upper(), nx - 8, ny - 6, 16, "center")
-      love.graphics.setColor(0, 0, 0, 0.85); love.graphics.printf(n.name:sub(1, 12), nx - 47, ny + 16, 96, "center")
-      love.graphics.setColor(1, 0.96, 0.84, 0.98); love.graphics.printf(n.name:sub(1, 12), nx - 48, ny + 15, 96, "center")
+      love.graphics.setColor(0, 0, 0, 0.85); love.graphics.printf(n.name:sub(1, 12), nx - 47, ny + 15, 96, "center")
+      love.graphics.setColor(1, 0.96, 0.84, 0.98); love.graphics.printf(n.name:sub(1, 12), nx - 48, ny + 14, 96, "center")
       ui_w.hitbox(ctx.ui, "mn_" .. n.id, nx - 16, ny - 16, 32, 32, function()
+        if not ctx.state then notify("Start a run first!"); return end
         if not is_av then notify(is_cl and "Already cleared!" or "Unlock previous node first"); return end
         if n.type == "shrine" then
           for _, u in ipairs(ctx.state.units) do u.bonusStats.maxHp = (u.bonusStats.maxHp or 0) + 15; u.currentHp = 9999 end
@@ -1589,20 +1629,50 @@ local function draw_modal(fx, fy, fw, fh)
           ctx.state.economy.gold = ctx.state.economy.gold + 55; ctx.state.economy.wildTokens = ctx.state.economy.wildTokens + 1
           arena_maps.mark_cleared(prog, n.id); audio.play("chest"); notify("Treasure: +55g & +1 Wild!")
         elseif n.type == "shop" then
-          arena_maps.mark_cleared(prog, n.id); ctx.modal = { type = "shop" }
+          arena_maps.mark_cleared(prog, n.id)
+          if not ctx.state.shopState then
+            local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
+            ctx.state.shopState = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"), { extraSlot = has(ctx.meta.unlocks, "shop_slot"), discountMult = has(ctx.meta.unlocks, "shop_discount") and 0.85 or 1.0 })
+            ctx.state.rngSnap = rsvc:snapshot()
+          end
+          ctx.modal = { type = "shop" }
         else
           local wdef = arena_maps.build_wave(prog.biomeId, n.id)
           arena_maps.mark_cleared(prog, n.id)
+          if n.type == "boss" then
+            prog.completedArenas = prog.completedArenas or {}
+            prog.completedArenas[prog.biomeId] = true
+          end
           ctx.modal = nil
           local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
-          ctx.combatSim = combat_mod.create_combat_sim(get_active_units(), wdef, ctx.state.relics, rsvc:stream("combat"))
+          ctx.combatSim = combat_mod.create_combat_sim(get_active_units(), wdef, ctx.state.relics, rsvc:stream("combat"), {
+            cores = ctx.state.cores,
+            metaUnlocks = ctx.meta.unlocks or {},
+            fateDebt = ctx.state.fateDebt,
+          })
           ctx.state.rngSnap = rsvc:snapshot()
           ctx.screen = "combat"
           audio.set_track(wdef.isBoss and "boss" or "combat")
         end
       end)
     end
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 40, 96, 28, "Close", { style = "gold", onClick = function() ctx.modal = nil end })
+    if arena_done and next_biome and ctx.state then
+      local nrm = arena_maps.MAPS[next_biome]
+      ui_w.button(ctx.ui, "wm_next", mx + 24, my + mh - 40, 210, 28, "NEXT: " .. string.upper(nrm and nrm.short or next_biome) .. " ->", { style = "gold", onClick = function()
+        local done = prog.completedArenas or {}
+        done[prog.biomeId] = true
+        ctx.state.preferredBiome = next_biome
+        ctx.state.arenaMap = arena_maps.create_progress(next_biome)
+        ctx.state.arenaMap.completedArenas = done
+        ctx.state.economy.gold = ctx.state.economy.gold + 40
+        local new_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0)) + 25
+        ctx.meta.embers = new_emb
+        if ctx.account then ctx.account.embers = new_emb; accounts.save(ctx.account) end
+        save.save_meta(ctx.meta)
+        audio.play("jackpot"); notify("Entered " .. (nrm and nrm.name or next_biome) .. "! +40g · +25 Emb")
+      end })
+    end
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 40, 96, 28, "Close", { style = "parch", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "legal" then
     draw_modal_title("LongLast  ·  INFO & LEGAL", mx, my + 8, mw)

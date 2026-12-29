@@ -17,10 +17,11 @@ export class CoverFx {
     this.height = 360;
     this.time = 0;
     this.motes = Array.from({ length: 14 }, (_, i) => ({
-      x: 0.72 + ((i * 0.031) % 0.24),
-      y: 0.60 + ((i * 0.043) % 0.16),
-      vx: -0.008 - (i % 3) * 0.003,
-      vy: -0.006 - (i % 2) * 0.004,
+      x0: 0.72 + ((i * 0.031) % 0.24),
+      y0: 0.62 + ((i * 0.043) % 0.14),
+      dx: -0.025 - (i % 3) * 0.012,
+      dy: -0.022 - (i % 2) * 0.010,
+      spd: 0.18 + (i % 4) * 0.05,
       r: 0.8 + (i % 2) * 0.45,
       phase: i * 1.1,
     }));
@@ -43,52 +44,6 @@ export class CoverFx {
 
   update(dt) {
     this.time += dt;
-    for (const m of this.motes) {
-      m.x = (m.x + m.vx * dt + 1) % 1;
-      m.y = (m.y + m.vy * dt + 1) % 1;
-    }
-  }
-
-  drawRuneCircle(cx, cy, r) {
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.translate(cx, cy);
-    // Warm breathing outer aura
-    const pulse = 0.72 + 0.28 * Math.sin(this.time * 4.2);
-    const halo = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.7);
-    halo.addColorStop(0, `rgba(255, 240, 170, ${(0.55 * pulse).toFixed(2)})`);
-    halo.addColorStop(0.5, `rgba(249, 158, 38, ${(0.28 * pulse).toFixed(2)})`);
-    halo.addColorStop(1, 'rgba(249, 115, 22, 0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 1.7, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Outer rotating rune ring
-    ctx.rotate(this.time * 0.9);
-    ctx.strokeStyle = `rgba(253, 224, 71, ${(0.72 * pulse).toFixed(2)})`;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = `rgba(251, 146, 60, ${(0.6 * pulse).toFixed(2)})`;
-    ctx.setLineDash([4, 5]);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.74, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Orbiting tiny golden ember glyphs
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      ctx.fillStyle = '#fff6c2';
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
   }
 
   render() {
@@ -141,12 +96,13 @@ export class CoverFx {
     ctx.fillStyle = `rgba(255, 128, 36, ${(0.18 * gp).toFixed(2)})`;
     ctx.beginPath(); ctx.ellipse(w * 0.706, h * 0.362, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
 
-    // 6. Orc army road dust specks (right foreground road)
+    // 6. Orc army road dust specks (bounded strictly on right foreground road!)
     for (const m of this.motes) {
-      const tw = 0.35 + 0.65 * Math.sin(this.time * 2.4 + m.phase);
-      const px = (m.x + ((m.vx * this.time) % 0.08)) * w;
-      const py = (m.y + ((m.vy * this.time) % 0.06)) * h;
-      ctx.fillStyle = `rgba(245, 214, 138, ${(0.36 * tw).toFixed(2)})`;
+      const t = (this.time * m.spd + m.phase * 0.13) % 1;
+      const fade = Math.sin(t * Math.PI);
+      const px = (m.x0 + m.dx * t) * w;
+      const py = (m.y0 + m.dy * t) * h;
+      ctx.fillStyle = `rgba(245, 214, 138, ${(0.42 * fade).toFixed(2)})`;
       ctx.beginPath(); ctx.arc(px, py, m.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();

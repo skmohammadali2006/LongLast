@@ -232,10 +232,16 @@ local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_cr
     dmg = math.floor(dmg * 1.25)
   end
   if defender.team == "enemy" and sim.biomeEffect == "burn_tiles" and attacker and attacker.element == "fire" then
-    dmg = math.floor(dmg * 1.25)
+    dmg = math.floor(dmg * (sim.biomeId == "obsidian_caldera" and 1.35 or 1.25))
+  end
+  if defender.team == "enemy" and sim.biomeId == "sunken_sanctum" and is_magic then
+    dmg = math.floor(dmg * 1.15)
   end
   if defender.team == "enemy" and sim.biomeEffect == "regen" and attacker and attacker.element == "venom" then
     dmg = math.floor(dmg * 1.25)
+  end
+  if defender.team == "enemy" and (sim.biomeEffect == "tailwind" or sim.biomeId == "starlight_nexus") and rng and rng:chance(sim.biomeId == "starlight_nexus" and 0.14 or 0.12) then
+    dmg = math.floor(dmg * 1.45)
   end
 
   local left = dmg
@@ -473,9 +479,15 @@ function M.step_combat(sim, rng, dt)
   if sim.biomeTimer >= 3.0 then
     sim.biomeTimer = 0
     if sim.biomeEffect == "regen" then
-      for _, a in ipairs(allies) do apply_heal(sim, nil, a, has_item(sim.cores, "nature_core") and 21 or 9) end
+      local rh = (sim.biomeId == "sunken_sanctum") and 12 or 9
+      for _, a in ipairs(allies) do apply_heal(sim, nil, a, has_item(sim.cores, "nature_core") and (rh + 12) or rh) end
     elseif has_item(sim.cores, "nature_core") then
       for _, a in ipairs(allies) do apply_heal(sim, nil, a, 12) end
+    end
+    if sim.biomeEffect == "tailwind" then
+      for _, a in ipairs(allies) do a.moveSpeed = math.max(a.moveSpeed or 1, 1.15) end
+    elseif sim.biomeId == "starlight_nexus" then
+      for _, a in ipairs(allies) do a.cd = math.max(0.05, (a.cd or 0.3) * 0.78) end
     end
     if sim.biomeEffect == "burn_tiles" and math.floor(sim.time) % 6 < 3 then
       sim.burningTiles[#sim.burningTiles + 1] = { row = rng:int(0, 2), timer = 4.0 }

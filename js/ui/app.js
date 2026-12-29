@@ -1674,7 +1674,7 @@ function render() {
         <canvas id="coverFxCanvas" class="title-cover-fx"></canvas>
         <div class="title-vignette"></div>
         <div class="title-top-bar">
-          <button id="btnAccount" class="title-chip-btn title-icon-btn" style="border-color:${frameHex};box-shadow:0 0 8px ${frameHex}66;" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;border-color:${frameHex};" ${hdImgAttr((AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0]).id)} alt="Account" /></button>
+          <button id="btnAccount" class="title-chip-btn title-icon-btn" style="border-color:${frameHex};box-shadow:0 0 8px ${frameHex}66;" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:22px;height:22px;border-color:${frameHex};" ${hdImgAttr(account.avatar || 'vanguard')} alt="Account" /></button>
           <div style="display:flex;gap:6px;align-items:center;">
             <button id="btnEmbersPill" class="title-chip-btn title-embers-btn" aria-label="Embers Wallet" title="Embers Details">${meta.embers || 0}◆</button>
             <button id="btnSettings" class="title-chip-btn title-icon-btn title-settings-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4" fill="rgba(255,226,138,0.22)"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
@@ -2658,7 +2658,8 @@ function renderModal() {
     };
     const totalWinsR = allReports.filter((r) => normOut(r.outcome) === 'win').length;
     const winRate = allReports.length ? Math.round((totalWinsR / allReports.length) * 100) : 0;
-    const curAvatar = AVATAR_CHOICES.find((a) => a.id === account.avatar) || AVATAR_CHOICES[0];
+    const curAvatar = AVATAR_CHOICES.find((a) => a.id === account.avatar)
+      || (() => { const sh = STORE_ITEMS.find((x) => x.type === 'character' && x.sprite === account.avatar); return sh ? { id: sh.sprite, label: sh.name } : AVATAR_CHOICES[0]; })();
     const curFrame = FRAME_COLORS.find((f) => f.id === (account.frameColor || 1)) || FRAME_COLORS[0];
     const curBadge = account.titleBadge || 'Forge Knight';
     const customList = loadCustomHeroes();
@@ -2908,16 +2909,29 @@ function renderModal() {
       const p = host.querySelector('#authPass').value;
       const res = authTab === 'signup' ? signUp(u, p) : signIn(u, p);
       if (!res.ok) { showToast(res.reason); return; }
-      account = res.account; applyAccountTheme(); audio.levelUp(); showToast(`Welcome, ${account.username}!`); renderModal(); if (screen === 'menu') render();
+      account = res.account;
+      meta.embers = Math.max(0, Math.floor(Number(account.embers) || 0));
+      saveMeta(meta);
+      applyAccountTheme(); audio.levelUp(); showToast(`Welcome, ${account.username}!`); renderModal(); if (screen === 'menu') render();
     };
     host.querySelectorAll('[data-sw-acc]').forEach((b) => {
       b.onclick = () => {
         const res = switchAccount(b.getAttribute('data-sw-acc'));
-        if (res.ok) { account = res.account; applyAccountTheme(); audio.tab(); showToast(`Switched to ${account.username}!`); renderModal(); if (screen === 'menu') render(); }
+        if (res.ok) {
+          account = res.account;
+          meta.embers = Math.max(0, Math.floor(Number(account.embers) || 0));
+          saveMeta(meta);
+          applyAccountTheme(); audio.tab(); showToast(`Switched to ${account.username}!`); renderModal(); if (screen === 'menu') render();
+        }
       };
     });
     const lo = host.querySelector('#btnLogout');
-    if (lo) lo.onclick = () => { account = signOutToGuest(); applyAccountTheme(); showToast('Signed out to Guest.'); renderModal(); if (screen === 'menu') render(); };
+    if (lo) lo.onclick = () => {
+      account = signOutToGuest();
+      meta.embers = Math.max(0, Math.floor(Number(account.embers) || 0));
+      saveMeta(meta);
+      applyAccountTheme(); showToast('Signed out to Guest.'); renderModal(); if (screen === 'menu') render();
+    };
 
     // Heroes handlers
     const obs = host.querySelector('#btnAccOpenStore');
@@ -3633,9 +3647,7 @@ function renderModal() {
         state.activeMapWave = null;
         state.wave = ARENA_MAPS[nextBiome].startWave;
         state.economy.gold += 40;
-        meta.embers = (meta.embers || 0) + 25;
-        account.embers = (account.embers || 0) + 25;
-        saveMeta(meta); saveAccount(account);
+        syncEmbersTo((meta.embers || 0) + 25);
         selectedMapNodeId = state.arenaMap.available[0];
         audio.victory();
         showToast(`Entered ${ARENA_MAPS[nextBiome].name}! +40g · +25◆`, 2600);

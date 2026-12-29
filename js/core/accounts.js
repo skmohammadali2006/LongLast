@@ -343,7 +343,12 @@ export function renameAccount(account, newName, customStore = null) {
 export function updateAccountProfile(account, patch = {}, customStore = null) {
   if (!account) return { ok: false, reason: 'No active account.' };
   if (typeof patch.avatar === 'string' && isValidAvatar(patch.avatar)) {
-    account.avatar = patch.avatar;
+    const owned = Array.isArray(account.ownedItems) ? account.ownedItems : [];
+    const isBase = AVATAR_CHOICES.some((a) => a.id === patch.avatar);
+    const ownsStoreAv = STORE_ITEMS.some((x) => x.type === 'character' && x.sprite === patch.avatar && owned.includes(x.id));
+    if (isBase || ownsStoreAv) {
+      account.avatar = patch.avatar;
+    }
   }
   if (typeof patch.frameColor === 'number' && patch.frameColor >= 1 && patch.frameColor <= FRAME_COLORS.length) {
     account.frameColor = Math.round(patch.frameColor);
@@ -358,7 +363,11 @@ export function updateAccountProfile(account, patch = {}, customStore = null) {
     account.activeCustomHeroId = patch.activeCustomHeroId || null;
   }
   if ('starterHeroId' in patch) {
-    account.starterHeroId = patch.starterHeroId || null;
+    const sid = patch.starterHeroId || null;
+    const owned = Array.isArray(account.ownedItems) ? account.ownedItems : [];
+    if (!sid || (STORE_ITEMS.some((x) => x.id === sid && x.type === 'character') && owned.includes(sid))) {
+      account.starterHeroId = sid;
+    }
   }
   if (patch.prefs && typeof patch.prefs === 'object') {
     account.prefs = { ...DEFAULT_PREFS, ...(account.prefs || {}), ...patch.prefs };

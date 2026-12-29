@@ -212,7 +212,16 @@ end
 
 function M.update_profile(acc, patch)
   if not acc then return false, "No account" end
-  if patch.avatar and ALLOWED_AVATARS[patch.avatar] then acc.avatar = patch.avatar end
+  if patch.avatar and ALLOWED_AVATARS[patch.avatar] then
+    local base_av = { vanguard = true, ironclad = true, skirmisher = true, arcanist = true, sunweaver = true, warg = true }
+    local ok_av = base_av[patch.avatar]
+    if not ok_av then
+      for _, it in ipairs(store_cat.by_type("character")) do
+        if it.sprite == patch.avatar and M.owns(acc, it.id) then ok_av = true; break end
+      end
+    end
+    if ok_av then acc.avatar = patch.avatar end
+  end
   if patch.frameColor then
     local fc = math.floor(tonumber(patch.frameColor) or 1)
     if fc >= 1 and fc <= 6 then acc.frameColor = fc end
@@ -220,7 +229,17 @@ function M.update_profile(acc, patch)
   if patch.titleBadge and ALLOWED_TITLES[patch.titleBadge] then acc.titleBadge = patch.titleBadge end
   if patch.bio ~= nil then acc.bio = tostring(patch.bio):sub(1, 48) end
   if patch.activeCustomHeroId ~= nil then acc.activeCustomHeroId = patch.activeCustomHeroId end
-  if patch.starterHeroId ~= nil then acc.starterHeroId = patch.starterHeroId end
+  if patch.starterHeroId ~= nil then
+    local sid = patch.starterHeroId
+    if sid == false or sid == "" then
+      acc.starterHeroId = nil
+    else
+      local item = store_cat.find(sid)
+      if item and item.type == "character" and M.owns(acc, sid) then
+        acc.starterHeroId = sid
+      end
+    end
+  end
   M.save(acc)
   return true, acc
 end

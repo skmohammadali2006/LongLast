@@ -102,9 +102,19 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
     if (uBonds.includes('hunter')) { critChance = Math.min(0.95, critChance + 0.15); attackSpeed *= 1.12; }
     if (uBonds.includes('spirit_link')) { magicPower = Math.round(magicPower * 1.2); }
 
-    // Deep Cavern Echo biome bonus (+10% Magic & Spirit power)
+    // Biome combat bonuses (all 8 arenas have real tactical impact!)
     if (biome.id === 'deep_cavern' && (u.role === 'mage' || u.baseId === 'wisp')) {
       magicPower = Math.round(magicPower * 1.1);
+    } else if (biome.id === 'sky_citadel') {
+      attackSpeed *= 1.1;
+      critChance = Math.min(0.95, critChance + 0.12);
+    } else if (biome.id === 'sunken_sanctum' && (u.role === 'mage' || u.baseId === 'wisp')) {
+      magicPower = Math.round(magicPower * 1.15);
+    } else if (biome.id === 'obsidian_caldera' && range <= 1.6) {
+      attack = Math.round(attack * 1.12);
+    } else if (biome.id === 'starlight_nexus') {
+      critChance = Math.min(0.95, critChance + 0.08);
+      critDamage += 0.2;
     }
 
     // Pack Core (beast boost) & Equipment range boost
@@ -204,8 +214,8 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
       critDamage,
       dodge: eff.dodge,
       range,
-      moveSpeed: eff.moveSpeed * biome.enemyMoveMult,
-      energy: 20 + (cores.includes('chrono_core') ? 35 : 0) + (uBonds.includes('spirit_link') ? 15 : 0),
+      moveSpeed: eff.moveSpeed * (biome.id === 'sky_citadel' ? 1.1 : biome.enemyMoveMult),
+      energy: 20 + (cores.includes('chrono_core') ? 35 : 0) + (uBonds.includes('spirit_link') ? 15 : 0) + (biome.id === 'starlight_nexus' ? 25 : 0),
       energyMax: eff.energyMax,
       atkTimer: rng.next() * 0.25,
       ability: getUnitAbility(u),
@@ -350,7 +360,7 @@ export function createCombatSim(playerUnits, waveDef, relics, rng, options = {})
     breached: false,
     biomeId: biome.id,
     burnMult: biome.burnMult * (activeSynergies.includes('Toxic Blaze') ? 1.35 : 1.0),
-    healMult: (cores.includes('nature_core') ? 1.35 : 1.0) * (biome.id === 'ashen_sanctum' ? 1.1 : 1.0),
+    healMult: (cores.includes('nature_core') ? 1.35 : 1.0) * (biome.id === 'ashen_sanctum' ? 1.1 : biome.id === 'sunken_sanctum' ? 1.2 : 1.0),
     activeSynergies,
     destinyMod,
     cores,

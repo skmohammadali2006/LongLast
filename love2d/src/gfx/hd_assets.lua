@@ -275,12 +275,16 @@ function M.draw_gear_icon(cx, cy, r, col)
 end
 
 M.AVATAR_FILES = {
-  vanguard   = "assets/vanguard.jpg",
-  ironclad   = "assets/ironclad.jpg",
-  skirmisher = "assets/skirmisher.jpg",
-  arcanist   = "assets/arcanist.jpg",
-  sunweaver  = "assets/sunweaver.jpg",
-  warg       = "assets/warg.jpg",
+  vanguard       = "assets/vanguard.jpg",
+  ironclad       = "assets/ironclad.jpg",
+  skirmisher     = "assets/skirmisher.jpg",
+  arcanist       = "assets/arcanist.jpg",
+  sunweaver      = "assets/sunweaver.jpg",
+  warg           = "assets/warg.jpg",
+  obsidian_guard = "assets/orc.jpg",
+  venom_stalker  = "assets/skirmisher.jpg",
+  rift_berserker = "assets/vanguard.jpg",
+  alpha_dire     = "assets/warg.jpg",
 }
 
 local function has_love_gfx()
@@ -565,12 +569,13 @@ function M.draw_cover_fx(time, x, y, w, h)
   local gp = 0.45 + 0.55 * math.sin(time * 2.2)
   love.graphics.setColor(1.0, 0.50, 0.14, 0.16 * gp)
   love.graphics.ellipse("fill", x + w * 0.706, y + h * 0.362, 11, 7)
-  -- 6. Orc army road dust motes (right foreground road)
+  -- 6. Orc army road dust motes (bounded strictly on right foreground road!)
   for _, m in ipairs(cover_motes) do
-    local mx = x + (m.x + ((m.vx * time) % 0.08)) * w
-    local my = y + (m.y + ((m.vy * time) % 0.06)) * h
-    local tw = 0.35 + 0.65 * math.sin(time * 2.4 + m.phase)
-    love.graphics.setColor(0.96, 0.84, 0.54, 0.34 * tw)
+    local t = (time * (0.18 + (m.phase % 4) * 0.04) + m.phase * 0.13) % 1
+    local fade = math.sin(t * math.pi)
+    local mx = x + (m.x - 0.032 * t) * w
+    local my = y + (m.y - 0.026 * t) * h
+    love.graphics.setColor(0.96, 0.84, 0.54, 0.40 * fade)
     love.graphics.circle("fill", mx, my, m.r)
   end
   love.graphics.setBlendMode("alpha")
