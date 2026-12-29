@@ -1790,7 +1790,7 @@ function render() {
             <h1 class="title-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></h1>
           </div>
           <div class="hero-menu-stack">
-            <button id="btnPlay" class="hero-play-btn">PLAY</button>
+            <span class="hero-play-wrap"><button id="btnPlay" class="hero-play-btn"><span>PLAY</span><span class="cod-chev">▸</span></button></span>
           </div>
         </div>
       </div>
@@ -2082,17 +2082,23 @@ function refreshUI() {
     </div>
     <div class="hud-group">
       <button id="btnTreasury" class="btn-xs btn-spin" style="height:24px;padding:0 6px;">Vault</button>
+      <button id="btnHudStore" class="btn-xs btn-spin" style="height:24px;padding:0 6px;background:linear-gradient(180deg,#f59e0b 0%,#b45309 100%);color:#fff7e0;" title="Open Store">Store</button>
       <button id="btnWorldMap" class="btn-xs btn-sky" style="height:24px;padding:0 6px;">Map</button>
       <button id="btnSpeed" class="btn-xs" style="height:24px;padding:0 6px;">${combatSpeed}×</button>
       <button id="btnHudSfx" class="btn-xs ${audio.sfxEnabled ? 'btn-active' : 'btn-parch'}" style="height:24px;padding:0 6px;" title="Toggle SFX">SFX</button>
       <button id="btnHudMus" class="btn-xs ${audio.musicEnabled ? 'btn-active' : 'btn-parch'}" style="height:24px;padding:0 6px;" title="Toggle Music">MUS</button>
-      <button id="btnPause" class="btn-xs" style="height:24px;padding:0 6px;">II</button>
+      <button id="btnPause" class="btn-xs" style="height:24px;padding:0 6px;" title="Pause">II</button>
+      <button id="btnHudSettings" class="btn-xs" style="height:24px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg></button>
     </div>
   `;
   hud.querySelector('#btnTreasury').onclick = () => {
     if (screen !== 'prep') { showToast('Vault available between waves.'); return; }
     audio.click();
     openModal('treasury');
+  };
+  hud.querySelector('#btnHudStore').onclick = () => {
+    audio.click();
+    openModal('store');
   };
   hud.querySelector('#btnWorldMap').onclick = () => {
     if (screen !== 'prep') { showToast('Map available between waves.'); return; }
@@ -2113,6 +2119,7 @@ function refreshUI() {
     refreshUI();
   };
   hud.querySelector('#btnPause').onclick = () => openModal('pause');
+  hud.querySelector('#btnHudSettings').onclick = () => { audio.click(); openModal('settings'); };
 
   const timeline = [];
   for (let w = Math.max(1, state.wave - 1); w <= state.wave + 2; w++) {
@@ -3338,13 +3345,25 @@ function renderModal() {
     });
     host.querySelectorAll('[data-store]').forEach((el) => {
       el.onclick = () => {
+        const sid = el.getAttribute('data-store');
         account.embers = Math.max(0, Math.floor(Number(meta.embers) || 0));
-        const res = buyStoreItem(account, el.getAttribute('data-store'));
+        const res = buyStoreItem(account, sid);
         if (!res.ok) { showToast(res.reason); return; }
         syncEmbersTo(account.embers);
         audio.coin();
         applyAccountTheme();
-        showToast(res.bought ? 'Purchased!' : 'Equipped!');
+        const purchased = STORE_ITEMS.find((x) => x.id === sid);
+        if (purchased?.type === 'sword' && combatSim && !combatSim.done) {
+          combatSim.swordColor = purchased.color;
+          for (const a of combatSim.allies) { if (a.alive && purchased.atk) a.attack = Math.max(a.attack, a.attack + Math.round(purchased.atk * 0.5)); }
+        }
+        if (purchased?.type === 'character' && state && screen === 'combat') {
+          showToast(`${purchased.name} unlocked! Deploy after battle.`);
+        } else {
+          showToast(res.bought ? `Purchased ${purchased?.name || 'item'}!` : `Equipped ${purchased?.name || 'item'}!`);
+        }
+        if (state) persist();
+        refreshUI();
         renderModal();
       };
     });
@@ -3625,7 +3644,24 @@ function renderModal() {
       combat_might: ICO.sword, combat_iron: ICO.shield, combat_crit: ICO.flame, combat_surge: ICO.wild,
       start_nudge: ICO.reroll, shop_discount: ICO.scroll, tactics_cap: ICO.shield, stage_frostveil: ICO.gem,
     };
-    const branchColor = { economy: '#f6cf5e', combat: '#fb7185', tactics: '#38bdf8' };
+    const skSvg = (id, col) => {
+      const s = {
+        start_gold: `<circle cx="12" cy="12" r="8" fill="${col}" opacity="0.25"/><circle cx="12" cy="12" r="6" fill="none" stroke="${col}" stroke-width="2"/><path d="M12 8v8M9.5 10.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.5-1 1.4-2.5 1.5-2.5.6-2.5 1.5 1 1.5 2.5 1.5 2.5-.6 2.5-1.5" stroke="${col}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+        start_essence: `<path d="M9 3h6M10 3v5l-4.5 9a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L14 8V3" stroke="${col}" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M7.5 14h9l1.4 3H6.1z" fill="${col}" opacity="0.65"/>`,
+        shop_slot: `<path d="M4 9l1.5-4h13L20 9M5 9v10h14V9M9 19v-5h6v5" stroke="${col}" stroke-width="2" fill="none" stroke-linejoin="round"/>`,
+        lucky_dividend: `<path d="M12 3l2.6 5.5L20.5 9l-4.3 4.1 1.1 6-5.3-2.9L6.7 19l1.1-6L3.5 9l5.9-.5z" fill="${col}" opacity="0.85"/>`,
+        combat_might: `<path d="M19 4L9 14M6 12l6 6M4 20l4-4" stroke="${col}" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M19 4l-4 0.8L18.2 8z" fill="${col}"/>`,
+        combat_iron: `<path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6l7-3z" fill="${col}" opacity="0.28" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`,
+        combat_crit: `<path d="M12 3l2.2 6.5L21 12l-6.8 2.5L12 21l-2.2-6.5L3 12l6.8-2.5z" fill="${col}"/>`,
+        combat_surge: `<path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" fill="${col}"/>`,
+        start_nudge: `<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" stroke="${col}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+        shop_discount: `<path d="M20.5 11.5l-9-9H4v7.5l9 9 7.5-7.5z" stroke="${col}" stroke-width="2" fill="${col}" fill-opacity="0.2" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.5" fill="${col}"/>`,
+        tactics_cap: `<path d="M6 3v18M6 4h11l-2.5 4L17 12H6" stroke="${col}" stroke-width="2" fill="${col}" fill-opacity="0.35" stroke-linejoin="round"/>`,
+        stage_frostveil: `<path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19" stroke="${col}" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="${col}"/>`,
+      };
+      return `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${s[id] || s.combat_crit}</svg>`;
+    };
+    const branchColor = { economy: '#facc15', combat: '#fb7185', tactics: '#38bdf8' };
     const unlocked = meta.unlocks || [];
     const curDef = META_UPGRADES.find((x) => x.id === selectedMetaNode) || META_UPGRADES[0];
     const isOwned = unlocked.includes(curDef.id);
@@ -3634,19 +3670,26 @@ function renderModal() {
       const p = META_UPGRADES.find((o) => o.id === n.req);
       if (!p) return '';
       const learned = unlocked.includes(n.id);
-      const stroke = learned ? '#4ade80' : unlocked.includes(p.id) ? branchColor[n.branch] : '#475569';
-      return `<line x1="${p.x}%" y1="${p.y}%" x2="${n.x}%" y2="${n.y}%" stroke="${stroke}" stroke-width="${learned ? 3.5 : 2.5}" ${learned ? '' : 'stroke-dasharray="5,4"'} />`;
+      const avail = unlocked.includes(p.id);
+      const mx = ((p.x + n.x) / 2).toFixed(1);
+      const d = `M ${p.x} ${p.y} C ${mx} ${p.y}, ${mx} ${n.y}, ${n.x} ${n.y}`;
+      const col = learned ? '#4ade80' : avail ? branchColor[n.branch] : '#475569';
+      return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${learned ? 0.34 : avail ? 0.28 : 0.14}" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+              <path d="${d}" fill="none" stroke="${col}" stroke-width="${learned ? 3 : 2.2}" ${!learned && avail ? 'class="sk-line-anim"' : ''} stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
     }).join('');
     const activeBonuses = META_UPGRADES.filter((u) => unlocked.includes(u.id));
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="skill-tree-modal">
       <div class="sk-head">
-        <h2 style="margin:0;border:none;color:#f6cf5e;font-size:17px;">Skill Tree · ${unlocked.length}/${META_UPGRADES.length}</h2>
-        <span style="font-size:12px;color:#7dd3fc;">Embers: <b>${meta.embers || 0}◆</b></span>
+        <div>
+          <h2 style="margin:0;border:none;color:#fde68a;font-size:18px;padding:0;letter-spacing:1.2px;">CONSTELLATION SKILL TREE</h2>
+          <div style="font-size:10px;color:#94a3b8;">Permanent account mastery · <b style="color:#4ade80;">${unlocked.length}/${META_UPGRADES.length} Unlocked</b></div>
+        </div>
+        <span class="sk-ember-pill">◆ <b>${meta.embers || 0}</b> Embers</span>
       </div>
       <div class="sk-branch-row">
-        <span style="color:#f6cf5e;">● Economy</span>
-        <span style="color:#fb7185;">● Combat</span>
-        <span style="color:#38bdf8;">● Tactics</span>
+        <span class="sk-br-chip" style="color:#facc15;">◆ ECONOMY</span>
+        <span class="sk-br-chip" style="color:#fb7185;">⚔ COMBAT</span>
+        <span class="sk-br-chip" style="color:#38bdf8;">◈ TACTICS</span>
       </div>
       <div class="sk-layout">
         <div class="sk-canvas">
@@ -3654,27 +3697,43 @@ function renderModal() {
           ${META_UPGRADES.map((n) => {
             const own = unlocked.includes(n.id);
             const ok = !n.req || unlocked.includes(n.req);
+            const col = own ? '#4ade80' : ok ? branchColor[n.branch] : '#64748b';
             const cls = `sk-node br-${n.branch} ${own ? 'learned' : ok ? 'available' : ''} ${n.id === curDef.id ? 'selected' : ''}`;
-            return `<button class="${cls}" style="left:${n.x}%;top:${n.y}%;" title="${n.name}" data-sk="${n.id}"><img src="${iconFor[n.id] || ICO.gem}" /></button>`;
+            return `<div class="sk-node-wrap" style="left:${n.x}%;top:${n.y}%;">
+              <button class="${cls}" title="${n.name}" data-sk="${n.id}">${skSvg(n.id, col)}</button>
+              <div class="sk-node-tag ${own ? 'on' : ''}"><span>${n.short || n.name.split(' ')[0]}</span> <b>${own ? '✓' : n.cost}</b></div>
+            </div>`;
           }).join('')}
         </div>
-        <div class="sk-inspector">
-          <div style="font-size:10px;text-transform:uppercase;color:${branchColor[curDef.branch]};font-weight:900;">${curDef.branch} Branch</div>
-          <div style="font-size:13.5px;font-weight:900;color:#fff4c2;">${curDef.name}</div>
-          <div style="font-size:10px;color:${isOwned ? '#4ade80' : reqMet ? '#f6cf5e' : '#94a3b8'};">${isOwned ? '✓ LEARNED (ACTIVE)' : reqMet ? 'AVAILABLE TO UNLOCK' : `REQ: ${META_UPGRADES.find((x) => x.id === curDef.req)?.name || ''}`}</div>
+        <div class="sk-inspector" style="border-color:${isOwned ? '#4ade80' : branchColor[curDef.branch]};">
+          <div class="sk-ins-hero">
+            <div class="sk-ins-medallion" style="border-color:${isOwned ? '#4ade80' : branchColor[curDef.branch]};box-shadow:0 0 14px ${isOwned ? 'rgba(74,222,128,0.4)' : branchColor[curDef.branch] + '55'};">
+              ${skSvg(curDef.id, isOwned ? '#4ade80' : branchColor[curDef.branch])}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-size:9px;text-transform:uppercase;color:${branchColor[curDef.branch]};font-weight:900;letter-spacing:0.8px;">${curDef.branch} Branch</div>
+              <div style="font-size:14px;font-weight:900;color:#fff7d6;line-height:1.15;">${curDef.name}</div>
+            </div>
+          </div>
+          <div style="font-size:10px;font-weight:800;color:${isOwned ? '#4ade80' : reqMet ? '#facc15' : '#94a3b8'};">${isOwned ? '✓ LEARNED & ACTIVE' : reqMet ? '● AVAILABLE TO UNLOCK' : `🔒 REQUIRES: ${META_UPGRADES.find((x) => x.id === curDef.req)?.name || ''}`}</div>
           <div style="font-size:11.5px;color:#e2e8f0;line-height:1.45;">${curDef.desc}</div>
           <div class="sk-bonus-pill">${curDef.bonusShort}</div>
-          <button id="btnBuyNode" class="${isOwned ? 'btn-parch' : (reqMet && (meta.embers || 0) >= curDef.cost ? 'btn-spin' : 'btn-parch')}" style="margin-top:auto;${!isOwned && (!reqMet || (meta.embers || 0) < curDef.cost) ? 'opacity:0.78;' : ''}">${isOwned ? 'ACTIVE' : !reqMet ? `REQ: ${META_UPGRADES.find((x) => x.id === curDef.req)?.name || ''}` : `UNLOCK · ${curDef.cost}◆`}</button>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#cbd5e1;padding:4px 8px;background:rgba(7,11,21,0.7);border:1px solid rgba(148,163,184,0.22);">
+              <span>Unlock Cost</span><b style="color:#facc15;">${curDef.cost} ◆</b>
+            </div>
+            <button id="btnBuyNode" class="${isOwned ? 'btn-parch' : (reqMet && (meta.embers || 0) >= curDef.cost ? 'btn-spin' : 'btn-parch')}" style="height:36px;font-weight:900;letter-spacing:0.6px;${!isOwned && (!reqMet || (meta.embers || 0) < curDef.cost) ? 'opacity:0.78;' : ''}">${isOwned ? '✓ ACTIVE' : !reqMet ? 'LOCKED' : `UNLOCK · ${curDef.cost} ◆`}</button>
+          </div>
         </div>
       </div>
       <div class="sk-summary">
-        <b>Active Bonuses:</b> ${activeBonuses.length ? activeBonuses.map((b) => `<span>${b.bonusShort}</span>`).join(' ') : '<i style="color:#94a3b8;">Unlock nodes above to empower every run &amp; battle!</i>'}
+        <b>Active Perks:</b> ${activeBonuses.length ? activeBonuses.map((b) => `<span>${b.bonusShort}</span>`).join(' ') : '<i style="color:#94a3b8;">Unlock nodes above to empower every run &amp; battle!</i>'}
       </div>
       <div class="sk-legend">
         <span class="lg-l">Locked</span>
         <span class="lg-a">Available</span>
         <span class="lg-g">Learned</span>
-        <button id="mClose" class="btn-xs btn-parch" style="margin-left:auto;">Close</button>
+        <button id="mClose" class="btn-xs btn-parch" style="margin-left:auto;padding:0 12px;">Close</button>
       </div>
     </div></div>`;
     host.querySelectorAll('[data-sk]').forEach((el) => {
@@ -3886,7 +3945,7 @@ function renderModal() {
     const nStyle = NODE_STYLE[curNode.type] || NODE_STYLE.battle;
     const pctDone = Math.round((prog.cleared.length / amap.nodes.length) * 100);
 
-    // Curved cubic-Bézier SVG road paths with dark road casing + animated active golden trail!
+    // Open serpentine cubic-Bézier SVG route paths styled with biome-matched color (NO black border!)
     const svgLines = amap.nodes.flatMap((n) => n.next.map((tid) => {
       const t = amap.nodes.find((x) => x.id === tid);
       if (!t) return '';
@@ -3894,10 +3953,12 @@ function renderModal() {
       const d = `M ${n.x} ${n.y} C ${n.x} ${midY}, ${t.x} ${midY}, ${t.x} ${t.y}`;
       const bothDone = prog.cleared.includes(n.id) && prog.cleared.includes(tid);
       const active = (prog.currentNodeId === n.id || prog.cleared.includes(n.id)) && prog.available.includes(tid);
-      const col = bothDone ? '#4ade80' : active ? '#f6cf5e' : 'rgba(203,213,225,0.42)';
+      const col = bothDone ? '#86efac' : active ? '#fef08a' : amap.accent;
+      const haloOpacity = bothDone ? 0.42 : active ? 0.48 : 0.24;
+      const lineOpacity = bothDone ? 0.96 : active ? 1.0 : 0.68;
       return `
-        <path d="${d}" fill="none" stroke="rgba(8,12,22,0.85)" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke" />
-        <path d="${d}" fill="none" stroke="${col}" stroke-width="${active ? 3.5 : 2.6}" ${bothDone || active ? '' : 'stroke-dasharray="6,6"'} stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        <path d="${d}" fill="none" stroke="${amap.accent}" stroke-opacity="${haloOpacity}" stroke-width="7.5" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        <path d="${d}" fill="none" stroke="${col}" stroke-opacity="${lineOpacity}" stroke-width="${active ? 3.6 : 2.8}" ${bothDone || active ? '' : 'stroke-dasharray="7,6"'} stroke-linecap="round" vector-effect="non-scaling-stroke" />
       `;
     })).join('');
 

@@ -500,11 +500,15 @@ function M.draw(bv, ui, x, y, w, h, opts)
     else
       love.graphics.setColor(1, 1, 1, 1)
     end
+    local vis_top_y = cy - dh * 0.62
+    local vis_half_w = dw * 0.5
     if hd_sp then
       local target_sz = is_boss and (scale * 26) or (scale * 22)
       local s_fit = target_sz / math.max(hd_sp.w, hd_sp.h)
       local hw, hh = hd_sp.w * s_fit, hd_sp.h * s_fit
       local fx = (flip_x and -1 or 1)
+      vis_top_y = cy - hh * 0.72
+      vis_half_w = hw * 0.5
       love.graphics.draw(hd_sp.img, hd_sp.quad, fx * (-hw / 2), -hh * 0.72, 0, fx * s_fit, s_fit)
     else
       love.graphics.draw(img, -dw / 2, -dh * 0.62, 0, scale, scale)
@@ -512,7 +516,7 @@ function M.draw(bv, ui, x, y, w, h, opts)
     love.graphics.pop()
     if custom_crest and not is_enemy then
       love.graphics.setColor(custom_col or P.gold)
-      love.graphics.print(custom_crest, cx + dw * 0.3, cy - dh * 0.62 + bob)
+      love.graphics.print(custom_crest, cx + vis_half_w * 0.8, math.max(y + 18, vis_top_y - 16 + bob))
     end
     -- Per-emote custom animated world FX around hero!
     if em then
@@ -561,21 +565,25 @@ function M.draw(bv, ui, x, y, w, h, opts)
     end
 
     if not is_boss then
-      local bw, bh = 32, 5
-      local bx, by = cx - bw / 2, cy - dh * 0.62 - 9 + bob
-      love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", bx - 1, by - 1, bw + 2, bh + 2)
+      local bw, bh = 36, 5
+      local bx = cx - bw / 2
+      local by = math.max(y + 20, vis_top_y - 13 + bob)
+      love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", bx - 1, by - 1, bw + 2, bh + (en_pct and 5 or 2))
+      love.graphics.setColor(0.18, 0.12, 0.16); love.graphics.rectangle("fill", bx, by, bw, bh)
       love.graphics.setColor(is_enemy and P.crimson or P.jade); love.graphics.rectangle("fill", bx, by, bw * math.max(0, hp_pct), bh)
       if en_pct then
-        love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", bx, by + bh, bw, 3)
-        love.graphics.setColor(P.sky); love.graphics.rectangle("fill", bx, by + bh, bw * math.min(1, en_pct), 2)
+        love.graphics.setColor(0.09, 0.14, 0.22); love.graphics.rectangle("fill", bx, by + bh + 1, bw, 2)
+        love.graphics.setColor(P.sky); love.graphics.rectangle("fill", bx, by + bh + 1, bw * math.min(1, en_pct), 2)
       end
     end
     if evo_ready then
-      love.graphics.setColor(P.gold); love.graphics.rectangle("fill", cx - dw * 0.45, cy - dh * 0.72 + bob, 12, 12)
-      love.graphics.setColor(P.ink); love.graphics.print("^", cx - dw * 0.45 + 2, cy - dh * 0.72 + bob - 1)
+      local ex = cx - 30
+      local ey = math.max(y + 16, vis_top_y - 16 + bob)
+      love.graphics.setColor(P.gold); love.graphics.rectangle("fill", ex, ey, 11, 11)
+      love.graphics.setColor(P.ink); love.graphics.print("^", ex + 2, ey - 1)
     end
     if locked then
-      love.graphics.setColor(P.sky); love.graphics.print("L", cx + dw * 0.25, cy - dh * 0.7)
+      love.graphics.setColor(P.sky); love.graphics.print("L", cx + 22, math.max(y + 16, vis_top_y - 16 + bob))
     end
   end
 

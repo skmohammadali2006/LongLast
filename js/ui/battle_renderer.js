@@ -1408,42 +1408,51 @@ export class BattleRenderer {
       this.drawEmberGlow(cx + drawW * 0.22, cy - drawH * 0.05 + bob, 7.5, bobPhase + 2.4, 0.92);
       this.drawEmberGlow(cx, cy - drawH * 0.35 + bob, 8, bobPhase + 4.7, 0.95);
     }
+    const visTop = hd
+      ? (cy - (isBoss ? Math.round(scale * 26) : Math.round(scale * 22)) * 0.72)
+      : (cy - drawH * 0.62);
+    const visHalfW = hd ? (isBoss ? Math.round(scale * 26) : Math.round(scale * 22)) * 0.5 : (drawW * 0.5);
+
     if (poison > 0) {
       ctx.fillStyle = '#9e52e0';
-      ctx.fillRect(Math.round(cx + 6), Math.round(cy - drawH * 0.7 + bob), 6, 6);
+      ctx.fillRect(Math.round(cx + visHalfW * 0.75), Math.round(visTop - 8 + bob), 6, 6);
     }
 
-    // Crisp classic pixel HP bar ABOVE unit head (high visibility on bright meadow!)
+    // Crisp pixel HP bar floating CLEANLY ABOVE character head/crown (never across the face!)
     if (!isBoss) {
-      const bw = 34;
+      const bw = 36;
       const bh = 5;
-      const bx = Math.round(cx - bw / 2);
-      const by = Math.round(cy - drawH * 0.62 - 9 + bob);
-      ctx.fillStyle = '#201820';
-      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-      ctx.fillStyle = isEnemy ? '#d94646' : '#4eb860';
+      const bx = Math.round(drawCx - bw / 2);
+      const by = Math.max(20, Math.round(visTop - 13 + bob));
+      ctx.fillStyle = '#140e14';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + (energyPct !== null ? 5 : 2));
+      ctx.fillStyle = '#2d2028';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = isEnemy ? '#ef4444' : '#4ade80';
       ctx.fillRect(bx, by, Math.max(0, Math.round(bw * hpPct)), bh);
       if (energyPct !== null) {
-        ctx.fillStyle = '#201820';
-        ctx.fillRect(bx, by + bh, bw, 3);
-        ctx.fillStyle = '#55b9e8';
-        ctx.fillRect(bx, by + bh, Math.max(0, Math.round(bw * energyPct)), 2);
+        ctx.fillStyle = '#182438';
+        ctx.fillRect(bx, by + bh + 1, bw, 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(bx, by + bh + 1, Math.max(0, Math.round(bw * energyPct)), 2);
       }
     }
 
     if (locked) {
-      ctx.drawImage(getSprite('lock'), Math.round(cx + drawW * 0.25), Math.round(cy - drawH * 0.68), 11, 9);
+      ctx.drawImage(getSprite('lock'), Math.round(drawCx + 20), Math.max(16, Math.round(visTop - 15 + bob)), 11, 9);
     }
     if (evolveReady) {
+      const ex = Math.round(drawCx - 31);
+      const ey = Math.max(16, Math.round(visTop - 16 + bob));
       ctx.fillStyle = '#f6cf5e';
-      ctx.fillRect(Math.round(cx - drawW * 0.52), Math.round(cy - drawH * 0.7 + bob), 12, 12);
+      ctx.fillRect(ex, ey, 11, 11);
       ctx.strokeStyle = '#201820';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(Math.round(cx - drawW * 0.52), Math.round(cy - drawH * 0.7 + bob), 12, 12);
+      ctx.strokeRect(ex, ey, 11, 11);
       ctx.fillStyle = '#201820';
-      ctx.font = '900 10px monospace';
+      ctx.font = '900 9px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('↑', Math.round(cx - drawW * 0.52 + 6), Math.round(cy - drawH * 0.7 + 10 + bob));
+      ctx.fillText('↑', ex + 5.5, ey + 9);
     }
     if (label && !isBoss) {
       ctx.font = 'bold 9px monospace';

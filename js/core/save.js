@@ -113,21 +113,22 @@ export function listSaveSlots(customStorage = null) {
 }
 
 export const META_UPGRADES = [
-  // Economy Branch (Gold)
-  { id: 'start_gold',      branch: 'economy', req: null,           x: 13, y: 50, name: 'Guild Purse',     cost: 25, desc: 'Start every run with +22 Gold.', bonusShort: '+22 Start Gold' },
-  { id: 'start_essence',   branch: 'economy', req: 'start_gold',   x: 37, y: 20, name: 'Aether Flask',    cost: 35, desc: 'Start every run with +2 Shop Essence.', bonusShort: '+2 Start Essence' },
-  { id: 'shop_slot',       branch: 'economy', req: 'start_essence',x: 63, y: 20, name: 'Extra Stall',     cost: 45, desc: 'Forge Shop displays 4 offers instead of 3.', bonusShort: '+1 Shop Slot' },
-  { id: 'lucky_dividend',  branch: 'economy', req: 'shop_slot',    x: 87, y: 20, name: 'War Dividend',    cost: 55, desc: 'Earn +12 bonus Gold after every wave win.', bonusShort: '+12g/Win' },
-  // Combat Branch (Crimson)
-  { id: 'combat_might',    branch: 'combat',  req: 'start_gold',   x: 37, y: 50, name: 'Forged Blades',   cost: 30, desc: 'All allied heroes gain +15% Attack & Magic Power.', bonusShort: '+15% ATK/MAG' },
-  { id: 'combat_iron',     branch: 'combat',  req: 'combat_might', x: 63, y: 46, name: 'Tempered Mail',   cost: 40, desc: 'All allied heroes gain +15% Max HP & +10 Armor.', bonusShort: '+15% HP/+10 ARM' },
-  { id: 'combat_crit',     branch: 'combat',  req: 'combat_might', x: 63, y: 62, name: 'Keen Edge',       cost: 50, desc: 'All allies gain +10% Crit Chance & +25% Crit Damage.', bonusShort: '+10% Crit' },
-  { id: 'combat_surge',    branch: 'combat',  req: 'combat_iron',  x: 87, y: 50, name: 'Forge Conduit',   cost: 60, desc: 'Start battles at 50% Surge & charge Surge 30% faster.', bonusShort: '50% Start Surge' },
-  // Tactics Branch (Cyan)
-  { id: 'start_nudge',     branch: 'tactics', req: 'start_gold',   x: 37, y: 80, name: 'Brass Nudge Gear',cost: 30, desc: 'Start every run with +1 Nudge & +1 Rotate charge.', bonusShort: '+1 Nudge/+1 Rot' },
-  { id: 'shop_discount',   branch: 'tactics', req: 'start_nudge',  x: 63, y: 80, name: 'Trade Charter',   cost: 45, desc: '15% discount on all Forge Shop prices.', bonusShort: '-15% Shop Cost' },
-  { id: 'tactics_cap',     branch: 'tactics', req: 'start_nudge',  x: 87, y: 68, name: 'War Banner',      cost: 55, desc: 'Increase squad Army Cap by +1 permanently.', bonusShort: '+1 Army Cap' },
-  { id: 'stage_frostveil', branch: 'tactics', req: 'shop_discount',x: 87, y: 86, name: 'Frostveil Key',   cost: 60, desc: 'Start runs with +1 Wild Token & Frostveil access.', bonusShort: '+1 Wild Token' },
+  // Clean 3-Lane Constellation Layout (ZERO overlapping nodes or labels!)
+  // Economy Branch (Gold — top lane y=19)
+  { id: 'start_gold',      branch: 'economy', req: null,           x: 11, y: 50, short: 'Purse',    name: 'Guild Purse',     cost: 25, desc: 'Start every run with +22 Gold.', bonusShort: '+22 Start Gold' },
+  { id: 'start_essence',   branch: 'economy', req: 'start_gold',   x: 34, y: 19, short: 'Flask',    name: 'Aether Flask',    cost: 35, desc: 'Start every run with +2 Shop Essence.', bonusShort: '+2 Start Essence' },
+  { id: 'shop_slot',       branch: 'economy', req: 'start_essence',x: 60, y: 19, short: 'Stall',    name: 'Extra Stall',     cost: 45, desc: 'Forge Shop displays 4 offers instead of 3.', bonusShort: '+1 Shop Slot' },
+  { id: 'lucky_dividend',  branch: 'economy', req: 'shop_slot',    x: 87, y: 19, short: 'Dividend', name: 'War Dividend',    cost: 55, desc: 'Earn +12 bonus Gold after every wave win.', bonusShort: '+12g/Win' },
+  // Combat Branch (Crimson — center lane y=50)
+  { id: 'combat_might',    branch: 'combat',  req: 'start_gold',   x: 33, y: 50, short: 'Blades',   name: 'Forged Blades',   cost: 30, desc: 'All allied heroes gain +15% Attack & Magic Power.', bonusShort: '+15% ATK/MAG' },
+  { id: 'combat_iron',     branch: 'combat',  req: 'combat_might', x: 52, y: 50, short: 'Mail',     name: 'Tempered Mail',   cost: 40, desc: 'All allied heroes gain +15% Max HP & +10 Armor.', bonusShort: '+15% HP/+10 ARM' },
+  { id: 'combat_crit',     branch: 'combat',  req: 'combat_iron',  x: 70, y: 50, short: 'Edge',     name: 'Keen Edge',       cost: 50, desc: 'All allies gain +10% Crit Chance & +25% Crit Damage.', bonusShort: '+10% Crit' },
+  { id: 'combat_surge',    branch: 'combat',  req: 'combat_crit',  x: 89, y: 50, short: 'Conduit',  name: 'Forge Conduit',   cost: 60, desc: 'Start battles at 50% Surge & charge Surge 30% faster.', bonusShort: '50% Start Surge' },
+  // Tactics Branch (Cyan — bottom lane y=81)
+  { id: 'start_nudge',     branch: 'tactics', req: 'start_gold',   x: 33, y: 81, short: 'Nudge',    name: 'Brass Nudge Gear',cost: 30, desc: 'Start every run with +1 Nudge & +1 Rotate charge.', bonusShort: '+1 Nudge/+1 Rot' },
+  { id: 'shop_discount',   branch: 'tactics', req: 'start_nudge',  x: 52, y: 81, short: 'Charter',  name: 'Trade Charter',   cost: 45, desc: '15% discount on all Forge Shop prices.', bonusShort: '-15% Shop Cost' },
+  { id: 'tactics_cap',     branch: 'tactics', req: 'shop_discount',x: 70, y: 81, short: 'Banner',   name: 'War Banner',      cost: 55, desc: 'Increase squad Army Cap by +1 permanently.', bonusShort: '+1 Army Cap' },
+  { id: 'stage_frostveil', branch: 'tactics', req: 'tactics_cap',  x: 89, y: 81, short: 'FrostKey', name: 'Frostveil Key',   cost: 60, desc: 'Start runs with +1 Wild Token & Frostveil access.', bonusShort: '+1 Wild Token' },
 ];
 
 export function loadMeta(customStorage = null) {

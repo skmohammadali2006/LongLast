@@ -1081,32 +1081,58 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "meta_tree" then
     reconcile_embers()
     ctx.meta.unlocks = ctx.meta.unlocks or {}
-    -- Dark-navy & gold framed Skill Tree matching HTML .skill-tree-modal!
-    ui_w.rect_bevel(mx, my, mw, mh, { 0.08, 0.11, 0.18, 1 }, P.gold, P.plumDark, P.gold)
+    -- 1000X Enhanced Constellation Skill Tree!
+    ui_w.rect_bevel(mx, my, mw, mh, { 0.045, 0.065, 0.125, 0.99 }, { 0.86, 0.67, 0.28, 1 }, P.plumDark, { 0.96, 0.81, 0.37, 1 })
     local unlocked = ctx.meta.unlocks or {}
     local by_id = {}
     for _, u in ipairs(meta_data.META_UPGRADES) do by_id[u.id] = u end
     local sel_id = (ctx.selMetaNode and by_id[ctx.selMetaNode]) and ctx.selMetaNode or meta_data.META_UPGRADES[1].id
     ctx.selMetaNode = sel_id
     local cur = by_id[sel_id]
-    local bcol = { economy = { 0.96, 0.81, 0.37 }, combat = { 0.98, 0.44, 0.52 }, tactics = { 0.22, 0.74, 0.97 } }
+    local bcol = { economy = { 0.98, 0.80, 0.08 }, combat = { 0.98, 0.44, 0.52 }, tactics = { 0.22, 0.74, 0.97 } }
 
-    -- Header + Branch Legend
+    -- Ornate Header + Ember Pill + Branch Chips
     local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
     local hf = hd.get_heading_font()
     if hf and love.graphics.setFont then love.graphics.setFont(hf) end
-    love.graphics.setColor(P.goldLight)
-    love.graphics.print("SKILL TREE  ·  " .. #unlocked .. "/" .. #meta_data.META_UPGRADES, mx + 20, my + 12)
+    love.graphics.setColor(1.0, 0.92, 0.62)
+    love.graphics.print("CONSTELLATION SKILL TREE", mx + 18, my + 10)
     if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
-    love.graphics.setColor(0.49, 0.83, 0.99); love.graphics.printf("Embers: " .. (ctx.meta.embers or 0), mx + mw - 180, my + 16, 160, "right")
-    love.graphics.setColor(bcol.economy); love.graphics.print("* Economy", mx + 22, my + 38)
-    love.graphics.setColor(bcol.combat);  love.graphics.print("* Combat",  mx + 114, my + 38)
-    love.graphics.setColor(bcol.tactics); love.graphics.print("* Tactics", mx + 196, my + 38)
+    love.graphics.setColor(0.62, 0.70, 0.82)
+    love.graphics.print(#unlocked .. "/" .. #meta_data.META_UPGRADES .. " UNLOCKED", mx + 290, my + 16)
+    -- Glowing Ember Pill
+    ui_w.rect_bevel(mx + mw - 144, my + 10, 126, 24, { 0.08, 0.14, 0.26, 1 }, { 0.22, 0.74, 0.97, 1 }, P.plumDark, { 0.49, 0.83, 0.99, 1 })
+    hd.draw_ember_gem(mx + mw - 130, my + 22, 6, ctx.bv.time)
+    love.graphics.setColor(0.75, 0.92, 1.0)
+    love.graphics.printf(tostring(ctx.meta.embers or 0) .. " Embers", mx + mw - 118, my + 16, 94, "center")
+    -- Branch Pills
+    local br_pills = { { "ECONOMY", bcol.economy, mx + 18 }, { "COMBAT", bcol.combat, mx + 104 }, { "TACTICS", bcol.tactics, mx + 186 } }
+    for _, bp in ipairs(br_pills) do
+      love.graphics.setColor(bp[2][1], bp[2][2], bp[2][3], 0.18)
+      love.graphics.rectangle("fill", bp[3], my + 37, 78, 16, 7, 7)
+      love.graphics.setColor(bp[2][1], bp[2][2], bp[2][3], 0.88)
+      love.graphics.setLineWidth(1)
+      love.graphics.rectangle("line", bp[3], my + 37, 78, 16, 7, 7)
+      love.graphics.printf(bp[1], bp[3], my + 39, 78, "center")
+    end
 
-    -- Left Node Graph Canvas
-    local cx0, cy0, cw0, ch0 = mx + 18, my + 58, 396, 266
-    ui_w.rect_bevel(cx0, cy0, cw0, ch0, { 0.05, 0.07, 0.13, 1 }, { 0.20, 0.27, 0.40, 1 }, P.plumDark, { 0.20, 0.27, 0.40, 1 })
-    love.graphics.setLineWidth(3)
+    -- Left Cosmic Constellation Graph Canvas
+    local cx0, cy0, cw0, ch0 = mx + 18, my + 58, 396, 268
+    ui_w.rect_bevel(cx0, cy0, cw0, ch0, { 0.028, 0.042, 0.086, 1 }, { 0.34, 0.44, 0.62, 0.7 }, P.plumDark, { 0.76, 0.60, 0.26, 0.65 })
+    -- Soft branch nebula washes
+    love.graphics.setBlendMode("add")
+    love.graphics.setColor(0.98, 0.80, 0.08, 0.06); love.graphics.ellipse("fill", cx0 + cw0 * 0.56, cy0 + ch0 * 0.19, cw0 * 0.40, 32)
+    love.graphics.setColor(0.98, 0.44, 0.52, 0.06); love.graphics.ellipse("fill", cx0 + cw0 * 0.56, cy0 + ch0 * 0.50, cw0 * 0.40, 32)
+    love.graphics.setColor(0.22, 0.74, 0.97, 0.06); love.graphics.ellipse("fill", cx0 + cw0 * 0.56, cy0 + ch0 * 0.81, cw0 * 0.40, 32)
+    -- Subtle twinkling constellation stars
+    for si = 1, 22 do
+      local sx = cx0 + ((si * 67 + 19) % (cw0 - 16)) + 8
+      local sy = cy0 + ((si * 43 + 11) % (ch0 - 16)) + 8
+      local sa = 0.22 + 0.28 * math.sin((ctx.bv.time or 0) * 2.1 + si * 1.4)
+      love.graphics.setColor(0.85, 0.92, 1.0, sa)
+      love.graphics.circle("fill", sx, sy, (si % 3 == 0) and 1.3 or 0.85)
+    end
+    -- Glowing double-pass energy conduit lines
     for _, u in ipairs(meta_data.META_UPGRADES) do
       if u.req and by_id[u.req] then
         local p = by_id[u.req]
@@ -1114,36 +1140,47 @@ local function draw_modal(fx, fy, fw, fh)
         local x2, y2 = cx0 + (u.x / 100) * cw0, cy0 + (u.y / 100) * ch0
         local learned = has(unlocked, u.id)
         local avail = has(unlocked, p.id)
-        love.graphics.setColor(learned and { 0.29, 0.87, 0.50, 1 } or avail and bcol[u.branch] or { 0.28, 0.34, 0.44, 0.85 })
-        love.graphics.line(x1, y1, x2, y2)
+        local lc = learned and { 0.29, 0.87, 0.50 } or (avail and bcol[u.branch] or { 0.34, 0.42, 0.56 })
+        local mx_seg = (x1 + x2) / 2
+        love.graphics.setColor(lc[1], lc[2], lc[3], learned and 0.26 or avail and 0.22 or 0.10)
+        love.graphics.setLineWidth(7)
+        love.graphics.line(x1, y1, mx_seg, y1, mx_seg, y2, x2, y2)
+        love.graphics.setColor(lc[1], lc[2], lc[3], learned and 0.95 or avail and 0.85 or 0.38)
+        love.graphics.setLineWidth(learned and 2.6 or 1.9)
+        love.graphics.line(x1, y1, mx_seg, y1, mx_seg, y2, x2, y2)
       end
     end
+    love.graphics.setBlendMode("alpha")
+
     local function draw_sk_icon(id, nx, ny, col)
       love.graphics.setColor(col[1], col[2], col[3], 1)
       if id == "start_gold" or id == "lucky_dividend" then
-        love.graphics.circle("fill", nx, ny, 7)
-        love.graphics.setColor(0.08, 0.10, 0.16, 1); love.graphics.circle("line", nx, ny, 4)
+        love.graphics.circle("fill", nx, ny, 7.5)
+        love.graphics.setColor(0.06, 0.08, 0.14, 1); love.graphics.setLineWidth(1.5); love.graphics.circle("line", nx, ny, 4.2)
       elseif id == "start_essence" then
         love.graphics.polygon("fill", nx, ny - 8, nx + 7, ny, nx, ny + 8, nx - 7, ny)
+        love.graphics.setColor(1, 1, 1, 0.55); love.graphics.polygon("fill", nx, ny - 5, nx + 3, ny, nx, ny + 2, nx - 3, ny)
       elseif id == "shop_slot" or id == "shop_discount" then
-        love.graphics.rectangle("fill", nx - 6, ny - 7, 12, 14)
-        love.graphics.setColor(0.08, 0.10, 0.16, 1); love.graphics.line(nx - 4, ny - 2, nx + 4, ny - 2); love.graphics.line(nx - 4, ny + 2, nx + 4, ny + 2)
+        love.graphics.rectangle("fill", nx - 6, ny - 6, 12, 12, 2, 2)
+        love.graphics.setColor(0.06, 0.08, 0.14, 1); love.graphics.setLineWidth(1.6)
+        love.graphics.line(nx - 4, ny - 2, nx + 4, ny - 2); love.graphics.line(nx - 4, ny + 2, nx + 4, ny + 2)
       elseif id == "combat_might" or id == "combat_crit" then
-        love.graphics.setLineWidth(2.5); love.graphics.line(nx - 6, ny + 6, nx + 6, ny - 6)
+        love.graphics.setLineWidth(2.6); love.graphics.line(nx - 6, ny + 6, nx + 6, ny - 6)
         love.graphics.line(nx - 3, ny + 1, nx + 2, ny + 6)
+        love.graphics.circle("fill", nx - 6, ny + 6, 2)
       elseif id == "combat_iron" or id == "tactics_cap" then
-        love.graphics.polygon("fill", nx - 6, ny - 6, nx + 6, ny - 6, nx + 6, ny + 1, nx, ny + 8, nx - 6, ny + 1)
+        love.graphics.polygon("fill", nx - 6.5, ny - 6, nx + 6.5, ny - 6, nx + 6.5, ny + 1, nx, ny + 8, nx - 6.5, ny + 1)
       elseif id == "combat_surge" then
         love.graphics.polygon("fill", nx + 2, ny - 8, nx - 5, ny + 1, nx + 1, ny + 1, nx - 2, ny + 8, nx + 6, ny - 1, nx, ny - 1)
       elseif id == "start_nudge" then
-        love.graphics.setLineWidth(2); love.graphics.circle("line", nx, ny, 6)
+        love.graphics.setLineWidth(2.2); love.graphics.circle("line", nx, ny, 6)
         love.graphics.polygon("fill", nx + 5, ny - 4, nx + 9, ny + 1, nx + 2, ny + 1)
       else
-        love.graphics.setLineWidth(2)
+        love.graphics.setLineWidth(2.2)
         love.graphics.line(nx, ny - 7, nx, ny + 7); love.graphics.line(nx - 7, ny, nx + 7, ny)
         love.graphics.line(nx - 5, ny - 5, nx + 5, ny + 5); love.graphics.line(nx + 5, ny - 5, nx - 5, ny + 5)
       end
-      love.graphics.setLineWidth(2)
+      love.graphics.setLineWidth(1.5)
     end
 
     for _, u in ipairs(meta_data.META_UPGRADES) do
@@ -1152,40 +1189,64 @@ local function draw_modal(fx, fy, fw, fh)
       local is_sel = (u.id == sel_id)
       local nx = cx0 + (u.x / 100) * cw0
       local ny = cy0 + (u.y / 100) * ch0
-      local ring = own and { 0.29, 0.87, 0.50, 1 } or (ok_req and bcol[u.branch] or { 0.34, 0.40, 0.50, 1 })
-      if is_sel then
+      local ring = own and { 0.29, 0.87, 0.50, 1 } or (ok_req and bcol[u.branch] or { 0.34, 0.42, 0.54, 1 })
+      if is_sel or (ok_req and not own) then
+        local pa = is_sel and 0.34 or (0.14 + 0.08 * math.sin((ctx.bv.time or 0) * 4))
         love.graphics.setBlendMode("add")
-        love.graphics.setColor(ring[1], ring[2], ring[3], 0.28)
-        love.graphics.circle("fill", nx, ny, 24)
+        love.graphics.setColor(ring[1], ring[2], ring[3], pa)
+        love.graphics.circle("fill", nx, ny, is_sel and 25 or 21)
         love.graphics.setBlendMode("alpha")
+      end
+      if is_sel then
         love.graphics.setColor(1.0, 0.94, 0.58, 0.98)
-        love.graphics.setLineWidth(2.5)
+        love.graphics.setLineWidth(2.2)
         love.graphics.circle("line", nx, ny, 21)
       end
-      love.graphics.setColor(own and { 0.11, 0.30, 0.20, 1 } or ok_req and { 0.12, 0.18, 0.30, 1 } or { 0.08, 0.11, 0.18, 1 })
+      love.graphics.setColor(own and { 0.08, 0.30, 0.19, 1 } or ok_req and { 0.11, 0.17, 0.29, 1 } or { 0.07, 0.10, 0.16, 1 })
       love.graphics.circle("fill", nx, ny, 16)
       love.graphics.setColor(ring); love.graphics.setLineWidth(is_sel and 2.5 or 2); love.graphics.circle("line", nx, ny, 16)
-      draw_sk_icon(u.id, nx, ny, own and { 0.55, 0.96, 0.68 } or ring)
-      love.graphics.setColor(own and { 0.55, 0.96, 0.68, 1 } or { 0.88, 0.91, 0.96, 0.95 })
-      love.graphics.printf(own and "ON" or tostring(u.cost), nx - 20, ny + 18, 40, "center")
+      love.graphics.setColor(1, 1, 1, 0.16); love.graphics.setLineWidth(1); love.graphics.circle("line", nx, ny, 12.5)
+      draw_sk_icon(u.id, nx, ny, own and { 0.65, 0.98, 0.76 } or ring)
+      -- Clean pill tag underneath (ZERO overlap with node circle or adjacent tags!)
+      local tag_txt = (u.short or u.name:match("%S+")) .. " " .. (own and "ON" or tostring(u.cost))
+      local tw = 58
+      love.graphics.setColor(0.03, 0.05, 0.10, 0.92)
+      love.graphics.rectangle("fill", nx - tw / 2, ny + 18, tw, 13, 3, 3)
+      love.graphics.setColor(own and { 0.29, 0.87, 0.50, 0.65 } or { 0.45, 0.55, 0.72, 0.42 })
+      love.graphics.setLineWidth(1)
+      love.graphics.rectangle("line", nx - tw / 2, ny + 18, tw, 13, 3, 3)
+      love.graphics.setColor(own and { 0.55, 0.96, 0.68, 1 } or (ok_req and { 0.99, 0.90, 0.52, 1 } or { 0.70, 0.76, 0.86, 0.95 }))
+      love.graphics.printf(tag_txt, nx - tw / 2, ny + 18, tw, "center")
       local pick = u.id
-      ui_w.hitbox(ctx.ui, "skn_" .. u.id, nx - 22, ny - 22, 44, 46, function() ctx.selMetaNode = pick; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "skn_" .. u.id, nx - 26, ny - 22, 52, 54, function() ctx.selMetaNode = pick; audio.play("click") end)
     end
 
-    -- Right Inspector Card
-    local ix, iy, iw, ih = mx + 424, my + 58, 198, 266
-    ui_w.rect_bevel(ix, iy, iw, ih, { 0.09, 0.13, 0.22, 1 }, bcol[cur.branch] or P.gold, P.plumDark, bcol[cur.branch] or P.gold)
+    -- Right Elevated Hero Inspector Card
+    local ix, iy, iw, ih = mx + 424, my + 58, 198, 268
+    local ic = has(unlocked, cur.id) and { 0.29, 0.87, 0.50, 1 } or (bcol[cur.branch] or P.gold)
+    ui_w.rect_bevel(ix, iy, iw, ih, { 0.075, 0.11, 0.20, 1 }, ic, P.plumDark, ic)
     local cur_own = has(unlocked, cur.id)
     local cur_req = (not cur.req) or has(unlocked, cur.req)
-    love.graphics.setColor(bcol[cur.branch]); love.graphics.print(string.upper(cur.branch) .. " BRANCH", ix + 12, iy + 14)
-    love.graphics.setColor(1.0, 0.96, 0.80); love.graphics.printf(cur.name, ix + 12, iy + 36, iw - 24, "left")
+    -- Glowing Preview Medallion inside Inspector
+    love.graphics.setBlendMode("add"); love.graphics.setColor(ic[1], ic[2], ic[3], 0.20); love.graphics.circle("fill", ix + 30, iy + 32, 22); love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(0.08, 0.12, 0.22, 1); love.graphics.circle("fill", ix + 30, iy + 32, 18)
+    love.graphics.setColor(ic); love.graphics.setLineWidth(2); love.graphics.circle("line", ix + 30, iy + 32, 18)
+    draw_sk_icon(cur.id, ix + 30, iy + 32, ic)
+    love.graphics.setColor(bcol[cur.branch]); love.graphics.print(string.upper(cur.branch), ix + 56, iy + 14)
+    love.graphics.setColor(1.0, 0.96, 0.82); love.graphics.printf(cur.name, ix + 56, iy + 30, iw - 66, "left")
+    love.graphics.setColor(1, 1, 1, 0.12); love.graphics.rectangle("fill", ix + 12, iy + 58, iw - 24, 1)
     love.graphics.setColor(cur_own and { 0.29, 0.87, 0.50 } or cur_req and P.goldLight or P.textDim)
-    love.graphics.print(cur_own and "LEARNED (ACTIVE)" or cur_req and "AVAILABLE" or ("REQ: " .. (by_id[cur.req] and by_id[cur.req].name or "")), ix + 12, iy + 60)
-    love.graphics.setColor(0.88, 0.91, 0.96)
-    love.graphics.printf(cur.desc or "", ix + 12, iy + 92, iw - 24, "left")
-    ui_w.rect_bevel(ix + 12, iy + 168, iw - 24, 30, { 0.14, 0.20, 0.34, 1 }, bcol[cur.branch], P.plumDark, P.plumDark)
-    love.graphics.setColor(P.goldLight); love.graphics.printf("Cost: " .. cur.cost .. " Embers", ix + 12, iy + 177, iw - 24, "center")
-    ui_w.button(ctx.ui, "sk_buy", ix + 12, iy + ih - 44, iw - 24, 32, cur_own and "ACTIVE" or (not cur_req and ("REQ: " .. (by_id[cur.req] and by_id[cur.req].name or "Prev")) or ("UNLOCK · " .. cur.cost .. " Emb")), {
+    love.graphics.print(cur_own and "LEARNED & ACTIVE" or cur_req and "AVAILABLE TO UNLOCK" or ("REQ: " .. (by_id[cur.req] and by_id[cur.req].name or "")), ix + 12, iy + 66)
+    love.graphics.setColor(0.88, 0.92, 0.97)
+    love.graphics.printf(cur.desc or "", ix + 12, iy + 90, iw - 24, "left")
+    -- Bonus Pill
+    ui_w.rect_bevel(ix + 12, iy + 144, iw - 24, 24, { 0.08, 0.26, 0.17, 1 }, { 0.29, 0.87, 0.50, 1 }, P.plumDark, { 0.29, 0.87, 0.50, 1 })
+    love.graphics.setColor(0.75, 0.98, 0.82); love.graphics.printf(cur.bonus or "+Perk", ix + 12, iy + 149, iw - 24, "center")
+    -- Cost Row
+    ui_w.rect_bevel(ix + 12, iy + 180, iw - 24, 28, { 0.04, 0.07, 0.14, 1 }, { 0.34, 0.44, 0.62, 0.7 }, P.plumDark, P.plumDark)
+    love.graphics.setColor(0.74, 0.80, 0.90); love.graphics.print("Cost", ix + 20, iy + 187)
+    love.graphics.setColor(P.goldLight); love.graphics.printf(tostring(cur.cost) .. " Emb", ix + 12, iy + 187, iw - 32, "right")
+    ui_w.button(ctx.ui, "sk_buy", ix + 12, iy + ih - 44, iw - 24, 34, cur_own and "ACTIVE" or (not cur_req and "LOCKED" or ("UNLOCK · " .. cur.cost .. " Emb")), {
       style = cur_own and "parch" or (cur_req and (ctx.meta.embers or 0) >= cur.cost and "gold" or "plum"),
       onClick = function()
         reconcile_embers()
@@ -1794,8 +1855,15 @@ local function draw_modal(fx, fy, fw, fh)
         if ok then
           ctx.meta.embers = math.max(0, math.floor(tonumber(acc.embers) or 0))
           if it.type == "theme" then P.apply_theme(store_cat.get_theme(it.id)) end
-          if it.type == "sword" then ctx.meta.equippedSword = store_cat.get_sword(it.id) end
+          if it.type == "sword" then
+            local sw = store_cat.get_sword(it.id)
+            ctx.meta.equippedSword = sw
+            if ctx.combatSim and not ctx.combatSim.done and sw then
+              ctx.combatSim.swordColor = sw.color
+            end
+          end
           save.save_meta(ctx.meta)
+          if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
           audio.play("evolve"); notify(res == "bought" and ("Unlocked " .. it.name .. "!") or ("Equipped " .. it.name))
         else notify(res) end
       end })
@@ -1965,19 +2033,26 @@ local function draw_modal(fx, fy, fw, fh)
     love.graphics.polygon("fill", comp_x, comp_y - 18, comp_x + 5, comp_y, comp_x, comp_y + 18, comp_x - 5, comp_y)
     love.graphics.polygon("fill", comp_x - 18, comp_y, comp_x, comp_y - 4, comp_x + 18, comp_y, comp_x, comp_y + 4)
     love.graphics.setColor(P.goldLight); love.graphics.printf("N", comp_x - 6, comp_y - 29, 12, "center")
-    -- Road casing + colored active trail
+    -- Open serpentine route paths using biome-matched color & soft glow halo (NO black border!)
+    local ma = amap.accent or { 0.29, 0.87, 0.50 }
     for _, n in ipairs(amap.nodes) do
       local nx, ny = map_x + (n.x / 100) * map_w, map_y + (n.y / 100) * map_h
       for _, nid in ipairs(n.next or {}) do
         local tn = arena_maps.get_node(prog.biomeId, nid)
         if tn then
           local tx, ty = map_x + (tn.x / 100) * map_w, map_y + (tn.y / 100) * map_h
-          love.graphics.setColor(0.04, 0.06, 0.10, 0.85)
-          love.graphics.setLineWidth(5); love.graphics.line(nx, ny, tx, ty)
           local both_done = prog.cleared[n.id] and prog.cleared[nid]
           local active_road = (prog.currentNodeId == n.id or prog.cleared[n.id]) and has(prog.available, nid)
-          love.graphics.setColor(both_done and { 0.29, 0.87, 0.50, 0.95 } or active_road and { 0.96, 0.81, 0.37, 0.95 } or { 0.80, 0.84, 0.90, 0.45 })
-          love.graphics.setLineWidth(2.5); love.graphics.line(nx, ny, tx, ty)
+          love.graphics.setColor(ma[1], ma[2], ma[3], both_done and 0.42 or active_road and 0.48 or 0.24)
+          love.graphics.setLineWidth(6.5); love.graphics.line(nx, ny, tx, ty)
+          if both_done then
+            love.graphics.setColor(0.53, 0.94, 0.67, 0.96)
+          elseif active_road then
+            love.graphics.setColor(1.0, 0.94, 0.54, 0.98)
+          else
+            love.graphics.setColor(ma[1], ma[2], ma[3], 0.72)
+          end
+          love.graphics.setLineWidth(active_road and 3.2 or 2.6); love.graphics.line(nx, ny, tx, ty)
         end
       end
     end
@@ -2256,18 +2331,44 @@ function M.draw(mx, my, fx, fy, fw, fh)
       -- Title Emblem (yellow-orange LongLast wordmark; crest logo is used as app icon only)
       hd.draw_longlast_logo(0, 92, VW, ctx.bv.time, "title")
 
-      -- Clean Minimalist Homepage: PLAY moved to bottom-right & 20% shorter (280 -> 224)!
+      -- COD-Style Tactical Chamfered PLAY Button (bottom-right & 20% shorter: 224x50!)
       local play_w, play_h = 224, 50
       local play_x = fx + fw - play_w - 28
       local play_y = fy + fh - play_h - 24
-      ui_w.button(ctx.ui, "btn_play", play_x, play_y, play_w, play_h, "", { style = "gold", onClick = function() ctx.modal = { type = "run_select" }; audio.play("click") end })
+      local ch = 13
+      -- Ambient drop shadow & warm tactical amber glow
+      love.graphics.setColor(0, 0, 0, 0.62)
+      love.graphics.polygon("fill", play_x + ch + 3, play_y + 5, play_x + play_w + 3, play_y + 5, play_x + play_w + 3, play_y + play_h - ch + 5, play_x + play_w - ch + 3, play_y + play_h + 5, play_x + 3, play_y + play_h + 5, play_x + 3, play_y + ch + 5)
+      love.graphics.setBlendMode("add")
+      love.graphics.setColor(1.0, 0.64, 0.12, 0.22 + 0.08 * math.sin(ctx.bv.time * 3.5))
+      love.graphics.polygon("fill", play_x + ch - 2, play_y - 2, play_x + play_w + 2, play_y - 2, play_x + play_w + 2, play_y + play_h - ch + 2, play_x + play_w - ch + 2, play_y + play_h + 2, play_x - 2, play_y + play_h + 2, play_x - 2, play_y + ch - 2)
+      love.graphics.setBlendMode("alpha")
+      -- Bold COD amber-to-tactical-orange fill
+      love.graphics.setColor(0.98, 0.68, 0.08, 1)
+      love.graphics.polygon("fill", play_x + ch, play_y, play_x + play_w, play_y, play_x + play_w, play_y + play_h - ch, play_x + play_w - ch, play_y + play_h, play_x, play_y + play_h, play_x, play_y + ch)
+      -- Upper brushed sheen strip
+      love.graphics.setColor(1.0, 0.92, 0.42, 0.55)
+      love.graphics.polygon("fill", play_x + ch, play_y, play_x + play_w, play_y, play_x + play_w, play_y + play_h * 0.44, play_x, play_y + play_h * 0.44, play_x, play_y + ch)
+      -- Crisp left vertical tactical accent stripe & top-right notched bar
+      love.graphics.setColor(1.0, 0.96, 0.72, 0.92)
+      love.graphics.polygon("fill", play_x, play_y + ch, play_x + 7, play_y + ch - 5, play_x + 7, play_y + play_h, play_x, play_y + play_h)
+      love.graphics.setColor(0.08, 0.05, 0.02, 0.55)
+      love.graphics.rectangle("fill", play_x + play_w - 28, play_y + 5, 18, 3)
+      -- Metallic crisp outline
+      love.graphics.setColor(1.0, 0.95, 0.72, 0.85)
+      love.graphics.setLineWidth(1.8)
+      love.graphics.polygon("line", play_x + ch, play_y, play_x + play_w, play_y, play_x + play_w, play_y + play_h - ch, play_x + play_w - ch, play_y + play_h, play_x, play_y + play_h, play_x, play_y + ch)
+      love.graphics.setLineWidth(1)
+      ui_w.hitbox(ctx.ui, "btn_play", play_x, play_y, play_w, play_h, function() ctx.modal = { type = "run_select" }; audio.play("click") end)
       do
         local prev_f = love.graphics.getFont and love.graphics.getFont() or nil
         local pf = hd.get_play_font()
         if pf and love.graphics.setFont then love.graphics.setFont(pf) end
-        love.graphics.setColor(0.10, 0.07, 0.04, 0.98)
         local py_off = pf and pf.getHeight and math.floor((play_h - pf:getHeight()) / 2) - 1 or 10
-        love.graphics.printf("PLAY", play_x, play_y + py_off, play_w, "center")
+        love.graphics.setColor(1.0, 0.96, 0.76, 0.55)
+        love.graphics.printf("PLAY  >", play_x + 1, play_y + py_off + 1, play_w, "center")
+        love.graphics.setColor(0.09, 0.06, 0.02, 0.98)
+        love.graphics.printf("PLAY  >", play_x, play_y + py_off, play_w, "center")
         if prev_f and love.graphics.setFont then love.graphics.setFont(prev_f) end
       end
     end
@@ -2292,17 +2393,18 @@ function M.draw(mx, my, fx, fy, fw, fh)
   ui_w.rect_bevel(fx + 8, 6, fw - 16, 30, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight)
   love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  B" .. (st.economy.bandages or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
-  ui_w.button(ctx.ui, "hud_tr",  fx + fw - 348, 10, 66, 22, "Vault", { style = "gold", onClick = function() ctx.modal = { type = "treasury" }; audio.play("click") end })
-  ui_w.button(ctx.ui, "hud_map", fx + fw - 274, 10, 64, 22, "Map", { style = "sky", onClick = function()
+  ui_w.button(ctx.ui, "hud_tr",  fx + fw - 332, 10, 56, 22, "Vault", { style = "gold", onClick = function() ctx.modal = { type = "treasury" }; audio.play("click") end })
+  ui_w.button(ctx.ui, "hud_sto", fx + fw - 270, 10, 56, 22, "Store", { style = "crimson", onClick = function() ctx.modal = { type = "store" }; audio.play("click") end })
+  ui_w.button(ctx.ui, "hud_map", fx + fw - 208, 10, 48, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
     ctx.selMapNodeId = st.arenaMap.available[1] or st.arenaMap.currentNodeId
     ctx.modal = { type = "world_map" }; audio.play("click")
   end })
-  ui_w.button(ctx.ui, "hud_spd", fx + fw - 202, 10, 68, 22, ctx.speed .. "x Spd", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
-  ui_w.rect_bevel(fx + fw - 126, 10, 28, 22, { 0.09, 0.14, 0.24, 0.95 }, { 0.92, 0.74, 0.30, 1 }, P.plumDark, { 0.92, 0.74, 0.30, 1 })
-  hd.draw_gear_icon(fx + fw - 112, 21, 7, { 1.0, 0.92, 0.68, 1 })
-  ui_w.hitbox(ctx.ui, "hud_aud", fx + fw - 126, 10, 28, 22, function() ctx.modal = { type = "settings" } end)
-  ui_w.button(ctx.ui, "hud_pau", fx + fw - 90,  10, 72, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
+  ui_w.button(ctx.ui, "hud_spd", fx + fw - 154, 10, 46, 22, ctx.speed .. "x", { onClick = function() ctx.speed = (ctx.speed % 3) + 1 end })
+  ui_w.button(ctx.ui, "hud_pau", fx + fw - 102, 10, 54, 22, "Pause", { onClick = function() ctx.paused = true; ctx.modal = { type = "pause" } end })
+  ui_w.rect_bevel(fx + fw - 42, 10, 28, 22, { 0.09, 0.14, 0.24, 0.95 }, { 0.92, 0.74, 0.30, 1 }, P.plumDark, { 0.92, 0.74, 0.30, 1 })
+  hd.draw_gear_icon(fx + fw - 28, 21, 7, { 1.0, 0.92, 0.68, 1 })
+  ui_w.hitbox(ctx.ui, "hud_aud", fx + fw - 42, 10, 28, 22, function() ctx.modal = { type = "settings" } end)
 
   -- Dynamic FULL-WIDTH Edge-to-Edge Gameplay Layout (ZERO blank side space on 20:9 / ultrawide!)
   local gpad = 8
