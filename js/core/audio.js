@@ -93,6 +93,14 @@ const TRACKS = {
   },
 };
 
+const BGM_URL = 'assets/audio/battle_theme.wav';
+const BGM_MIX = {
+  menu:   { vol: 0.50, rate: 1.00 },
+  prep:   { vol: 0.34, rate: 0.98 },
+  combat: { vol: 0.76, rate: 1.00 },
+  boss:   { vol: 0.86, rate: 1.04 },
+};
+
 class AudioManager {
   constructor() {
     this.ctx = null;
@@ -114,6 +122,9 @@ class AudioManager {
     this._activeWavEls = new Set();
     this._compNode = null;
     this._destConnected = false;
+    this._bgmEl = null;
+    this._bgmFailed = false;
+    this._bgmPending = false;
     this._loadPrefs();
   }
 
@@ -190,6 +201,7 @@ class AudioManager {
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       this.status = this.ctx.state === 'running' ? 'active' : 'resuming';
       this._syncGains();
+      if (this.musicEnabled && this._bgmPending) this.startMusic();
       return this.ctx;
     } catch {
       this.status = 'wav-only';
@@ -235,8 +247,13 @@ class AudioManager {
     if (this.volume <= 0) {
       this._stopAllWav();
       this._stopAllNodes();
+      if (this._bgmEl) { try { this._bgmEl.volume = 0; this._bgmEl.pause(); } catch { /* ignore */ } }
     } else if (this.sfxEnabled || this.musicEnabled) {
       this.unlock();
+      if (this.musicEnabled && this._bgmEl && !this._bgmFailed) {
+        this._applyBgmMix();
+        if (this._bgmEl.paused) this._bgmEl.play().catch(() => { this._bgmPending = true; });
+      }
     }
     this._syncGains();
     this._savePrefs();
@@ -461,11 +478,43 @@ class AudioManager {
     } catch { /* ignore */ }
   }
 
+  _ensureBgm() {
+    if (this._bgmFailed || typeof Audio === 'undefined') return null;
+    if (!this._bgmEl) {
+      try {
+        const el = new Audio(BGM_URL);
+        el.loop = true;
+        el.preload = 'auto';
+        el.onerror = () => { this._bgmFailed = true; };
+        this._bgmEl = el;
+      } catch {
+        this._bgmFailed = true;
+        return null;
+      }
+    }
+    return this._bgmEl;
+  }
+
+  _applyBgmMix() {
+    if (!this._bgmEl) return;
+    const mix = BGM_MIX[this.track] || BGM_MIX.menu;
+    try {
+      this._bgmEl.volume = Math.max(0, Math.min(1, this.volume * mix.vol));
+      this._bgmEl.playbackRate = mix.rate;
+    } catch { /* ignore */ }
+  }
+
   setTrack(name) {
     if (!TRACKS[name]) return;
-    if (this.track === name && this._musicTimer) return;
     this.track = name;
     this._musicStep = 0;
+    if (this._bgmEl && !this._bgmFailed) {
+      this._applyBgmMix();
+      if (this.musicEnabled && this.volume > 0 && this._bgmEl.paused) {
+        this._bgmEl.play().catch(() => { this._bgmPending = true; });
+      }
+      return;
+    }
     if (this.musicEnabled && this._musicTimer) {
       this.stopMusic();
       this.startMusic();
@@ -490,7 +539,18 @@ class AudioManager {
   }
 
   startMusic() {
-    if (!this.musicEnabled) return;
+    if (!this.musicEnabled || this.volume <= 0) return;
+    const bgm = this._ensureBgm();
+    if (bgm && !this._bgmFailed) {
+      this._applyBgmMix();
+      this._bgmPending = false;
+      const p = bgm.play?.();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => { this._bgmPending = true; });
+      }
+      return;
+    }
+    // Headless / fallback procedural loop only if WAV unavailable
     this.unlock();
     this._reconnectOutput();
     this._syncGains();
@@ -509,6 +569,10 @@ class AudioManager {
   }
 
   stopMusic() {
+    this._bgmPending = false;
+    if (this._bgmEl) {
+      try { this._bgmEl.pause(); } catch { /* ignore */ }
+    }
     if (this._musicTimer) {
       clearInterval(this._musicTimer);
       this._musicTimer = null;

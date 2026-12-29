@@ -6,7 +6,14 @@ local sfx = {}
 local active_sfx = {}
 local MAX_SFX_VOICES = 12
 local tracks = {}
+local main_bgm = nil
 local cur_track = "menu"
+local BGM_MIX = {
+  menu   = { vol = 0.52, pitch = 1.00 },
+  prep   = { vol = 0.36, pitch = 0.98 },
+  combat = { vol = 0.78, pitch = 1.00 },
+  boss   = { vol = 0.88, pitch = 1.04 },
+}
 local state = {
   masterVol = 0.8,
   sfxEnabled = true,
@@ -112,35 +119,69 @@ function M.init(settings)
   sfx.emote_cold   = make_tone({ { 987.77, 0.09, 0.24 }, { 1318.5, 0.09, 0.24 }, { 1661.2, 0.15, 0.24 } }, "sine")
   sfx.emote_rip    = make_tone({ { 329.63, 0.11, 0.28 }, { 311.13, 0.11, 0.28 }, { 246.94, 0.11, 0.28 }, { 196.00, 0.20, 0.30 } }, "triangle")
 
-  -- 4 distinct musical tracks
-  tracks.menu = build_loop({
-    { 293.66, 0.30 }, { 349.23, 0.30 }, { 440.00, 0.30 }, { 523.25, 0.30 },
-    { 587.33, 0.30 }, { 523.25, 0.30 }, { 440.00, 0.30 }, { 392.00, 0.30 },
-  }, "triangle", 0.14)
-  tracks.prep = build_loop({
-    { 261.63, 0.24 }, { 329.63, 0.24 }, { 392.00, 0.24 }, { 329.63, 0.24 },
-    { 293.66, 0.24 }, { 349.23, 0.24 }, { 440.00, 0.24 }, { 392.00, 0.24 },
-  }, "triangle", 0.13)
-  tracks.combat = build_loop({
-    { 220.00, 0.16 }, { 261.63, 0.16 }, { 293.66, 0.16 }, { 329.63, 0.16 },
-    { 392.00, 0.16 }, { 329.63, 0.16 }, { 246.94, 0.16 }, { 293.66, 0.16 },
-  }, "saw", 0.08)
-  tracks.boss = build_loop({
-    { 146.83, 0.15 }, { 155.56, 0.15 }, { 146.83, 0.15 }, { 220.00, 0.15 },
-    { 207.65, 0.15 }, { 196.00, 0.15 }, { 174.61, 0.15 }, { 164.81, 0.15 },
-  }, "saw", 0.10)
+  -- Load real studio-grade stereo battle soundtrack (streamed for near-zero RAM!)
+  local ok_bgm, src_bgm = pcall(function()
+    if love.filesystem and love.filesystem.getInfo and not love.filesystem.getInfo("assets/audio/battle_theme.wav") then
+      return nil
+    end
+    local s = love.audio.newSource("assets/audio/battle_theme.wav", "stream")
+    if s then s:setLooping(true) end
+    return s
+  end)
+  if ok_bgm and src_bgm then
+    main_bgm = src_bgm
+    tracks.menu = nil
+    tracks.prep = nil
+    tracks.combat = nil
+    tracks.boss = nil
+  else
+    -- Procedural fallback loops only if battle_theme.wav is unavailable
+    tracks.menu = build_loop({
+      { 293.66, 0.30 }, { 349.23, 0.30 }, { 440.00, 0.30 }, { 523.25, 0.30 },
+      { 587.33, 0.30 }, { 523.25, 0.30 }, { 440.00, 0.30 }, { 392.00, 0.30 },
+    }, "triangle", 0.14)
+    tracks.prep = build_loop({
+      { 261.63, 0.24 }, { 329.63, 0.24 }, { 392.00, 0.24 }, { 329.63, 0.24 },
+      { 293.66, 0.24 }, { 349.23, 0.24 }, { 440.00, 0.24 }, { 392.00, 0.24 },
+    }, "triangle", 0.13)
+    tracks.combat = build_loop({
+      { 220.00, 0.16 }, { 261.63, 0.16 }, { 293.66, 0.16 }, { 329.63, 0.16 },
+      { 392.00, 0.16 }, { 329.63, 0.16 }, { 246.94, 0.16 }, { 293.66, 0.16 },
+    }, "saw", 0.08)
+    tracks.boss = build_loop({
+      { 146.83, 0.15 }, { 155.56, 0.15 }, { 146.83, 0.15 }, { 220.00, 0.15 },
+      { 207.65, 0.15 }, { 196.00, 0.15 }, { 174.61, 0.15 }, { 164.81, 0.15 },
+    }, "saw", 0.10)
+  end
   M.apply_volume()
 end
 
 function M.set_track(name)
-  if not tracks[name] or cur_track == name then return end
-  if has_love_audio() and tracks[cur_track] then tracks[cur_track]:pause() end
+  if not BGM_MIX[name] then return end
+  if cur_track == name then return end
+  if has_love_audio() and not main_bgm and tracks[cur_track] then tracks[cur_track]:pause() end
   cur_track = name
   M.apply_volume()
 end
 
 function M.apply_volume()
   if not has_love_audio() then return end
+  local mix = BGM_MIX[cur_track] or BGM_MIX.menu
+  if main_bgm then
+    if state.musicEnabled and state.masterVol > 0 then
+      pcall(function()
+        main_bgm:setVolume(state.masterVol * mix.vol)
+        main_bgm:setPitch(mix.pitch)
+        if not main_bgm:isPlaying() then main_bgm:play() end
+      end)
+    else
+      pcall(function()
+        main_bgm:setVolume(0)
+        main_bgm:pause()
+      end)
+    end
+    return
+  end
   for name, src in pairs(tracks) do
     if name == cur_track and state.musicEnabled and state.masterVol > 0 then
       src:setVolume(state.masterVol * 0.45)
