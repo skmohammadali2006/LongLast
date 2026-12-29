@@ -64,55 +64,6 @@ onHdSpritesReady((id) => {
   });
 });
 const hdImgAttr = (id) => `src="${getHdSpriteDataUrl(id)}" data-hd-portrait="${id}"`;
-let _longLastLogoCutout = null;
-let _longLastLogoLoading = false;
-function initLongLastLogoCutout() {
-  if (_longLastLogoCutout || _longLastLogoLoading || typeof Image === 'undefined' || typeof document === 'undefined') return;
-  _longLastLogoLoading = true;
-  const img = new Image();
-  img.onload = () => {
-    try {
-      const sz = Math.min(512, img.naturalWidth || 512);
-      const scale = sz / Math.max(1, img.naturalWidth, img.naturalHeight);
-      const w = Math.max(1, Math.round(img.naturalWidth * scale));
-      const h = Math.max(1, Math.round(img.naturalHeight * scale));
-      const cv = document.createElement('canvas');
-      cv.width = w; cv.height = h;
-      const ctx = cv.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-      const id = ctx.getImageData(0, 0, w, h);
-      const d = id.data;
-      const vis = new Uint8Array(w * h);
-      const stack = [];
-      const pushBg = (x, y) => {
-        const i = y * w + x;
-        if (vis[i]) return;
-        const p = i * 4;
-        if (d[p] <= 26 && d[p + 1] <= 26 && d[p + 2] <= 26) { vis[i] = 1; stack.push(i); }
-      };
-      for (let x = 0; x < w; x++) { pushBg(x, 0); pushBg(x, h - 1); }
-      for (let y = 0; y < h; y++) { pushBg(0, y); pushBg(w - 1, y); }
-      while (stack.length) {
-        const cur = stack.pop();
-        const cy = Math.floor(cur / w), cx = cur - cy * w;
-        d[cur * 4 + 3] = 0;
-        if (cx > 0) pushBg(cx - 1, cy);
-        if (cx < w - 1) pushBg(cx + 1, cy);
-        if (cy > 0) pushBg(cx, cy - 1);
-        if (cy < h - 1) pushBg(cx, cy + 1);
-      }
-      ctx.putImageData(id, 0, 0);
-      _longLastLogoCutout = cv.toDataURL('image/png');
-      document.querySelectorAll('[data-longlast-logo]').forEach((el) => {
-        el.src = _longLastLogoCutout;
-        el.classList.add('is-cutout');
-      });
-    } catch { /* fallback keeps lighten blend */ }
-  };
-  img.src = 'assets/logo_longlast.jpg';
-}
-initLongLastLogoCutout();
-const logoImgAttr = (cls) => `class="${cls}${_longLastLogoCutout ? ' is-cutout' : ''}" src="${_longLastLogoCutout || 'assets/logo_longlast.jpg'}" data-longlast-logo alt="LongLast"`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const safeColor = (c, fb = '#f6cf5e') => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : fb;
 const syncEmbersTo = (val) => {
@@ -1672,7 +1623,7 @@ function render() {
       <div class="splash-screen" id="splashSkip">
         <img class="splash-bg" src="assets/splash_cover.jpg" alt="" />
         <div class="splash-inner">
-          <img ${logoImgAttr('splash-logo-img')} />
+          <div class="splash-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></div>
           <div class="splash-bottom">
             <div class="splash-bar"><div class="splash-fill"></div></div>
             <div style="font-size:11px;color:#fff4c2;letter-spacing:3px;text-shadow:0 2px 4px #000;">TAP TO START</div>
@@ -1712,7 +1663,7 @@ function render() {
         </div>
         <div class="title-overlay">
           <div class="title-emblem">
-            <img ${logoImgAttr('title-logo-img')} />
+            <h1 class="title-logo ff-wordmark" aria-label="LongLast"><span class="ff-flank">L</span><span class="ff-mid">ONG</span><span class="ff-center">L</span><span class="ff-mid">AS</span><span class="ff-flank">T</span></h1>
           </div>
           <div class="hero-menu-stack">
             <button id="btnPlay" class="hero-play-btn">PLAY</button>

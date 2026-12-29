@@ -1555,7 +1555,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
     -- Full-bleed warm dusk scrim so yellow-orange LongLast pops cleanly across ANY aspect ratio!
     love.graphics.setColor(0.06, 0.05, 0.08, 0.44); love.graphics.rectangle("fill", fx, fy, fw, fh)
-    hd.draw_longlast_logo(0, 128, VW, ctx.bv.time, "splash")
+    hd.draw_longlast_logo(0, 96, VW, ctx.bv.time, "splash")
     local prog = hd.get_load_progress()
     ui_w.rect_bevel(VW / 2 - 150, 456, 300, 14, P.plumDark, P.parch, P.parch, P.parch)
     love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 148, 458, 296 * math.max(0.08, prog), 10)
@@ -1619,8 +1619,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
       hd.draw_gear_icon(fx + fw - 30, fy + 27, 8, { 0.96, 0.93, 0.86, 1 })
       ui_w.hitbox(ctx.ui, "t_set", fx + fw - 46, fy + 12, 32, 30, function() ctx.modal = { type = "settings" }; audio.play("click") end)
 
-      -- Official LongLast Crest Logo
-      hd.draw_longlast_logo(0, 74, VW, ctx.bv.time, "title")
+      -- Title Emblem (yellow-orange LongLast wordmark; crest logo is used as app icon only)
+      hd.draw_longlast_logo(0, 92, VW, ctx.bv.time, "title")
 
       -- Clean Minimalist Homepage: ONLY the bold golden PLAY button!
       -- (Skill Tree, Hero Forge, Collection, Store & Best/Wins live inside Account -> Hub!)
