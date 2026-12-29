@@ -2268,8 +2268,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
     local th = store_cat.get_theme(ctx.account and ctx.account.equippedTheme)
     local cov = hd.get_cover()
     if cov then
-      -- Static cover art + subtle character-only animations (no full-screen zoom/pan!)
-      hd.draw_cover(cov, fx, fy, fw, fh, 1.0)
+      -- Draw spotless homepage key art edge-to-edge (all 4 corners + PLAY > uncropped!) + subtle character animations
+      hd.draw_fill(cov, fx, fy, fw, fh, 1.0)
       hd.draw_cover_fx(ctx.bv.time, fx, fy, fw, fh)
     else
       battle_view.draw(ctx.bv, ctx.ui, fx, fy, fw, fh, { mode = "title", units = ctx.previewUnits, waveDef = director.get_wave_def(4, "campaign"), biomeId = "ancient_forest" })
@@ -2309,10 +2309,10 @@ function M.draw(mx, my, fx, fy, fw, fh)
       end
       ui_w.hitbox(ctx.ui, "t_acc", fx + 4, fy + 4, 60, 58, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
 
-      -- Clean transparent hitboxes aligned directly to the uploaded homepage artwork's Embers, Settings & PLAY > controls
-      ui_w.hitbox(ctx.ui, "t_emb", fx + fw * 0.835, fy + fh * 0.015, fw * 0.115, fh * 0.082, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
-      ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.952, fy + fh * 0.015, fw * 0.045, fh * 0.082, function() ctx.modal = { type = "settings" }; audio.play("click") end)
-      ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.790, fy + fh * 0.855, fw * 0.195, fh * 0.110, function() audio.set_track("prep"); audio.stop_music(); ctx.modal = { type = "run_select" }; audio.play("click") end)
+      -- Clean transparent hitboxes aligned directly to the spotless homepage artwork's Embers, Settings & PLAY > controls
+      ui_w.hitbox(ctx.ui, "t_emb", fx + fw * 0.825, fy + fh * 0.015, fw * 0.117, fh * 0.072, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.945, fy + fh * 0.015, fw * 0.047, fh * 0.072, function() ctx.modal = { type = "settings" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.786, fy + fh * 0.882, fw * 0.200, fh * 0.090, function() audio.set_track("prep"); audio.stop_music(); ctx.modal = { type = "run_select" }; audio.play("click") end)
     end
     draw_modal(fx, fy, fw, fh)
     return

@@ -1782,9 +1782,9 @@ function render() {
         <div class="title-top-bar" style="pointer-events:none;padding:4px;">
           <button id="btnAccount" class="title-chip-btn title-icon-btn" style="pointer-events:auto;width:54px;height:54px;min-width:54px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-width:2.5px;border-color:${frameHex};box-shadow:0 0 14px ${frameHex}99,0 4px 12px rgba(0,0,0,0.72);background:rgba(10,14,24,0.98);" aria-label="Account" title="Account"><img class="acc-chip-avatar" style="margin:0;width:46px;height:46px;border-radius:4px;border:1.5px solid ${frameHex};object-fit:cover;" ${hdImgAttr(account.avatar || 'vanguard')} alt="Account" /></button>
         </div>
-        <button id="btnEmbersPill" aria-label="Embers Wallet" title="Embers Wallet & Store" style="position:absolute;left:83.5%;top:1.5%;width:11.5%;height:8.2%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
-        <button id="btnSettings" aria-label="Settings" title="Settings" style="position:absolute;left:95.2%;top:1.5%;width:4.2%;height:8.2%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
-        <button id="btnPlay" aria-label="Play" title="Play" style="position:absolute;left:79.0%;top:85.5%;width:19.5%;height:11.0%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
+        <button id="btnEmbersPill" aria-label="Embers Wallet" title="Embers Wallet & Store" style="position:absolute;left:82.5%;top:1.5%;width:11.7%;height:7.2%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
+        <button id="btnSettings" aria-label="Settings" title="Settings" style="position:absolute;left:94.5%;top:1.5%;width:4.7%;height:7.2%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
+        <button id="btnPlay" aria-label="Play" title="Play" style="position:absolute;left:78.6%;top:88.2%;width:20.0%;height:9.0%;opacity:0;background:transparent;border:none;cursor:pointer;z-index:20;"></button>
       </div>
       <div id="modalHost"></div>
     `;

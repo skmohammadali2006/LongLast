@@ -470,6 +470,14 @@ function M.get_avatar(id)
   return v ~= false and v or nil
 end
 
+function M.draw_fill(img, x, y, w, h, alpha)
+  if not img or not has_love_gfx() then return false end
+  local iw, ih = img:getDimensions()
+  love.graphics.setColor(1, 1, 1, alpha or 1)
+  love.graphics.draw(img, x, y, 0, w / iw, h / ih)
+  return true
+end
+
 -- Draws an image scaled cleanly to cover (fill without stretching) the target rect.
 -- Converts world rect to screen pixels via transformPoint so scaled fullscreen NEVER mis-clips!
 function M.draw_cover(img, x, y, w, h, alpha)
@@ -573,61 +581,60 @@ function M.draw_cover_fx(time, x, y, w, h)
   end
   love.graphics.setBlendMode("add")
 
-  -- 1. Sorceress staff tip flame & right casting hand warm golden breath
   -- 1. Sorceress (supporting hero — calm golden staff & buffing hand aura)
   local sp = 0.58 + 0.42 * math.sin(time * 2.8)
   love.graphics.setColor(1.0, 0.78, 0.32, 0.16 * sp)
-  love.graphics.circle("fill", x + w * 0.056, y + h * 0.285, math.max(12, h * 0.042))
+  love.graphics.circle("fill", x + w * 0.056, y + h * 0.258, math.max(12, h * 0.040))
   love.graphics.setColor(1.0, 0.92, 0.58, 0.34 * sp)
-  love.graphics.circle("fill", x + w * 0.056, y + h * 0.285, math.max(5, h * 0.015))
+  love.graphics.circle("fill", x + w * 0.056, y + h * 0.258, math.max(5, h * 0.014))
   love.graphics.setColor(1.0, 0.84, 0.44, 0.18 * (0.62 + 0.38 * math.sin(time * 2.4 + 1.0)))
-  love.graphics.circle("fill", x + w * 0.175, y + h * 0.305, math.max(9, h * 0.028))
+  love.graphics.circle("fill", x + w * 0.175, y + h * 0.278, math.max(9, h * 0.026))
 
   -- 2. Golden Knight (BIG aggressive centerpiece — fierce rune sword glint & visor glint)
   local kf = (time * 0.52) % 1
-  local kx = x + w * (0.195 + kf * 0.180)
-  local ky = y + h * (0.625 + kf * 0.185)
+  local kx = x + w * (0.195 + kf * 0.183)
+  local ky = y + h * (0.565 + kf * 0.155)
   local ka = math.sin(kf * math.pi)
   love.graphics.setColor(1.0, 0.96, 0.76, 0.88 * ka)
   love.graphics.setLineWidth(2.6)
   love.graphics.line(kx - 6, ky + 5, kx + 6, ky - 5)
   love.graphics.setColor(1.0, 0.80, 0.24, 0.26 * (0.55 + 0.45 * math.sin(time * 3.8)))
-  love.graphics.circle("fill", x + w * 0.285, y + h * 0.720, math.max(14, h * 0.042))
+  love.graphics.circle("fill", x + w * 0.285, y + h * 0.642, math.max(14, h * 0.040))
   love.graphics.setColor(1.0, 0.84, 0.36, 0.18 * (0.5 + 0.5 * math.sin(time * 4.4)))
-  love.graphics.circle("fill", x + w * 0.275, y + h * 0.285, math.max(7, h * 0.018))
+  love.graphics.circle("fill", x + w * 0.276, y + h * 0.242, math.max(7, h * 0.017))
 
   -- 3. Elf Archer (supporting hero — calm subtle emerald/silver bow glint)
   local ap = 0.55 + 0.45 * math.sin(time * 3.0)
   love.graphics.setColor(0.32, 0.88, 0.62, 0.22 * ap)
-  love.graphics.circle("fill", x + w * 0.388, y + h * 0.435, math.max(6, h * 0.016))
+  love.graphics.circle("fill", x + w * 0.388, y + h * 0.408, math.max(6, h * 0.015))
 
   -- 4. Siege Golem (BIG aggressive centerpiece — roaring chest furnace, eyes & shoulder hammer ember)
   local gp = 0.45 + 0.55 * math.sin(time * 3.4)
   love.graphics.setColor(1.0, 0.48, 0.10, 0.34 * gp)
-  love.graphics.circle("fill", x + w * 0.732, y + h * 0.402, math.max(15, h * 0.048))
+  love.graphics.circle("fill", x + w * 0.732, y + h * 0.358, math.max(15, h * 0.046))
   love.graphics.setColor(1.0, 0.76, 0.22, 0.44 * gp)
-  love.graphics.circle("fill", x + w * 0.720, y + h * 0.245, math.max(5, h * 0.016))
+  love.graphics.circle("fill", x + w * 0.719, y + h * 0.215, math.max(5, h * 0.015))
   local hmp = 0.48 + 0.52 * math.sin(time * 3.9 + 0.8)
   love.graphics.setColor(1.0, 0.52, 0.12, 0.26 * hmp)
-  love.graphics.circle("fill", x + w * 0.822, y + h * 0.145, math.max(11, h * 0.032))
+  love.graphics.circle("fill", x + w * 0.822, y + h * 0.128, math.max(11, h * 0.030))
 
   -- 5. Orc Raider (supporting guard — gentle molten battleaxe edge glow)
   local op = 0.58 + 0.42 * math.sin(time * 2.9 + 0.4)
   love.graphics.setColor(1.0, 0.52, 0.16, 0.18 * op)
-  love.graphics.circle("fill", x + w * 0.558, y + h * 0.618, math.max(8, h * 0.024))
+  love.graphics.circle("fill", x + w * 0.558, y + h * 0.548, math.max(8, h * 0.022))
 
   -- 6. Plague Doctor (supporting alchemist — glowing emerald green potion flask & vapor + belt vials)
   do
-    local ox, oy = x + w * 0.858, y + h * 0.568
+    local ox, oy = x + w * 0.858, y + h * 0.495
     local np = 0.58 + 0.42 * math.sin(time * 2.8)
     love.graphics.setColor(0.28, 0.96, 0.36, 0.28 * np)
-    love.graphics.circle("fill", ox, oy, math.max(10, h * 0.030))
+    love.graphics.circle("fill", ox, oy, math.max(10, h * 0.028))
     love.graphics.setColor(0.55, 1.0, 0.58, 0.42 * np)
-    love.graphics.circle("fill", x + w * 0.878, y + h * 0.695, math.max(4, h * 0.013))
-    love.graphics.circle("fill", x + w * 0.902, y + h * 0.720, math.max(3.5, h * 0.011))
+    love.graphics.circle("fill", x + w * 0.878, y + h * 0.610, math.max(4, h * 0.012))
+    love.graphics.circle("fill", x + w * 0.902, y + h * 0.635, math.max(3.5, h * 0.010))
     for k = 0, 2 do
       local ang = time * 1.7 + (k / 3) * math.pi * 2
-      local rr = math.max(5, h * 0.017)
+      local rr = math.max(5, h * 0.016)
       love.graphics.circle("fill", ox + math.cos(ang) * rr, oy - h * 0.01 + math.sin(ang) * rr * 0.7, 1.4)
     end
   end
@@ -636,37 +643,23 @@ function M.draw_cover_fx(time, x, y, w, h)
   for i = 0, 5 do
     local ang = time * 0.5 + (i / 6) * math.pi * 2
     love.graphics.setColor(1.0, 0.92, 0.58, 0.46 + 0.32 * math.sin(time * 2.4 + i))
-    love.graphics.circle("fill", x + w * (0.535 + math.cos(ang) * 0.14), y + h * (0.058 + math.sin(ang) * 0.036), 1.4)
+    love.graphics.circle("fill", x + w * (0.535 + math.cos(ang) * 0.14), y + h * (0.048 + math.sin(ang) * 0.032), 1.4)
   end
   for _, m in ipairs(cover_motes) do
     local t = (time * 0.24 + m.phase * 0.17) % 1
     local fade = math.sin(t * math.pi)
     if m.kind == 0 then
       love.graphics.setColor(1.0, 0.80, 0.34, 0.42 * fade)
-      love.graphics.circle("fill", x + w * (0.056 + math.sin(m.phase + t * 4) * 0.015), y + h * (0.285 - t * 0.10), m.r)
+      love.graphics.circle("fill", x + w * (0.056 + math.sin(m.phase + t * 4) * 0.015), y + h * (0.258 - t * 0.09), m.r)
     elseif m.kind == 1 then
       love.graphics.setColor(1.0, 0.46, 0.14, 0.54 * fade)
-      love.graphics.circle("fill", x + w * (0.735 + math.sin(m.phase + t * 3) * 0.024), y + h * (0.40 - t * 0.17), m.r + 0.3)
+      love.graphics.circle("fill", x + w * (0.735 + math.sin(m.phase + t * 3) * 0.024), y + h * (0.358 - t * 0.15), m.r + 0.3)
     else
       love.graphics.setColor(0.36, 0.97, 0.42, 0.44 * fade)
-      love.graphics.circle("fill", x + w * (0.858 + math.cos(m.phase + t * 4) * 0.020), y + h * (0.55 - t * 0.10), m.r)
+      love.graphics.circle("fill", x + w * (0.858 + math.cos(m.phase + t * 4) * 0.020), y + h * (0.48 - t * 0.09), m.r)
     end
   end
   love.graphics.setBlendMode("alpha")
-
-  -- Seamlessly cover the tiny baked dark mark on the right side of PLAY > (no black spot!)
-  do
-    local iw, ih = 1495, 672
-    local sc = math.max(w / iw, h / ih)
-    local dw, dh = iw * sc, ih * sc
-    local ox, oy = x + (w - dw) * 0.5, y + (h - dh) * 0.5
-    local px, py = ox + dw * 0.938, oy + dh * 0.865
-    local pw, ph = dw * 0.036, dh * 0.042
-    love.graphics.setColor(1.00, 0.83, 0.13, 1.0)
-    love.graphics.rectangle("fill", px, py, pw, ph * 0.55)
-    love.graphics.setColor(0.97, 0.68, 0.03, 1.0)
-    love.graphics.rectangle("fill", px, py + ph * 0.55, pw, ph * 0.45)
-  end
 end
 
 return M
