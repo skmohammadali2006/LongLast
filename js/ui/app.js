@@ -1177,11 +1177,13 @@ function drainCombatEvents() {
   if (!combatSim || !battleRenderer) return;
   while (combatSim.events.length) {
     const ev = combatSim.events.shift();
-    if (ev.type === 'slash') {
+    if (ev.type === 'clash') {
+      battleRenderer.addClash(ev.x, ev.y, ev.color || '#fde68a');
+      audio.clash();
+    } else if (ev.type === 'slash') {
       const pt = battleRenderer.cellCenter(ev.x, ev.y);
       battleRenderer.spawnBurst(pt.x, pt.y, ev.color || '#f6cf5e', 7, 90);
-      hitFxCounter++;
-      if (hitFxCounter % 2 === 0) audio.clash(); else audio.slash();
+      audio.slash();
     } else if (ev.type === 'arrow') {
       audio.arrow();
     } else if (ev.type === 'fire') {

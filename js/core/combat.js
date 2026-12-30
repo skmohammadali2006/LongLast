@@ -829,6 +829,7 @@ function tickStatuses(sim, unit, dt) {
   if (!unit.alive) return;
   if (unit.flashTimer > 0) unit.flashTimer = Math.max(0, unit.flashTimer - dt);
   if (unit.swingTimer > 0) unit.swingTimer = Math.max(0, unit.swingTimer - dt);
+  if (unit.parryTimer > 0) unit.parryTimer = Math.max(0, unit.parryTimer - dt);
   if (unit.statuses.hasteTimer > 0) unit.statuses.hasteTimer = Math.max(0, unit.statuses.hasteTimer - dt);
   if (unit.statuses.armorBuffTimer > 0) unit.statuses.armorBuffTimer = Math.max(0, unit.statuses.armorBuffTimer - dt);
   if (unit.statuses.chillTimer > 0) unit.statuses.chillTimer = Math.max(0, unit.statuses.chillTimer - dt);
@@ -994,7 +995,7 @@ export function stepCombat(sim, rng, dt = DT) {
     if (!target) continue;
 
     const d = dist(actor, target);
-    const attackRange = actor.range === 1 ? 1.45 : actor.range + 0.45;
+    const attackRange = actor.range === 1 ? 0.78 : actor.range + 0.45;
 
     // Enemy Healer & Summoner archetype actions
     if (actor.team === 'enemy' && (actor.archetype === 'Healer' || actor.archetype === 'Summoner')) {
@@ -1099,9 +1100,16 @@ export function stepCombat(sim, rng, dt = DT) {
           if (kind === 'arrow') sim.events.push({ type: 'arrow', x: actor.x, y: actor.y });
           else if (actor.element === 'fire') sim.events.push({ type: 'fire', x: actor.x, y: actor.y });
         } else {
-          actor.swingTimer = 0.28;
+          actor.swingTimer = 0.30;
           actor.swingDir = actor.team === 'ally' ? 1 : -1;
-          sim.events.push({ type: 'slash', x: (actor.x + target.x) * 0.5, y: target.y, dir: actor.swingDir, color: actor.team === 'ally' ? (sim.swordColor || '#f6cf5e') : '#fb7185' });
+          const isDuel = (target.range || 1) <= 1.6;
+          if (isDuel) {
+            target.swingTimer = Math.max(target.swingTimer || 0, 0.28);
+            target.parryTimer = 0.30;
+            sim.events.push({ type: 'clash', x: (actor.x + target.x) * 0.5, y: (actor.y + target.y) * 0.5, dir: actor.swingDir, color: actor.team === 'ally' ? (sim.swordColor || '#f6cf5e') : '#fb7185' });
+          } else {
+            sim.events.push({ type: 'slash', x: (actor.x + target.x) * 0.5, y: target.y, dir: actor.swingDir, color: actor.team === 'ally' ? (sim.swordColor || '#f6cf5e') : '#fb7185' });
+          }
         }
         const dealt = applyDamage(sim, actor, target, raw, { isMagic: isMagic || actor.archetype === 'Disruptor', label: isCrit ? 'CRIT' : '' }, rng);
         if (isFlank && actor.team === 'ally') {

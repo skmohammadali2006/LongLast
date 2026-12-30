@@ -389,10 +389,12 @@ local function drain_events()
   while #ctx.combatSim.events > 0 do
     local ev = table.remove(ctx.combatSim.events, 1)
     local px, py = battle_view.cell_center(bx, by, bw, bh, ev.x or 2, ev.y or 1)
-    if ev.type == "slash" then
+    if ev.type == "clash" then
+      battle_view.add_clash(ctx.bv, px, py, ev.color or P.goldLight)
+      audio.play("clash")
+    elseif ev.type == "slash" then
       battle_view.add_slash(ctx.bv, px, py, ev.dir or 1, ev.color or P.gold)
-      ctx.sfxAlt = not ctx.sfxAlt
-      audio.play(ctx.sfxAlt and "clash" or "slash")
+      audio.play("slash")
     elseif ev.type == "arrow" then
       audio.play("arrow")
     elseif ev.type == "fire" then

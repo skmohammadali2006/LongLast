@@ -574,6 +574,7 @@ function M.step_combat(sim, rng, dt)
     if u.alive then
     u.flashTimer = math.max(0, u.flashTimer - dt)
     u.swingTimer = math.max(0, (u.swingTimer or 0) - dt)
+    u.parryTimer = math.max(0, (u.parryTimer or 0) - dt)
     u.statuses.chillTimer = math.max(0, u.statuses.chillTimer - dt)
     u.statuses.silenceTimer = math.max(0, u.statuses.silenceTimer - dt)
     local cur_foes = living(sim.enemies)
@@ -593,7 +594,7 @@ function M.step_combat(sim, rng, dt)
         u.x = math.min(4.2, u.x + (dx / math.max(0.01, d)) * u.moveSpeed * dt * 0.7)
         u.y = math.max(0, math.min(2, u.y + (dy / math.max(0.01, d)) * u.moveSpeed * dt * 0.5))
       end
-    elseif d > u.range and do_move then
+    elseif d > ((u.range <= 1.8) and 0.68 or u.range) and do_move then
       local dx = target.x - u.x
       local dy = target.y - u.y
       u.x = math.min(4.2, math.max(0, u.x + (dx / math.max(0.01, d)) * u.moveSpeed * dt))
@@ -632,8 +633,15 @@ function M.step_combat(sim, rng, dt)
           if u.element == "fire" then emit(sim, { type = "fire", x = u.x, y = u.y })
           elseif not is_magic then emit(sim, { type = "arrow", x = u.x, y = u.y }) end
         else
-          u.swingTimer = 0.28
-          emit(sim, { type = "slash", x = (u.x + target.x) * 0.5, y = target.y, dir = 1, color = sim.swordColor or { 0.96, 0.81, 0.37 } })
+          u.swingTimer = 0.30
+          local is_duel = (target.range or 1) <= 1.8
+          if is_duel then
+            target.swingTimer = math.max(target.swingTimer or 0, 0.28)
+            target.parryTimer = 0.30
+            emit(sim, { type = "clash", x = (u.x + target.x) * 0.5, y = (u.y + target.y) * 0.5, dir = 1, color = sim.swordColor or { 0.96, 0.81, 0.37 } })
+          else
+            emit(sim, { type = "slash", x = (u.x + target.x) * 0.5, y = target.y, dir = 1, color = sim.swordColor or { 0.96, 0.81, 0.37 } })
+          end
         end
         apply_damage(sim, u, target, raw, is_magic, is_crit and { 1, 0.92, 0.34 } or { 0.98, 0.96, 0.88 }, is_crit, rng)
 
@@ -662,6 +670,7 @@ function M.step_combat(sim, rng, dt)
     if e.alive then
     e.flashTimer = math.max(0, e.flashTimer - dt)
     e.swingTimer = math.max(0, (e.swingTimer or 0) - dt)
+    e.parryTimer = math.max(0, (e.parryTimer or 0) - dt)
     e.statuses.burnTimer = math.max(0, e.statuses.burnTimer - dt)
     e.statuses.chillTimer = math.max(0, e.statuses.chillTimer - dt)
     e.statuses.silenceTimer = math.max(0, e.statuses.silenceTimer - dt)
@@ -682,7 +691,8 @@ function M.step_combat(sim, rng, dt)
     local target = pick_target(e, cur_allies, sim)
     local d = dist(e, target)
     local move_spd = e.moveSpeed * (e.statuses.chillTimer > 0 and 0.72 or 1.0)
-    if d > e.range then
+    local e_stop_dist = (e.range <= 1.8) and 0.68 or e.range
+    if d > e_stop_dist then
       local dx = target.x - e.x
       local dy = target.y - e.y
       e.x = math.max(0, math.min(4.6, e.x + (dx / math.max(0.01, d)) * move_spd * dt))
@@ -712,8 +722,15 @@ function M.step_combat(sim, rng, dt)
           }
           if e.archetype == "archer" then emit(sim, { type = "arrow", x = e.x, y = e.y }) end
         else
-          e.swingTimer = 0.28
-          emit(sim, { type = "slash", x = (e.x + target.x) * 0.5, y = target.y, dir = -1, color = { 0.98, 0.44, 0.52 } })
+          e.swingTimer = 0.30
+          local is_duel = (target.range or 1) <= 1.8
+          if is_duel then
+            target.swingTimer = math.max(target.swingTimer or 0, 0.28)
+            target.parryTimer = 0.30
+            emit(sim, { type = "clash", x = (e.x + target.x) * 0.5, y = (e.y + target.y) * 0.5, dir = -1, color = { 0.98, 0.44, 0.52 } })
+          else
+            emit(sim, { type = "slash", x = (e.x + target.x) * 0.5, y = target.y, dir = -1, color = { 0.98, 0.44, 0.52 } })
+          end
         end
         local raw = (e.archetype == "mimic" and target.attack) and math.max(e.attack, target.attack * 0.75) or e.attack
         apply_damage(sim, e, target, raw * dmg_mult, e.archetype == "disruptor", { 0.96, 0.42, 0.42 }, false, rng)

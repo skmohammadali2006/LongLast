@@ -46,6 +46,7 @@ export class BattleRenderer {
     this.particles = [];
     this.popups = [];
     this.slashes = [];
+    this.clashes = [];
     this.lightnings = [];
     this.pillars = [];
     this.crescents = [];
@@ -770,6 +771,14 @@ export class BattleRenderer {
     this.slashes.push({ x: pt.x, y: pt.y - 4, color, life: 0.2 });
   }
 
+  addClash(col, row, color = '#fde68a') {
+    const pt = this.cellCenter(col, row);
+    this.clashes.push({ x: pt.x, y: pt.y - 8, color, life: 0.28, maxLife: 0.28 });
+    if (this.clashes.length > 12) this.clashes.shift();
+    this.spawnBurst(pt.x, pt.y - 8, '#fff7cc', 9, 125);
+    this.spawnBurst(pt.x, pt.y - 8, '#fb923c', 6, 95);
+  }
+
   addLightning(fromCol, fromRow, toCol, toRow, color = '#c084fc') {
     const a = this.cellCenter(fromCol, fromRow);
     const b = this.cellCenter(toCol, toRow);
@@ -863,6 +872,7 @@ export class BattleRenderer {
       s.life -= dt;
       return s.life > 0;
     });
+    this.clashes = this.clashes.filter((c) => { c.life -= dt; return c.life > 0; });
     this.lightnings = this.lightnings.filter((l) => { l.life -= dt; return l.life > 0; });
     this.pillars = this.pillars.filter((p) => { p.life -= dt; return p.life > 0; });
     this.crescents = this.crescents.filter((c) => { c.life -= dt; c.x += 120 * dt; return c.life > 0; });
@@ -1662,8 +1672,10 @@ export class BattleRenderer {
         const cx = m.wallW + (u.x + 0.5) * m.cellW;
         const cy = m.laneTop + (u.y + 0.5) * m.cellH;
         const isAlly = u.team === 'ally';
-        const swT = Math.max(0, (u.swingTimer || 0) / 0.28);
-        const lungeX = swT > 0 ? Math.sin(swT * Math.PI) * (isAlly ? 14 : -14) : 0;
+        const swT = Math.max(0, (u.swingTimer || 0) / 0.30);
+        const paT = Math.max(0, (u.parryTimer || 0) / 0.30);
+        const isDuelSwing = swT > 0 || paT > 0;
+        const lungeX = isDuelSwing ? Math.sin(Math.max(swT, paT) * Math.PI) * (isAlly ? 22 : -22) : 0;
         this.drawSpriteEntity({
           spriteId: isAlly ? (u.evolutionId || u.baseId) : u.enemyId,
           cx: cx + lungeX, cy,
@@ -1684,30 +1696,37 @@ export class BattleRenderer {
           customCrest: isAlly ? u.customCrest || null : null,
           emote: this.getActiveEmoteFor(u.uid),
         });
-        // Real animated Sword weapon & glowing melee slash arc!
+        // Real animated gleaming Broadsword meeting opponent blade-to-blade!
         if ((u.range || 1) <= 1.6) {
           const dir = isAlly ? 1 : -1;
           const swCol = isAlly ? (combatSim.swordColor || '#f6cf5e') : '#fb7185';
-          const ang = swT > 0 ? dir * (-1.35 + (1 - swT) * 2.8) : dir * -0.52;
+          const ang = paT > 0
+            ? dir * (0.48 + Math.sin(paT * Math.PI) * 0.42)
+            : swT > 0
+              ? dir * (-0.75 + Math.sin((1 - swT) * Math.PI) * 1.68)
+              : dir * 0.28;
           ctx.save();
-          ctx.translate(cx + lungeX + dir * 11, cy - 6);
+          ctx.translate(cx + lungeX + dir * 13, cy - 6);
           ctx.rotate(ang);
           ctx.fillStyle = '#5c3b20';
-          ctx.fillRect(-2, 0, 4, 8);
+          ctx.fillRect(-2.5, 0, 5, 9);
           ctx.fillStyle = '#f5c542';
-          ctx.fillRect(-7, -2, 14, 3);
+          ctx.fillRect(-9, -2.5, 18, 3.5);
           ctx.fillStyle = swCol;
           ctx.beginPath();
-          ctx.moveTo(-3, -2); ctx.lineTo(-2, -26); ctx.lineTo(0, -33); ctx.lineTo(2, -26); ctx.lineTo(3, -2);
+          ctx.moveTo(-3.6, -2); ctx.lineTo(-2.6, -33); ctx.lineTo(0, -42); ctx.lineTo(2.6, -33); ctx.lineTo(3.6, -2);
           ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = swT > 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.55)';
-          ctx.fillRect(-0.8, -28, 1.6, 25);
+          ctx.strokeStyle = 'rgba(20,14,10,0.65)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+          ctx.fillStyle = isDuelSwing ? 'rgba(255,255,255,0.98)' : 'rgba(255,255,255,0.60)';
+          ctx.fillRect(-0.9, -35, 1.8, 32);
           ctx.restore();
           if (swT > 0) {
             const p = 1 - swT;
             ctx.save();
-            ctx.translate(cx + dir * 14, cy - 6);
+            ctx.translate(cx + lungeX * 0.7 + dir * 16, cy - 8);
             ctx.scale(dir, 1);
             ctx.globalCompositeOperation = 'lighter';
             ctx.strokeStyle = swCol;
@@ -2065,6 +2084,35 @@ export class BattleRenderer {
       ctx.arc(sl.x, sl.y, 18, -Math.PI * 0.7, Math.PI * 0.25);
       ctx.stroke();
       ctx.globalAlpha = 1;
+    }
+
+    // Crossed Blade-Clash X-Star Flare & Metallic Shock Ring!
+    for (const cl of this.clashes) {
+      const p = 1 - Math.max(0, cl.life / cl.maxLife);
+      const a = Math.max(0, cl.life / cl.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = cl.color || '#fde68a';
+      ctx.globalAlpha = a * 0.85;
+      ctx.lineWidth = 2.5 * a + 0.8;
+      ctx.beginPath();
+      ctx.arc(cl.x, cl.y, 8 + p * 26, 0, Math.PI * 2);
+      ctx.stroke();
+      const arm = 14 + p * 16;
+      ctx.strokeStyle = '#fffce6';
+      ctx.globalAlpha = a;
+      ctx.lineWidth = 3.2 * a + 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cl.x - arm, cl.y - arm * 0.75);
+      ctx.lineTo(cl.x + arm, cl.y + arm * 0.75);
+      ctx.moveTo(cl.x - arm, cl.y + arm * 0.75);
+      ctx.lineTo(cl.x + arm, cl.y - arm * 0.75);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cl.x, cl.y, 7 * a, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     if (biomeId === 'frostveil_citadel') {

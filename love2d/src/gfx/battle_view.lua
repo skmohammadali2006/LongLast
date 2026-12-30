@@ -11,7 +11,7 @@ function M.new()
   return {
     time = 0, shake = 0, beamTimer = 0, beamX = 0, beamCol = P.gold,
     shakeEnabled = true, popupsEnabled = true,
-    particles = {}, popups = {}, lightnings = {}, pillars = {}, fires = {}, fireBlasts = {}, lasers = {}, gems = {}, emotes = {}, slashes = {},
+    particles = {}, popups = {}, lightnings = {}, pillars = {}, fires = {}, fireBlasts = {}, lasers = {}, gems = {}, emotes = {}, slashes = {}, clashes = {},
   }
 end
 
@@ -19,6 +19,14 @@ function M.add_slash(bv, x, y, dir, color)
   bv.slashes[#bv.slashes + 1] = { x = x, y = y, dir = dir or 1, color = color or P.gold, life = 0.26, maxLife = 0.26 }
   if #bv.slashes > 14 then table.remove(bv.slashes, 1) end
   M.burst(bv, x, y, color or P.goldLight, 6)
+end
+
+function M.add_clash(bv, x, y, color)
+  bv.clashes = bv.clashes or {}
+  bv.clashes[#bv.clashes + 1] = { x = x, y = y, color = color or P.goldLight, life = 0.28, maxLife = 0.28 }
+  if #bv.clashes > 12 then table.remove(bv.clashes, 1) end
+  M.burst(bv, x, y - 8, { 1.0, 0.96, 0.72 }, 9)
+  M.burst(bv, x, y - 8, { 1.0, 0.62, 0.18 }, 6)
 end
 
 function M.add_fire_blast(bv, x, y, radius)
@@ -207,6 +215,9 @@ function M.update(bv, dt, allow_shake)
   local slk = {}
   for _, s in ipairs(bv.slashes or {}) do s.life = s.life - dt; if s.life > 0 then slk[#slk + 1] = s end end
   bv.slashes = slk
+  local clk = {}
+  for _, c in ipairs(bv.clashes or {}) do c.life = c.life - dt; if c.life > 0 then clk[#clk + 1] = c end end
+  bv.clashes = clk
   local pp = {}
   for _, p in ipairs(bv.popups) do
     p.y = p.y + p.vy * dt; p.vy = p.vy * 0.92; p.life = p.life - dt
@@ -638,27 +649,33 @@ function M.draw(bv, ui, x, y, w, h, opts)
       local is_ally = u.team == "ally"
       local id = is_ally and (u.evolutionId or u.baseId) or u.enemyId
       local rim = is_ally and { 1, 0.98, 0.94 } or (sim.order == "focus" and sim.focusEnemyUid == u.uid and P.crimson or nil)
-      local sw_t = (u.swingTimer or 0) / 0.28
-      local lunge_x = sw_t > 0 and (math.sin(sw_t * math.pi) * (is_ally and 13 or -13)) or 0
+      local sw_t = math.max(0, (u.swingTimer or 0) / 0.30)
+      local pa_t = math.max(0, (u.parryTimer or 0) / 0.30)
+      local is_duel_sw = (sw_t > 0 or pa_t > 0)
+      local lunge_x = is_duel_sw and (math.sin(math.max(sw_t, pa_t) * math.pi) * (is_ally and 21 or -21)) or 0
       draw_entity(id, cx + lunge_x, cy, u.isBoss and 3.8 or 2.9, not is_ally, u.flashTimer > 0, u.hp / u.maxHp, is_ally and (u.energy / u.energyMax) or nil, not is_ally, u.isBoss, rim, u.shield, false, false, u.uid, u.customPrimary, u.customCrest)
-      -- Animated gleaming Sword weapon for melee fighters & swings!
+      -- Animated gleaming Broadsword meeting opponent blade-to-blade!
       if (u.range or 1) <= 1.8 then
         local dir = is_ally and 1 or -1
         local sw_col = is_ally and (sim.swordColor or { 0.96, 0.81, 0.37 }) or { 0.98, 0.44, 0.52 }
-        local ang = sw_t > 0 and (dir * (-1.35 + (1 - sw_t) * 2.75)) or (dir * -0.55)
+        local ang = pa_t > 0 and (dir * (0.48 + math.sin(pa_t * math.pi) * 0.42))
+          or (sw_t > 0 and (dir * (-0.75 + math.sin((1 - sw_t) * math.pi) * 1.68)) or (dir * 0.28))
         love.graphics.push()
-        love.graphics.translate(cx + lunge_x + dir * 10, cy - 6)
+        love.graphics.translate(cx + lunge_x + dir * 13, cy - 6)
         love.graphics.rotate(ang)
         -- Hilt & crossguard
         love.graphics.setColor(0.36, 0.24, 0.14, 1)
-        love.graphics.rectangle("fill", -2, 0, 4, 8)
+        love.graphics.rectangle("fill", -2.5, 0, 5, 9)
         love.graphics.setColor(0.95, 0.78, 0.28, 1)
-        love.graphics.rectangle("fill", -7, -2, 14, 3)
-        -- Glowing steel blade
+        love.graphics.rectangle("fill", -9, -2.5, 18, 3.5)
+        -- Glowing steel broadsword blade
         love.graphics.setColor(sw_col[1], sw_col[2], sw_col[3], 1)
-        love.graphics.polygon("fill", -3, -2, -2, -26, 0, -32, 2, -26, 3, -2)
-        love.graphics.setColor(1, 1, 1, sw_t > 0 and 0.95 or 0.55)
-        love.graphics.rectangle("fill", -0.8, -28, 1.6, 25)
+        love.graphics.polygon("fill", -3.6, -2, -2.6, -33, 0, -42, 2.6, -33, 3.6, -2)
+        love.graphics.setColor(0.08, 0.05, 0.04, 0.65)
+        love.graphics.setLineWidth(1.1)
+        love.graphics.polygon("line", -3.6, -2, -2.6, -33, 0, -42, 2.6, -33, 3.6, -2)
+        love.graphics.setColor(1, 1, 1, is_duel_sw and 0.98 or 0.60)
+        love.graphics.rectangle("fill", -0.9, -35, 1.8, 32)
         love.graphics.pop()
       end
       if not is_ally then
@@ -715,6 +732,23 @@ function M.draw(bv, ui, x, y, w, h, opts)
     love.graphics.arc("line", "open", -6, 0, r, -1.1 + p * 0.5, 0.72 + p * 0.55)
     love.graphics.setBlendMode("alpha")
     love.graphics.pop()
+  end
+  -- Crossed Blade-Clash X-Star Flare & Metallic Shock Ring!
+  for _, cl in ipairs(bv.clashes or {}) do
+    local p = 1 - math.max(0, cl.life / cl.maxLife)
+    local a = math.max(0, cl.life / cl.maxLife)
+    love.graphics.setBlendMode("add")
+    love.graphics.setColor(1.0, 0.88, 0.42, a * 0.85)
+    love.graphics.setLineWidth(2.5 * a + 0.8)
+    love.graphics.circle("line", cl.x, cl.y - 8, 8 + p * 26)
+    local arm = 14 + p * 16
+    love.graphics.setColor(1.0, 0.98, 0.84, a)
+    love.graphics.setLineWidth(3.2 * a + 0.8)
+    love.graphics.line(cl.x - arm, cl.y - 8 - arm * 0.75, cl.x + arm, cl.y - 8 + arm * 0.75)
+    love.graphics.line(cl.x - arm, cl.y - 8 + arm * 0.75, cl.x + arm, cl.y - 8 - arm * 0.75)
+    love.graphics.setColor(1.0, 1.0, 1.0, a)
+    love.graphics.circle("fill", cl.x, cl.y - 8, 7 * a)
+    love.graphics.setBlendMode("alpha")
   end
   for _, b in ipairs(bv.fireBlasts) do
     local p = 1 - math.max(0, b.life / b.maxLife)
