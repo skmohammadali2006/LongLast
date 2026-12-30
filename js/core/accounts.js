@@ -546,38 +546,12 @@ export const CURRENCY_PACKS = [
  * Billing adapter entrypoint (simulated locally in offline/GitHub preview builds;
  * swap implementation for Google Play Billing / App Store IAP receipt verification in prod).
  */
-export function purchaseCurrencyPack(account, packId, activeRunEconomy = null, customStore = null) {
+export function purchaseCurrencyPack(account, packId) {
+  // Real-money rewards must only be granted by the verified Tebex webhook.
+  // Keep this legacy entrypoint fail-closed to prevent local currency minting.
   const pack = CURRENCY_PACKS.find((p) => p.id === packId);
   if (!pack || !account) return { ok: false, reason: 'Pack not found.' };
-  const emb = Math.max(0, Math.floor(Number(pack.embers) || 0));
-  const gems = Math.max(0, Math.floor(Number(pack.gems) || 0));
-  const coins = Math.max(0, Math.floor(Number(pack.coins) || 0));
-  account.embers = Math.max(0, Math.floor(Number(account.embers) || 0)) + emb;
-  if (activeRunEconomy) {
-    if (gems) activeRunEconomy.gems = Math.max(0, Math.floor(Number(activeRunEconomy.gems) || 0)) + gems;
-    if (coins) activeRunEconomy.coins = Math.max(0, Math.floor(Number(activeRunEconomy.coins) || 0)) + coins;
-  } else {
-    account.bankedGems = Math.max(0, Math.floor(Number(account.bankedGems) || 0)) + gems;
-    account.bankedCoins = Math.max(0, Math.floor(Number(account.bankedCoins) || 0)) + coins;
-  }
-  if (!Array.isArray(account.purchaseHistory)) account.purchaseHistory = [];
-  const receiptId = `pur_${Date.now().toString(36)}_${randomHex(4)}`;
-  account.purchaseHistory.unshift({
-    receiptId,
-    id: pack.id,
-    productId: pack.id,
-    name: pack.name,
-    category: pack.kind === 'bundle' ? 'bundle' : 'currency_pack',
-    price: pack.price,
-    at: new Date().toISOString(),
-    embers: emb,
-    gems,
-    coins,
-    mode: 'simulated_iap',
-  });
-  if (account.purchaseHistory.length > 100) account.purchaseHistory.length = 100;
-  saveAccount(account, customStore);
-  return { ok: true, pack, receiptId, deliveredToRun: Boolean(activeRunEconomy && (gems || coins)) };
+  return { ok: false, reason: 'Paid packs must be purchased through secure Tebex checkout.' };
 }
 
 export function buyStoreItem(account, itemId, customStore = null) {
