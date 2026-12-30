@@ -115,6 +115,87 @@
     });
   });
 
+  // Remove magenta/pink chroma-key background & tightly frame each sprite over pale sky blue
+  const keyedCache = new Map();
+  function keySpriteToSkyBlue(src, imgEl) {
+    if (keyedCache.has(src)) {
+      imgEl.src = keyedCache.get(src);
+      return;
+    }
+    const probe = new Image();
+    probe.decoding = 'async';
+    probe.onload = () => {
+      try {
+        const sw = Math.min(512, probe.naturalWidth || 512);
+        const sh = Math.min(512, probe.naturalHeight || 512);
+        const tmp = document.createElement('canvas');
+        tmp.width = sw;
+        tmp.height = sh;
+        const tctx = tmp.getContext('2d');
+        tctx.drawImage(probe, 0, 0, sw, sh);
+        const id = tctx.getImageData(0, 0, sw, sh);
+        const d = id.data;
+        let minX = sw, minY = sh, maxX = 0, maxY = 0;
+        let removed = 0;
+
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const i = (y * sw + x) * 4;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const isMag = (r > 155 && b > 155 && g < 118 && Math.abs(r - b) < 92)
+              || (r > 125 && b > 125 && g < 85 && (r - g) > 65 && (b - g) > 65)
+              || (r > 170 && b > 140 && g < 130 && r - g > 50 && b - g > 30);
+            if (isMag) {
+              d[i + 3] = 0;
+              removed++;
+              continue;
+            }
+            // Defringe pink/magenta edge bleed on borders
+            if (r > g + 30 && b > g + 26 && r > 85 && b > 80) {
+              d[i] = Math.round((r + g) * 0.5);
+              d[i + 2] = Math.round((b + g) * 0.5);
+            }
+            if (d[i + 3] > 20) {
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        // Only apply crop if magenta/pink backdrop was actually detected
+        if (removed < sw * sh * 0.03) return;
+        tctx.putImageData(id, 0, 0);
+        if (maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = sw - 1; maxY = sh - 1; }
+        const cw = maxX - minX + 1;
+        const ch = maxY - minY + 1;
+        const outW = 480, outH = 420;
+        const scale = Math.min((outW * 0.92) / cw, (outH * 0.94) / ch);
+        const dw = Math.round(cw * scale);
+        const dh = Math.round(ch * scale);
+
+        const out = document.createElement('canvas');
+        out.width = outW;
+        out.height = outH;
+        const octx = out.getContext('2d');
+        const grad = octx.createLinearGradient(0, 0, 0, outH);
+        grad.addColorStop(0, '#e7f4fd');
+        grad.addColorStop(0.68, '#cbe7fa');
+        grad.addColorStop(1, '#b6dcf6');
+        octx.fillStyle = grad;
+        octx.fillRect(0, 0, outW, outH);
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+        octx.drawImage(tmp, minX, minY, cw, ch, Math.round((outW - dw) / 2), Math.round(outH - dh - 4), dw, dh);
+
+        const dataUrl = out.toDataURL('image/jpeg', 0.9);
+        keyedCache.set(src, dataUrl);
+        imgEl.src = dataUrl;
+      } catch {}
+    };
+    probe.src = src;
+  }
+
   // Reusable swipeable stacked deck (Characters & Bosses)
   function initSwipeDeck({ items, stageId, nameId, roleId, descId, countId, pillsId, prevId, nextId, sfxKind }) {
     const stage = document.getElementById(stageId);
@@ -135,6 +216,8 @@
       const el = document.createElement('div');
       el.className = 'swipe-card';
       el.innerHTML = `<img src="${c.img}" alt="${c.name}" draggable="false" /><div class="swipe-card-body"><div class="swipe-card-top"><strong>${c.name}</strong><span>${c.role}</span></div><p>${c.desc}</p></div>`;
+      const imgEl = el.querySelector('img');
+      if (imgEl) keySpriteToSkyBlue(c.img, imgEl);
       stage.appendChild(el);
       cards.push(el);
 
