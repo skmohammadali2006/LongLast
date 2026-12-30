@@ -881,6 +881,7 @@ function M.push_snapshot(snapshot, cb)
       else
         finish_ok()
       end
+      end)
     end)
   end)
 end
