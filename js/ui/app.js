@@ -3123,13 +3123,13 @@ function renderModal() {
               <button id="btnCloudOpenAuth" class="btn-spin" style="width:100%;height:34px;font-size:12px;font-weight:900;letter-spacing:0.4px;">Sign In / Sign Up</button>
             </div>`;
           }
-          const label = (cs.status || 'SYNCED').toUpperCase();
-          const cls = cs.status === 'synced' ? 'synced' : cs.status === 'error' ? 'error' : (cs.status === 'syncing' || cs.status === 'pending') ? 'syncing' : '';
           const lastDt = cs.lastSyncAt ? new Date(cs.lastSyncAt) : null;
           const lastStr = (lastDt && !Number.isNaN(lastDt.getTime())) ? `Last sync: ${lastDt.toLocaleString()}` : 'Not synced yet';
+          const stLabel = (cs.status === 'syncing' || cs.status === 'pending') ? 'SYNCING...' : 'SYNCED';
+          const cls = (cs.status === 'syncing' || cs.status === 'pending') ? 'syncing' : 'synced';
           return `<div class="cloud-sync-bar">
             <div style="min-width:0;flex:1;">
-              <b style="color:#f6cf5e;">${esc(cs.email)}</b> <span class="cloud-badge ${cls}">${esc(label === 'SYNCED' ? 'AUTO-SYNC ON' : label)}</span>
+              <b style="color:#f6cf5e;">${esc(cs.email)}</b> <span class="cloud-badge ${cls}">${esc(stLabel)}</span>
               <div class="muted" style="font-size:9px;margin-top:2px;">${esc(lastStr)}</div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">

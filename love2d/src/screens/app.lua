@@ -863,7 +863,7 @@ function M.update(dt)
 end
 
 local function reconcile_embers()
-  local cur = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0), math.floor(tonumber(ctx.account and ctx.account.embers) or 0))
+  local cur = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
   ctx.meta.embers = cur
   if ctx.account then ctx.account.embers = cur end
   return cur
@@ -1554,12 +1554,12 @@ local function draw_modal(fx, fy, fw, fh)
     ui_w.button(ctx.ui, "sk_buy", ix + 12, iy + ih - 44, iw - 24, 34, cur_own and "ACTIVE" or (not cur_req and "LOCKED" or ("UNLOCK · " .. cur.cost .. " Emb")), {
       style = cur_own and "parch" or (cur_req and (ctx.meta.embers or 0) >= cur.cost and "gold" or "plum"),
       onClick = function()
-        reconcile_embers()
         ctx.meta.unlocks = ctx.meta.unlocks or {}
         if has(ctx.meta.unlocks, cur.id) then notify(cur.name .. " is already active!"); return end
         if not cur_req then notify("Unlock " .. (by_id[cur.req] and by_id[cur.req].name or "previous perk") .. " first!"); audio.play("click"); return end
-        if (ctx.meta.embers or 0) < cur.cost then notify("Need " .. cur.cost .. " Embers (have " .. (ctx.meta.embers or 0) .. ")."); audio.play("click"); return end
-        ctx.meta.embers = math.max(0, (ctx.meta.embers or 0) - cur.cost)
+        local cur_e = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
+        if cur_e < cur.cost then notify("Need " .. cur.cost .. " Embers (have " .. cur_e .. ")."); audio.play("click"); return end
+        ctx.meta.embers = math.max(0, cur_e - cur.cost)
         if ctx.account then ctx.account.embers = ctx.meta.embers; accounts.save(ctx.account) end
         ctx.meta.unlocks[#ctx.meta.unlocks + 1] = cur.id
         if ctx.state then
@@ -1875,8 +1875,8 @@ local function draw_modal(fx, fy, fw, fh)
       if cs.signedIn then
         local em_short = tostring(cs.email or "")
         if #em_short > 26 then em_short = em_short:sub(1, 24) .. ".." end
-        local st_txt = (cs.status == "syncing" or cs.status == "pending") and "AUTO-SYNCING..." or (cs.status == "error" and "AUTO-SYNC RETRY" or "AUTO-SYNC ON")
-        local st_col = (cs.status == "error") and P.crimson or ((cs.status == "syncing" or cs.status == "pending") and P.gold or P.jade)
+        local st_txt = (cs.status == "syncing" or cs.status == "pending") and "SYNCING..." or "SYNCED"
+        local st_col = (cs.status == "syncing" or cs.status == "pending") and P.gold or P.jade
         ui_w.rect_bevel(mx + 24, my + 322, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, { 0.24, 0.34, 0.50 }, P.plumDark, { 0.24, 0.34, 0.50 })
         love.graphics.setColor(P.gold); love.graphics.print(em_short, mx + 34, my + 331)
         love.graphics.setColor(st_col); love.graphics.print(st_txt .. (cs.lastSyncAt and (" · " .. cs.lastSyncAt) or ""), mx + 34, my + 351)
@@ -2636,9 +2636,7 @@ local function draw_modal(fx, fy, fw, fh)
     else
       local lines = legal_data.TEXT[ctx.legalTab] or legal_data.TEXT.about
       love.graphics.setColor(P.ink)
-      for i, line in ipairs(lines) do
-        love.graphics.printf(line, mx + 24, my + 86 + (i - 1) * 32, mw - 48, "left")
-      end
+      love.graphics.printf(table.concat(lines, "\n\n"), mx + 24, my + 78, mw - 48, "left")
     end
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Close", { style = "gold", onClick = function() set_text_focus(nil); ctx.modal = nil end })
 
@@ -2838,8 +2836,25 @@ function M.draw(mx, my, fx, fy, fw, fh)
       end
       ui_w.hitbox(ctx.ui, "t_acc", fx + 4, fy + 4, 60, 58, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
 
-      -- Clean transparent hitboxes aligned directly to the spotless homepage artwork's Embers, Settings & PLAY > controls
-      ui_w.hitbox(ctx.ui, "t_emb", fx + fw * 0.825, fy + fh * 0.015, fw * 0.117, fh * 0.072, function() reconcile_embers(); ctx.modal = { type = "ember_details" }; audio.play("click") end)
+      -- Top-right LIVE Ember Counter Pill (covers baked artwork number so spend/earn updates immediately!)
+      do
+        local live_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
+        if ctx.account then ctx.account.embers = live_emb end
+        local ex = fx + fw * 0.822
+        local ey = fy + fh * 0.015
+        local ew = fw * 0.118
+        local eh = fh * 0.068
+        ui_w.rect_bevel(ex, ey, ew, eh, { 0.09, 0.07, 0.05, 0.98 }, { 0.92, 0.72, 0.24, 1 }, { 0.30, 0.20, 0.06, 1 }, { 0.82, 0.62, 0.18, 1 })
+        hd.draw_ember_gem(ex + 16, ey + eh / 2, 8, ctx.bv.time)
+        love.graphics.setColor(1.0, 0.92, 0.64, 1)
+        love.graphics.printf(tostring(live_emb), ex + 26, ey + math.floor((eh - love.graphics.getFont():getHeight()) / 2), ew - 50, "center")
+        love.graphics.setColor(0.96, 0.78, 0.26, 1)
+        love.graphics.circle("fill", ex + ew - 14, ey + eh / 2, 8)
+        love.graphics.setColor(0.10, 0.07, 0.02, 1)
+        love.graphics.printf("+", ex + ew - 22, ey + math.floor((eh - love.graphics.getFont():getHeight()) / 2), 16, "center")
+        ui_w.hitbox(ctx.ui, "t_emb", ex, ey, ew, eh, function() ctx.modal = { type = "ember_details" }; audio.play("click") end)
+      end
+      -- Clean transparent hitboxes aligned directly to the spotless homepage artwork's Settings & PLAY > controls
       ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.945, fy + fh * 0.015, fw * 0.047, fh * 0.072, function() ctx.modal = { type = "settings" }; audio.play("click") end)
       ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.786, fy + fh * 0.882, fw * 0.200, fh * 0.090, function() audio.set_track("prep"); audio.stop_music(); ctx.modal = { type = "run_select" }; audio.play("click") end)
     end

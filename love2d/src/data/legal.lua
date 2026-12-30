@@ -1,5 +1,9 @@
 -- LongLast LÖVE2D — Info, Privacy Policy, Terms & Conditions, Contact & Bug Reports
+-- Synced directly with https://habarstudio.fun (Habar Studio)
 local M = {}
+
+M.SUPPORT_EMAIL = "habarstudio@rediffmail.com"
+M.WEBSITE = "https://habarstudio.fun"
 
 M.TABS = {
   { id = "about",   label = "About" },
@@ -11,31 +15,31 @@ M.TABS = {
 
 M.TEXT = {
   about = {
-    "LongLast — Original Slot-Based Tactical Auto-Battler",
-    "Modes: Solo Campaign, Infinite Mode, 2P Duel, Boss Rush, Daily & Lab.",
-    "Features: 3x3 Slot Draft, 10 Animated Emotes, 4 Painted Biomes,",
-    "4x10 Branching World Maps, Hero Forge, 12-Node Skill Tree & Store.",
-    "100% Free-to-Play offline. Zero ads, zero real-money gambling.",
+    "LongLast — Developed by Habar Studio (habarstudio.fun)",
+    "A single-player and local 2P tactical auto-battler where you draft on a 3x3 slot reel, lock/nudge tiles, merge matching heroes, and clash in real time.",
+    "Includes: 8 arenas with 10-node branching maps, 5 world bosses, Boss Rush, Infinite Mode (10-20% harder per stage), 12-node Skill Tree, Hero Forge, forged swords, battle emotes, and UI themes.",
+    "Offline Guest mode works out of the box. Optional cloud accounts auto-sync heroes, saves, purchases, and battle history. No forced ads.",
   },
   privacy = {
-    "Privacy Policy (Effective Dec 28, 2026)",
-    "All saves, accounts, custom heroes & battle reports live strictly",
-    "on your device (love.filesystem). Nothing leaves your phone.",
-    "No ad SDKs, no analytics, no camera/microphone permissions.",
-    "Erase data anytime from Settings or Android App Storage.",
+    "Privacy Policy (Effective Dec 30, 2026) — Habar Studio",
+    "Guest Mode: Saves, settings, custom heroes, and battle reports stay on your device only. No email or password required.",
+    "Cloud Accounts (Supabase): If you sign up, we store email, hashed password, username, profile customization, saves, currency balances, purchases, battle reports, and requests you submit.",
+    "Diagnostics: Sentry (scrubbed error reports) and PostHog EU (anonymous usage metrics). No ad SDKs, camera, microphone, contacts, or location access.",
+    "Deletion: Use Account -> Hub -> Delete Account in-game or email habarstudio@rediffmail.com. Verified requests complete within 30 days.",
   },
   terms = {
-    "Terms & Conditions (Updated Dec 28, 2026)",
-    "Gold, Essence, Shards & Embers are fictional in-game items with",
-    "zero real-world monetary value. Not real-money gambling.",
-    "Local saves may be lost if app storage is cleared or uninstalled.",
-    "Game is under active development; balance & visuals may change.",
+    "Terms & Conditions (Effective Dec 30, 2026) — Habar Studio",
+    "By playing LongLast you accept these Terms, our Privacy Policy, and our Refund Policy (habarstudio.fun/refund-policy).",
+    "Real-money IAP packs (USD): Spark Pouch $0.99 (150 Emb), Blaze Chest $2.99 (550 Emb), Inferno Vault $9.99 (2,200 Emb), Gem Satchel $0.99 (8 Gems), Starlight Coffer $4.99 (50 Gems), Valor Purse $0.99 (12 Coins), Warlord Treasury $4.99 (75 Coins), Royal Forge Box $6.99 (900 Emb/25 Gems/35 Coins).",
+    "Virtual items have no cash value and cannot be traded/cashed out. The 3x3 slot mechanic is tactical drafting, not gambling.",
+    "Provided as-is; liability capped at amount paid in prior 12 months. Do not exploit, tamper, or redistribute modified APKs.",
   },
   contact = {
-    "Contact Us",
-    "Support Email: support@longlast-game.example",
-    "(Replace placeholder email before Play Store / App Store release.)",
-    "Include: Device/OS, Mode, Wave & description of the issue.",
+    "Contact Us — Habar Studio",
+    "Support Email: habarstudio@rediffmail.com",
+    "Website: https://habarstudio.fun",
+    "Refunds & Policies: habarstudio.fun/refund-policy",
+    "Typical reply time: 1-3 business days. Please include your device/OS, account email, and receipt ID (for billing questions).",
   },
 }
 
