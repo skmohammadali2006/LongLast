@@ -135,10 +135,20 @@ async function findOrder(
   return Array.isArray(rows) ? rows[0] || null : null;
 }
 
+function getBasketCustom(subject: any): any {
+  const candidates = [
+    subject?.custom,
+    subject?.basket?.custom,
+    subject?.checkout?.custom,
+  ];
+  return candidates.find((value) => value && typeof value === "object" && !Array.isArray(value)) || null;
+}
+
 function extractOrderId(subject: any): string | null {
+  const basketCustom = getBasketCustom(subject);
   const values = [
-    subject?.custom?.longlast_order_id,
-    subject?.custom?.order_id,
+    basketCustom?.longlast_order_id,
+    basketCustom?.order_id,
     subject?.products?.[0]?.custom?.longlast_order_id,
     subject?.products?.[0]?.custom?.order_id,
   ];
@@ -305,7 +315,7 @@ Deno.serve(async (req: Request) => {
       await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Order reference mismatch.", order.id);
       return json({ id: eventId, received: true, pending_mapping: true }, 200);
     }
-    const customUserId = cleanString(subject?.custom?.longlast_user_id, 64);
+    const customUserId = cleanString(getBasketCustom(subject)?.longlast_user_id, 64);
     if (customUserId && customUserId !== order.user_id) {
       await setOrderStatus(supabaseUrl, adminKey, order.id, "review", "Webhook user reference did not match the stored order owner.", transactionId);
       await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Order owner reference mismatch.", order.id);
