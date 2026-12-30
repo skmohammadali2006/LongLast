@@ -60,6 +60,8 @@ create table if not exists public.tebex_package_mappings (
   updated_at timestamptz not null default now()
 );
 
+alter table public.tebex_package_mappings alter column active set default false;
+
 create unique index if not exists tebex_package_mappings_product_id_uidx
   on public.tebex_package_mappings(product_id);
 create index if not exists tebex_package_mappings_active_idx
