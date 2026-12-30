@@ -2008,6 +2008,7 @@ local function draw_modal(fx, fy, fw, fh)
         ctx.meta.embers = acc.embers
         save.save_meta(ctx.meta)
         if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
+        supabase.schedule_sync(build_cloud_snapshot)
         audio.play("jackpot"); notify("Received " .. res.name .. "!")
       end
       ctx.modal = { type = "store" }; ctx.storeTab = "pack"

@@ -23,6 +23,8 @@ import {
   setDataOwner,
   canMigrateLocalToUser,
   clearCloudOwnedLocalCache,
+  buildPurchaseRows,
+  buildInventoryRows,
   formatConfigError,
 } from '../js/core/supabase_sync.js';
 
@@ -150,4 +152,20 @@ assert.equal(oStore.getItem('fateforge_meta_v2'), null);
 assert.equal(oStore.getItem('fateforge_battle_reports_v1'), null);
 assert.equal(getDataOwner(oStore), 'guest');
 
-console.log('✓ Supabase Security & Sync Audit Test Suite PASSED (11/11 groups verified)!');
+// 12. Purchase receipt & permanent inventory row builders (unique ids, clamped bounds, dedupe)!
+const pRows = buildPurchaseRows('11111111-1111-1111-1111-111111111111', [
+  { receiptId: 'pur_a', id: 'pack_royal', name: 'Royal Box', category: 'bundle', price: '$6.99', embers: 900, gems: 25, coins: 35, mode: 'simulated_iap', at: '2026-12-30T10:00:00Z' },
+  { receiptId: 'pur_b', id: 'sword_ember', name: 'Emberbrand', category: 'sword', price: '45 Emb', embers: -45, gems: -5, mode: 'ember_store', at: 'bad-date' },
+]);
+assert.equal(pRows.length, 2);
+assert.equal(pRows[0].id, 'pur_a');
+assert.equal(pRows[0].embers_delta, 900);
+assert.equal(pRows[1].category, 'sword');
+assert.equal(pRows[1].gems_delta, 0, 'negative gems must clamp to 0');
+assert.equal(pRows[1].mode, 'ember_store');
+
+const iRows = buildInventoryRows('11111111-1111-1111-1111-111111111111', ['hero_ironclad', 'sword_ember', 'sword_ember', 'emote_gg', 'theme_frost']);
+assert.equal(iRows.length, 4, 'inventory rows must dedupe');
+assert.deepEqual(iRows.map((x) => x.item_type), ['character', 'sword', 'emote', 'theme']);
+
+console.log('✓ Supabase Security & Sync Audit Test Suite PASSED (12/12 groups verified)!');

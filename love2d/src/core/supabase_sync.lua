@@ -581,12 +581,64 @@ function M.push_snapshot(snapshot, cb)
           end
         end
       end
+      local function push_v2_tables(done_cb)
+        -- 1. Append-only purchases ledger (gracefully skips HTTP 404 until schema v2 is run)
+        local p_rows = {}
+        local hist = type(acc.purchaseHistory) == "table" and acc.purchaseHistory or {}
+        for i = 1, math.min(100, #hist) do
+          local p = hist[i]
+          if type(p) == "table" then
+            local pid = tostring(p.productId or p.id or "item"):sub(1, 64)
+            local rid = tostring(p.receiptId or (pid .. "_" .. tostring(p.at or now_iso) .. "_" .. i)):gsub("%s", "_"):sub(1, 96)
+            local cat = tostring(p.category or "currency_pack")
+            if cat ~= "currency_pack" and cat ~= "character" and cat ~= "sword" and cat ~= "emote" and cat ~= "theme" and cat ~= "bundle" then cat = "other" end
+            local md = tostring(p.mode or "simulated_iap")
+            if md ~= "simulated_iap" and md ~= "play_billing" and md ~= "app_store" and md ~= "ember_store" then md = "simulated_iap" end
+            p_rows[#p_rows + 1] = {
+              id = rid, user_id = uid, product_id = pid,
+              product_name = tostring(p.name or pid):sub(1, 80),
+              category = cat, price_label = tostring(p.price or ""):sub(1, 32),
+              embers_delta = math.max(-1000000, math.min(10000000, math.floor(tonumber(p.embers) or 0))),
+              gems_delta = math.max(0, math.min(1000000, math.floor(tonumber(p.gems) or 0))),
+              coins_delta = math.max(0, math.min(1000000, math.floor(tonumber(p.coins) or 0))),
+              mode = md, payload = p,
+            }
+          end
+        end
+        -- 2. Append-only normalized player_inventory
+        local i_rows, seen = {}, {}
+        for _, raw_id in ipairs(type(acc.ownedItems) == "table" and acc.ownedItems or {}) do
+          if type(raw_id) == "string" and #raw_id > 0 and not seen[raw_id] then
+            seen[raw_id] = true
+            local it = raw_id:sub(1, 5) == "hero_" and "character"
+              or raw_id:sub(1, 6) == "sword_" and "sword"
+              or raw_id:sub(1, 6) == "emote_" and "emote"
+              or raw_id:sub(1, 6) == "theme_" and "theme" or "other"
+            i_rows[#i_rows + 1] = { user_id = uid, item_id = raw_id:sub(1, 64), item_type = it, acquired_via = "store" }
+          end
+        end
+        local function push_inv()
+          if #i_rows == 0 then done_cb(); return end
+          authed_request("push_inventory", "POST", "/rest/v1/player_inventory?on_conflict=user_id,item_id", i_rows, {
+            Prefer = "resolution=ignore-duplicates,return=minimal",
+          }, function() done_cb() end)
+        end
+        if #p_rows > 0 then
+          authed_request("push_purchases", "POST", "/rest/v1/purchases?on_conflict=user_id,id", p_rows, {
+            Prefer = "resolution=ignore-duplicates,return=minimal",
+          }, function() push_inv() end)
+        else
+          push_inv()
+        end
+      end
       local function finish_ok()
-        set_dirty(false, uid)
-        local ts = os.date("!%Y-%m-%d %H:%M UTC")
-        record_last_sync(ts, uid)
-        status = "synced"; last_error = ""
-        if cb then cb({ ok = true, syncedAt = ts }) end
+        push_v2_tables(function()
+          set_dirty(false, uid)
+          local ts = os.date("!%Y-%m-%d %H:%M UTC")
+          record_last_sync(ts, uid)
+          status = "synced"; last_error = ""
+          if cb then cb({ ok = true, syncedAt = ts }) end
+        end)
       end
       if #rows > 0 then
         authed_request("push_reports", "POST", "/rest/v1/battle_reports?on_conflict=user_id,id", rows, {

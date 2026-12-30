@@ -561,13 +561,23 @@ export function purchaseCurrencyPack(account, packId, activeRunEconomy = null, c
     account.bankedCoins = Math.max(0, Math.floor(Number(account.bankedCoins) || 0)) + coins;
   }
   if (!Array.isArray(account.purchaseHistory)) account.purchaseHistory = [];
+  const receiptId = `pur_${Date.now().toString(36)}_${randomHex(4)}`;
   account.purchaseHistory.unshift({
-    id: pack.id, name: pack.name, price: pack.price, at: new Date().toISOString().slice(0, 10),
-    embers: emb, gems, coins, mode: 'simulated_iap',
+    receiptId,
+    id: pack.id,
+    productId: pack.id,
+    name: pack.name,
+    category: pack.kind === 'bundle' ? 'bundle' : 'currency_pack',
+    price: pack.price,
+    at: new Date().toISOString(),
+    embers: emb,
+    gems,
+    coins,
+    mode: 'simulated_iap',
   });
-  if (account.purchaseHistory.length > 40) account.purchaseHistory.length = 40;
+  if (account.purchaseHistory.length > 100) account.purchaseHistory.length = 100;
   saveAccount(account, customStore);
-  return { ok: true, pack, deliveredToRun: Boolean(activeRunEconomy && (gems || coins)) };
+  return { ok: true, pack, receiptId, deliveredToRun: Boolean(activeRunEconomy && (gems || coins)) };
 }
 
 export function buyStoreItem(account, itemId, customStore = null) {
@@ -593,6 +603,21 @@ export function buyStoreItem(account, itemId, customStore = null) {
   account.ownedItems.push(itemId);
   if (item.type === 'theme') account.equippedTheme = itemId;
   if (item.type === 'sword') account.equippedSword = itemId;
+  if (!Array.isArray(account.purchaseHistory)) account.purchaseHistory = [];
+  account.purchaseHistory.unshift({
+    receiptId: `pur_${Date.now().toString(36)}_${randomHex(4)}`,
+    id: item.id,
+    productId: item.id,
+    name: item.name,
+    category: ['character', 'sword', 'emote', 'theme'].includes(item.type) ? item.type : 'other',
+    price: `${item.cost} Emb`,
+    at: new Date().toISOString(),
+    embers: -item.cost,
+    gems: 0,
+    coins: 0,
+    mode: 'ember_store',
+  });
+  if (account.purchaseHistory.length > 100) account.purchaseHistory.length = 100;
   saveAccount(account, customStore);
   return { ok: true, bought: true };
 }

@@ -528,7 +528,54 @@ export function buildFullLocalSnapshot(extra = {}, customStorage = null) {
   };
 }
 
-/** Upload full snapshot + battle report rows to Supabase under auth.uid(). */
+/** Build append-only `public.purchases` rows (supports IAP packs + Ember store buys). */
+export function buildPurchaseRows(uid, purchaseHistory = [], fallbackIso = new Date().toISOString()) {
+  if (!Array.isArray(purchaseHistory)) return [];
+  const validCats = new Set(['currency_pack', 'character', 'sword', 'emote', 'theme', 'bundle', 'other']);
+  const validModes = new Set(['simulated_iap', 'play_billing', 'app_store', 'ember_store']);
+  return purchaseHistory.slice(0, 100).map((p, idx) => {
+    const productId = String(p?.productId || p?.id || 'item').slice(0, 64);
+    const receiptId = String(p?.receiptId || `${productId}_${String(p?.at || fallbackIso)}_${idx}`).replace(/[\s]/g, '_').slice(0, 96);
+    const cat = String(p?.category || 'currency_pack');
+    const mode = String(p?.mode || 'simulated_iap');
+    return {
+      id: receiptId,
+      user_id: uid,
+      product_id: productId,
+      product_name: String(p?.name || productId).slice(0, 80),
+      category: validCats.has(cat) ? cat : 'other',
+      price_label: String(p?.price || '').slice(0, 32),
+      embers_delta: Math.max(-1000000, Math.min(10000000, Math.floor(Number(p?.embers) || 0))),
+      gems_delta: Math.max(0, Math.min(1000000, Math.floor(Number(p?.gems) || 0))),
+      coins_delta: Math.max(0, Math.min(1000000, Math.floor(Number(p?.coins) || 0))),
+      mode: validModes.has(mode) ? mode : 'simulated_iap',
+      payload: p && typeof p === 'object' ? p : {},
+      purchased_at: toSafeIso(p?.at, fallbackIso),
+    };
+  });
+}
+
+/** Build append-only `public.player_inventory` rows from ownedItems array. */
+export function buildInventoryRows(uid, ownedItems = []) {
+  if (!Array.isArray(ownedItems)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const rawId of ownedItems) {
+    if (typeof rawId !== 'string' || !rawId.trim()) continue;
+    const itemId = rawId.trim().slice(0, 64);
+    if (seen.has(itemId)) continue;
+    seen.add(itemId);
+    const itemType = itemId.startsWith('hero_') ? 'character'
+      : itemId.startsWith('sword_') ? 'sword'
+      : itemId.startsWith('emote_') ? 'emote'
+      : itemId.startsWith('theme_') ? 'theme'
+      : 'other';
+    out.push({ user_id: uid, item_id: itemId, item_type: itemType, acquired_via: 'store' });
+  }
+  return out;
+}
+
+/** Upload full snapshot + battle reports + purchases + inventory + heroes + bugs to Supabase. */
 export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
   if (!isSupabaseConfigured()) {
     _status = 'unconfigured';
@@ -632,6 +679,68 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
       if (!repRes.ok) throw new Error(repRes.error);
     }
 
+    // Sync dedicated append-only purchases ledger (gracefully skips HTTP 404 until schema v2 is run)
+    const purchaseRows = buildPurchaseRows(uid, acc.purchaseHistory, nowIso);
+    if (purchaseRows.length) {
+      const purRes = await sbAuthFetch('/rest/v1/purchases?on_conflict=user_id,id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: purchaseRows,
+      });
+      if (!purRes.ok && purRes.status !== 404) throw new Error(`Purchases sync failed: ${purRes.error}`);
+    }
+
+    // Sync dedicated append-only permanent inventory (heroes, swords, emotes, themes)
+    const invRows = buildInventoryRows(uid, acc.ownedItems);
+    if (invRows.length) {
+      const invRes = await sbAuthFetch('/rest/v1/player_inventory?on_conflict=user_id,item_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: invRows,
+      });
+      if (!invRes.ok && invRes.status !== 404) throw new Error(`Inventory sync failed: ${invRes.error}`);
+    }
+
+    // Sync dedicated custom_heroes table
+    const heroes = Array.isArray(snapshot.customHeroes) ? snapshot.customHeroes.slice(0, 12) : [];
+    if (heroes.length) {
+      const heroRows = heroes.filter((h) => h && h.id).map((h) => ({
+        id: String(h.id).slice(0, 80),
+        user_id: uid,
+        name: sanitizeUsername(h.name, 'Hero'),
+        base_id: String(h.baseId || 'vanguard').slice(0, 32),
+        element: String(h.element || '').slice(0, 24),
+        trait: String(h.trait || 'loyal').slice(0, 24),
+        payload: h,
+      }));
+      if (heroRows.length) {
+        const hRes = await sbAuthFetch('/rest/v1/custom_heroes?on_conflict=user_id,id', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: heroRows,
+        });
+        if (!hRes.ok && hRes.status !== 404) throw new Error(`Custom heroes sync failed: ${hRes.error}`);
+      }
+    }
+
+    // Sync dedicated append-only bug_reports table
+    const bugs = Array.isArray(snapshot.bugReports) ? snapshot.bugReports.slice(0, 20) : [];
+    if (bugs.length) {
+      const bugRows = bugs.map((b, i) => ({
+        id: String(b?.id || `bug_${i}_${toSafeIso(b?.at, nowIso)}`).replace(/[\s]/g, '_').slice(0, 80),
+        user_id: uid,
+        category: String(b?.category || 'general').slice(0, 40),
+        description: String(b?.description || b?.text || 'Bug report').slice(0, 1000),
+        diagnostics: (b?.diagnostics && typeof b.diagnostics === 'object') ? b.diagnostics : {},
+      }));
+      const bRes = await sbAuthFetch('/rest/v1/bug_reports?on_conflict=user_id,id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: bugRows,
+      });
+      if (!bRes.ok && bRes.status !== 404) throw new Error(`Bug reports sync failed: ${bRes.error}`);
+    }
+
     if (epoch !== _sessionEpoch) return { ok: false, error: 'Session changed.' };
     setDirty(false, null, uid);
     recordLastSync(nowIso, uid);
@@ -663,37 +772,76 @@ export async function pullFullSnapshot() {
   if (!isCloudSignedIn()) return { ok: false, error: 'Not signed in.' };
 
   const uid = encodeURIComponent(_session.user.id);
-  const [profRes, stateRes, repRes] = await Promise.all([
+  const [profRes, stateRes, repRes, purRes, invRes, heroRes] = await Promise.all([
     sbAuthFetch(`/rest/v1/profiles?id=eq.${uid}&select=*&limit=1`),
     sbAuthFetch(`/rest/v1/player_game_state?user_id=eq.${uid}&select=*&limit=1`),
     sbAuthFetch(`/rest/v1/battle_reports?user_id=eq.${uid}&select=*&order=fought_at.desc&limit=60`),
+    sbAuthFetch(`/rest/v1/purchases?user_id=eq.${uid}&select=*&order=purchased_at.desc&limit=100`),
+    sbAuthFetch(`/rest/v1/player_inventory?user_id=eq.${uid}&select=item_id&limit=500`),
+    sbAuthFetch(`/rest/v1/custom_heroes?user_id=eq.${uid}&select=*&order=updated_at.desc&limit=12`),
   ]);
   if (!stateRes.ok) return { ok: false, error: stateRes.error };
   if (!profRes.ok) return { ok: false, error: `Profile fetch failed: ${profRes.error}` };
   if (!repRes.ok) return { ok: false, error: `Battle reports fetch failed: ${repRes.error}` };
+  // Optional v2 tables gracefully tolerate HTTP 404 before schema v2 is executed
+  if (!purRes.ok && purRes.status !== 404) return { ok: false, error: `Purchases fetch failed: ${purRes.error}` };
+  if (!invRes.ok && invRes.status !== 404) return { ok: false, error: `Inventory fetch failed: ${invRes.error}` };
+  if (!heroRes.ok && heroRes.status !== 404) return { ok: false, error: `Custom heroes fetch failed: ${heroRes.error}` };
 
   const profile = Array.isArray(profRes.data) ? profRes.data[0] || null : null;
   const row = Array.isArray(stateRes.data) ? stateRes.data[0] || null : null;
   const reportRows = Array.isArray(repRes.data) ? repRes.data : [];
-  if (!row && !profile && !reportRows.length) {
+  const purchaseRows = purRes.ok && Array.isArray(purRes.data) ? purRes.data : [];
+  const inventoryRows = invRes.ok && Array.isArray(invRes.data) ? invRes.data : [];
+  const heroRows = heroRes.ok && Array.isArray(heroRes.data) ? heroRes.data : [];
+
+  const mergedAcc = { ...(row?.account_snapshot || {}) };
+  // Union-merge normalized inventory table so unlocked heroes/swords/emotes/themes are NEVER lost!
+  const invIds = inventoryRows.map((x) => x.item_id).filter((x) => typeof x === 'string');
+  if (invIds.length || Array.isArray(mergedAcc.ownedItems)) {
+    mergedAcc.ownedItems = Array.from(new Set([...(Array.isArray(mergedAcc.ownedItems) ? mergedAcc.ownedItems : []), ...invIds]));
+  }
+  // Deduplicate purchase receipts by receiptId (table rows take priority over snapshot!)
+  if (purchaseRows.length) {
+    const byReceipt = new Map();
+    for (const r of purchaseRows) {
+      const rec = (r.payload && typeof r.payload === 'object' && r.payload.receiptId) ? r.payload : {
+        receiptId: r.id, id: r.product_id, productId: r.product_id, name: r.product_name,
+        category: r.category, price: r.price_label, embers: r.embers_delta,
+        gems: r.gems_delta, coins: r.coins_delta, mode: r.mode, at: r.purchased_at,
+      };
+      byReceipt.set(rec.receiptId, rec);
+    }
+    for (const p of (Array.isArray(mergedAcc.purchaseHistory) ? mergedAcc.purchaseHistory : [])) {
+      const k = p?.receiptId;
+      if (k && !byReceipt.has(k)) byReceipt.set(k, p);
+    }
+    mergedAcc.purchaseHistory = Array.from(byReceipt.values()).slice(0, 100);
+  }
+
+  const mergedHeroes = heroRows.length
+    ? heroRows.map((h) => (h.payload && typeof h.payload === 'object' && h.payload.id) ? h.payload : h)
+    : (Array.isArray(row?.custom_heroes) ? row.custom_heroes : []);
+
+  if (!row && !profile && !reportRows.length && !purchaseRows.length && !inventoryRows.length) {
     return { ok: true, exists: false, snapshot: null };
   }
   const hasState = Boolean(row && (
     (row.meta && Object.keys(row.meta).length) ||
-    (row.account_snapshot && Object.keys(row.account_snapshot).length) ||
+    Object.keys(mergedAcc).length ||
     (row.save_slots && Object.keys(row.save_slots).length) ||
-    (Array.isArray(row.custom_heroes) && row.custom_heroes.length)
+    mergedHeroes.length
   ));
   return {
     ok: true,
-    exists: hasState || reportRows.length > 0,
+    exists: hasState || reportRows.length > 0 || purchaseRows.length > 0 || inventoryRows.length > 0,
     snapshot: {
       schemaVersion: row?.schema_version || 2,
       clientUpdatedAt: row?.client_updated_at || row?.updated_at || null,
       profile,
       meta: row?.meta || {},
-      accountSnapshot: row?.account_snapshot || {},
-      customHeroes: Array.isArray(row?.custom_heroes) ? row.custom_heroes : [],
+      accountSnapshot: mergedAcc,
+      customHeroes: mergedHeroes,
       saveSlots: row?.save_slots || {},
       audioPrefs: row?.audio_prefs || {},
       bugReports: Array.isArray(row?.bug_reports) ? row.bug_reports : [],

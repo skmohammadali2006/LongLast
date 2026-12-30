@@ -285,8 +285,21 @@ function M.buy_pack(acc, pack_id, active_eco)
     acc.bankedCoins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)) + (pk.coins or 0)
   end
   acc.purchaseHistory = acc.purchaseHistory or {}
-  table.insert(acc.purchaseHistory, 1, { id = pk.id, name = pk.name, price = pk.price, at = os.time(), mode = "simulated_iap" })
-  while #acc.purchaseHistory > 40 do table.remove(acc.purchaseHistory) end
+  local rid = "pur_" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
+  table.insert(acc.purchaseHistory, 1, {
+    receiptId = rid,
+    id = pk.id,
+    productId = pk.id,
+    name = pk.name,
+    category = (pk.kind == "bundle") and "bundle" or "currency_pack",
+    price = pk.price,
+    at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+    embers = pk.embers or 0,
+    gems = pk.gems or 0,
+    coins = pk.coins or 0,
+    mode = "simulated_iap",
+  })
+  while #acc.purchaseHistory > 100 do table.remove(acc.purchaseHistory) end
   M.save(acc)
   return true, pk
 end
@@ -308,6 +321,22 @@ function M.buy_item(acc, item_id)
   acc.ownedItems[#acc.ownedItems + 1] = item_id
   if item.type == "theme" then acc.equippedTheme = item_id
   elseif item.type == "sword" then acc.equippedSword = item_id end
+  acc.purchaseHistory = acc.purchaseHistory or {}
+  local cat = (item.type == "character" or item.type == "sword" or item.type == "emote" or item.type == "theme") and item.type or "other"
+  table.insert(acc.purchaseHistory, 1, {
+    receiptId = "pur_" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999)),
+    id = item.id,
+    productId = item.id,
+    name = item.name,
+    category = cat,
+    price = tostring(cost) .. " Emb",
+    at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+    embers = -cost,
+    gems = 0,
+    coins = 0,
+    mode = "ember_store",
+  })
+  while #acc.purchaseHistory > 100 do table.remove(acc.purchaseHistory) end
   M.save(acc)
   return true, "bought"
 end
