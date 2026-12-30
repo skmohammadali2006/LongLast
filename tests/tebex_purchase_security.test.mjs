@@ -47,4 +47,33 @@ await assert.rejects(
   'Checkout helper must require a valid cloud session before network access',
 );
 
-console.log('✓ Tebex purchase security tests passed (8 packages, fail-closed legacy path, receipt filtering, session gate).');
+const { readFile } = await import('node:fs/promises');
+const [checkoutSource, webhookSource, bootstrapSchema, walletMigration] = await Promise.all([
+  readFile(new URL('../supabase/functions/tebex-create-checkout/index.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/functions/tebex-webhook/index.ts', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261231000300_preserve_paid_wallet_first_sync.sql', import.meta.url), 'utf8'),
+]);
+
+assert.match(checkoutSource, /auth\/v1\/user/, 'Checkout must verify the Supabase bearer token');
+assert.match(checkoutSource, /active=eq\.true/, 'Checkout must reject inactive package mappings');
+assert.match(checkoutSource, /package_id: String\(mapping\.package_id\), quantity: 1/, 'Checkout must add one server-mapped package');
+assert.match(checkoutSource, /username: tebexUsername/, 'Tebex basket must be associated with the signed-in game username');
+assert.match(checkoutSource, /longlast_order_id: order\.id/, 'Checkout must bind the Tebex basket to a unique LongLast order');
+assert.match(checkoutSource, /apiType !== "single"/, 'Checkout must reject subscriptions');
+assert.match(checkoutSource, /basketBasePrice/, 'Checkout must verify the final basket amount');
+assert.match(checkoutSource, /basketCurrency/, 'Checkout must verify the final basket currency');
+
+assert.match(webhookSource, /X-Signature/, 'Webhook must verify Tebex signatures');
+assert.match(webhookSource, /crypto\.subtle\.digest\("SHA-256"/, 'Webhook must hash the raw body');
+assert.match(webhookSource, /customOrderId !== order\.id/, 'Webhook must require the exact matching order metadata');
+assert.match(webhookSource, /customUserId !== order\.user_id/, 'Webhook must require the matching player UUID');
+assert.match(webhookSource, /Number\(subject\?\.status\?\.id\) !== 1/, 'Webhook must require Tebex Complete status');
+assert.match(webhookSource, /fulfill_tebex_order/, 'Webhook must use the atomic database fulfillment function');
+
+assert.match(bootstrapSchema, /paid_embers integer not null default 0/, 'Bootstrap schema must track paid currency separately');
+assert.match(bootstrapSchema, /purchases_insert_own[\s\S]*mode <> 'tebex_headless'/, 'Clients must not insert Tebex purchase receipts');
+assert.match(bootstrapSchema, /embers integer not null default 120/, 'New profiles must retain the configured starter Embers');
+assert.match(walletMigration, /greatest\(0::bigint, p_local_embers::bigint - v_profile\.embers::bigint\)/, 'First sync must not reduce cloud wallet without a baseline');
+
+console.log('✓ Tebex purchase security tests passed (8 packs, authenticated checkout, signed webhook, order binding, protected paid wallet).');
