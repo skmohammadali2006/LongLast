@@ -33,7 +33,7 @@ import { DEBT_PACTS, computeActiveBonds, generateMapChoices, buildEndlessWave, b
 import { saveRun, loadRun, clearRun, loadMeta, saveMeta, META_UPGRADES } from '../core/save.js';
 import {
   getActiveAccount, saveAccount, signUp, signIn, signOutToGuest,
-  grantXp, xpForNextLevel, buyStoreItem, purchaseCurrencyPack, STORE_ITEMS, CURRENCY_PACKS,
+  grantXp, xpForNextLevel, buyStoreItem, STORE_ITEMS, CURRENCY_PACKS,
   AVATAR_CHOICES, FRAME_COLORS, TITLE_BADGES, listAccounts, switchAccount, renameAccount,
   updateAccountProfile, changeAccountPassword,
   loadBattleReports, saveBattleReport, clearBattleReports,
@@ -47,6 +47,7 @@ import {
   registerSnapshotProvider, retryPendingSync,
   buildFullLocalSnapshot, pushFullSnapshot, pullFullSnapshot, writeRestoredRawStorage, scheduleCloudSync,
 } from '../core/supabase_sync.js';
+import { createTebexCheckout, getTebexOrderStatus } from '../core/tebex.js';
 import { CURRENT_VERSION, checkForUpdate } from '../core/updater.js';
 import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js';
 import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js';
@@ -136,6 +137,7 @@ const reconcileEmbers = () => {
 let screen = 'splash'; // 'splash' | 'menu' | 'prep' | 'combat' | 'reward' | 'results'
 let authTab = 'signin';
 let modal = null;
+let packCheckoutBusy = false;
 let paused = false;
 let selectedUnitUid = null;
 let absorbMode = false;
@@ -3843,29 +3845,122 @@ function renderModal() {
   } else if (modal.type === 'pack_checkout') {
     const pk = CURRENCY_PACKS.find((p) => p.id === modal.packId);
     if (!pk) { modal = { type: 'store' }; renderModal(); return; }
+    const signedIn = isCloudSignedIn();
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:420px;text-align:center;">
-      <h2 style="margin-bottom:6px;">Store Checkout</h2>
+      <h2 style="margin-bottom:6px;">Tebex Checkout</h2>
       <div style="background:rgba(12,18,30,0.88);border:2px solid ${safeColor(pk.accent)};padding:12px;margin-bottom:10px;">
         <div style="font-size:15px;font-weight:900;color:#fff4c2;">${esc(pk.name)}</div>
         <div style="font-size:11px;color:#cbd5e1;margin:4px 0;">${esc(pk.desc)}</div>
         <div style="font-size:20px;font-weight:900;color:${safeColor(pk.accent)};">${esc(pk.price)}</div>
       </div>
-      <p class="muted" style="font-size:9.5px;margin:0 0 10px;">Billing Adapter Ready (Google Play / App Store). Offline preview simulates checkout without charging any card.</p>
+      <p class="muted" style="font-size:10px;margin:0 0 10px;">Payment is processed securely by Tebex. LongLast adds your rewards only after the server verifies your payment.</p>
+      ${signedIn ? '' : '<p style="color:#fbbf24;font-size:11px;">Sign in to your LongLast account before purchasing.</p>'}
       <div class="modal-btns" style="justify-content:center;">
         <button id="btnPackCancel" class="btn-parch">Back</button>
-        <button id="btnPackConfirm" class="btn-spin">Confirm · ${esc(pk.price)}</button>
+        <button id="btnPackConfirm" class="btn-spin" ${signedIn && !packCheckoutBusy ? '' : 'disabled'}>Continue · ${esc(pk.price)}</button>
       </div>
     </div></div>`;
     host.querySelector('#btnPackCancel').onclick = () => { audio.click(); modal = { type: 'store' }; renderModal(); };
-    host.querySelector('#btnPackConfirm').onclick = () => {
-      const res = purchaseCurrencyPack(account, pk.id, state?.economy || null);
-      if (!res.ok) { showToast(res.reason); return; }
-      syncEmbersTo(account.embers);
-      audio.jackpot();
-      showToast(`Received ${pk.name}!${res.deliveredToRun ? ' Added to run!' : (pk.gems || pk.coins ? ' Banked for next run!' : '')}`, 2400);
-      modal = { type: 'store' };
-      renderModal();
-      refreshUI();
+    host.querySelector('#btnPackConfirm').onclick = async () => {
+      if (!isCloudSignedIn()) { showToast('Sign in to your LongLast account first.'); return; }
+      if (packCheckoutBusy) return;
+      packCheckoutBusy = true;
+      const btn = host.querySelector('#btnPackConfirm');
+      if (btn) { btn.disabled = true; btn.textContent = 'Connecting to Tebex…'; }
+      let paymentWindow = null;
+      try {
+        // Open a blank tab synchronously during the user gesture to reduce popup blocking.
+        try {
+          if (typeof window !== 'undefined' && typeof window.open === 'function') {
+            paymentWindow = window.open('about:blank', '_blank');
+          }
+        } catch { paymentWindow = null; }
+
+        const checkout = await createTebexCheckout(pk.id);
+        modal = {
+          type: 'pack_pending',
+          packId: pk.id,
+          orderId: checkout.orderId,
+          checkoutUrl: checkout.checkoutUrl,
+        };
+        renderModal();
+        if (paymentWindow && !paymentWindow.closed) {
+          try {
+            paymentWindow.opener = null;
+            paymentWindow.location.href = checkout.checkoutUrl;
+          } catch { /* the checkout link remains available in the modal */ }
+        }
+        showToast('Tebex checkout created. Complete payment in the checkout window.', 3200);
+      } catch (error) {
+        try { paymentWindow?.close?.(); } catch { /* ignore */ }
+        const message = String(error?.message || 'Could not start checkout.').slice(0, 180);
+        showToast(message);
+        if (modal?.type === 'pack_checkout') renderModal();
+      } finally {
+        packCheckoutBusy = false;
+      }
+    };
+  } else if (modal.type === 'pack_pending') {
+    const pk = CURRENCY_PACKS.find((p) => p.id === modal.packId);
+    if (!pk || !modal.orderId) { modal = { type: 'store' }; renderModal(); return; }
+    const checkoutUrl = String(modal.checkoutUrl || '');
+    host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:440px;text-align:center;">
+      <h2 style="margin-bottom:6px;">Payment Verification</h2>
+      <div style="background:rgba(12,18,30,0.88);border:1px solid ${safeColor(pk.accent)};padding:12px;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:900;color:#fff4c2;">${esc(pk.name)}</div>
+        <div style="font-size:20px;font-weight:900;color:${safeColor(pk.accent)};">${esc(pk.price)}</div>
+        <div style="font-size:10px;color:#cbd5e1;margin-top:6px;">Order: ${esc(String(modal.orderId).slice(0, 8))}…</div>
+      </div>
+      <p class="muted" style="font-size:10px;margin:0 0 10px;">Complete payment in Tebex. Then tap Verify Payment. Closing the checkout page does not cancel a completed payment.</p>
+      ${checkoutUrl ? `<a href="${esc(checkoutUrl)}" target="_blank" rel="noopener noreferrer" class="btn-spin" style="display:inline-block;text-decoration:none;margin-bottom:10px;">Open Tebex Checkout</a>` : ''}
+      <div class="modal-btns" style="justify-content:center;">
+        <button id="btnPackBack" class="btn-parch">Back to Store</button>
+        <button id="btnCheckPackPayment" class="btn-spin">Verify Payment</button>
+      </div>
+      <p id="packPaymentMessage" class="muted" style="font-size:10px;margin-top:9px;">Rewards are delivered only after Tebex confirms payment.</p>
+    </div></div>`;
+    host.querySelector('#btnPackBack').onclick = () => { modal = { type: 'store' }; renderModal(); };
+    host.querySelector('#btnCheckPackPayment').onclick = async () => {
+      const checkBtn = host.querySelector('#btnCheckPackPayment');
+      const message = host.querySelector('#packPaymentMessage');
+      if (checkBtn) { checkBtn.disabled = true; checkBtn.textContent = 'Checking…'; }
+      try {
+        const order = await getTebexOrderStatus(modal.orderId);
+        if (order.status === 'fulfilled') {
+          const pulled = await pullFullSnapshot();
+          if (!pulled.ok || !pulled.snapshot) {
+            if (message) message.textContent = 'Payment is verified. Your balance refresh failed. Tap Verify Payment again shortly.';
+            showToast('Payment verified. Balance refresh is pending.');
+            return;
+          }
+          applyCloudSnapshot(pulled.snapshot);
+          audio.jackpot();
+          showToast(`Payment confirmed. ${pk.name} rewards delivered!`, 3000);
+          modal = { type: 'store' };
+          renderModal();
+          refreshUI();
+          return;
+        }
+        if (order.status === 'refunded' || order.status === 'disputed' || order.status === 'review') {
+          if (message) message.textContent = 'This payment needs support review. No additional rewards were issued.';
+          showToast('Payment requires review. Contact support.');
+        } else if (order.status === 'failed' || order.status === 'cancelled') {
+          if (message) message.textContent = 'This checkout did not complete. You can return to the store and try again.';
+          showToast('Payment was not completed.');
+        } else {
+          if (message) message.textContent = 'No confirmed payment yet. Complete checkout and check again.';
+          showToast('Payment confirmation is still pending.');
+        }
+      } catch (error) {
+        const msg = String(error?.message || 'Could not check payment status.').slice(0, 160);
+        if (message) message.textContent = msg;
+        showToast(msg);
+      } finally {
+        if (checkBtn && modal?.type === 'pack_pending') {
+          checkBtn.disabled = false;
+          checkBtn.textContent = 'Verify Payment';
+        }
+      }
     };
   } else if (modal.type === 'meta_tree') {
     reconcileEmbers();
