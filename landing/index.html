@@ -10,7 +10,8 @@
   <meta property="og:image" content="assets/splash_cover.jpg" />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#0c0d10" />
-  <link rel="icon" type="image/jpeg" href="assets/app_icon.jpg" />
+  <link rel="icon" type="image/jpeg" href="favicon.jpg" />
+  <link rel="apple-touch-icon" href="favicon.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -32,7 +33,7 @@
         <a href="#arenas">Arenas</a>
         <a href="about.html">About</a>
         <a href="contact.html">Contact</a>
-        <a class="btn btn-sm btn-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
+        <a class="btn btn-sm btn-play" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
       </nav>
     </div>
   </header>
@@ -45,10 +46,13 @@
         <h1 class="hero-title">LONG<span>LAST</span></h1>
         <p class="hero-sub">Pull the 3×3 slot lever to draft your squad, fuse matching heroes, and hold the line through escalating waves and five world bosses.</p>
         <div class="hero-cta">
-          <a class="btn btn-lg btn-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
+          <a class="btn btn-lg btn-play" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
           <a class="btn btn-lg btn-outline" href="#heroes">Meet the Characters</a>
         </div>
-        <div class="hero-facts">Android · Offline Guest &amp; Cloud Sync · 8 Arenas · 5 Bosses · Infinite Mode</div>
+        <div class="hero-studio">
+          <img src="favicon.jpg" alt="Habar Studio" class="studio-logo" />
+          <span>Developed by Habar Studio</span>
+        </div>
       </div>
     </section>
 
@@ -130,18 +134,17 @@
         <div class="section-head">
           <span class="eyebrow">8 Maps</span>
           <h2>Arenas</h2>
-          <p>Click any realm to preview its battleground.</p>
+          <p>Swipe the battleground or pick a realm below.</p>
         </div>
         <div class="arena-tabs" id="arenaTabs" role="tablist" aria-label="Arenas"></div>
-        <div class="arena-view">
-          <img id="arenaImg" src="assets/bg_meadow.jpg" alt="Sunlit Glade" />
-          <div class="arena-caption">
-            <div>
-              <h3 id="arenaTitle">Sunlit Glade</h3>
-              <p id="arenaDesc">Meadow roads with goblin ambushes, shrines, and merchant supply caches.</p>
-            </div>
-            <span class="tag" id="arenaTag">Arena 1</span>
+        <div class="arena-swipe-stage" id="arenaStage" tabindex="0" aria-label="Swipeable arenas"></div>
+        <div class="arena-bar">
+          <div class="deck-controls">
+            <button type="button" class="deck-btn" id="arenaPrev" aria-label="Previous arena">‹</button>
+            <span class="deck-count" id="arenaCount">1 / 8</span>
+            <button type="button" class="deck-btn" id="arenaNext" aria-label="Next arena">›</button>
           </div>
+          <span class="muted">Swipe or drag left/right to browse all 8 arenas.</span>
         </div>
       </div>
     </section>
@@ -152,11 +155,20 @@
           <span class="eyebrow">Encounters</span>
           <h2>Bosses</h2>
         </div>
-        <div class="boss-grid">
-          <div class="boss-card"><img src="assets/gatebreaker.jpg" alt="Gatebreaker" loading="lazy" /><div class="unit-meta"><strong>Gatebreaker</strong><span>Siege Juggernaut</span></div></div>
-          <div class="boss-card"><img src="assets/mirror_queen.jpg" alt="Mirror Queen" loading="lazy" /><div class="unit-meta"><strong>Mirror Queen</strong><span>Illusion Sovereign</span></div></div>
-          <div class="boss-card"><img src="assets/time_warden.jpg" alt="Time Warden" loading="lazy" /><div class="unit-meta"><strong>Time Warden</strong><span>Chrono Sentinel</span></div></div>
-          <div class="boss-card"><img src="assets/reel_eater.jpg" alt="Reel Eater" loading="lazy" /><div class="unit-meta"><strong>Reel Eater</strong><span>Slot Devourer</span></div></div>
+        <div class="swipe-wrap">
+          <div class="deck-stage" id="bossStage" tabindex="0" aria-label="Swipeable boss cards"></div>
+          <div class="deck-info">
+            <span class="deck-role" id="bossRole">Siege Juggernaut</span>
+            <h3 id="bossName">Gatebreaker</h3>
+            <p class="deck-desc" id="bossDesc">Crushing heavy bruiser that slams the frontline with high-damage shockwaves.</p>
+            <div class="deck-controls">
+              <button type="button" class="deck-btn" id="bossPrev" aria-label="Previous boss">‹</button>
+              <span class="deck-count" id="bossCount">1 / 4</span>
+              <button type="button" class="deck-btn" id="bossNext" aria-label="Next boss">›</button>
+            </div>
+            <p class="deck-hint">Swipe or drag the boss card left/right.</p>
+            <div class="deck-pills" id="bossPills"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -185,7 +197,7 @@
             <h2>Get LongLast on itch.io</h2>
             <p>Play on Android. Start immediately as a Guest or sign in with email to keep your saves, heroes, and purchase history synced.</p>
             <div class="dl-actions">
-              <a class="btn btn-lg btn-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
+              <a class="btn btn-lg btn-play" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
             </div>
             <p class="dl-note">Enable "Install unknown apps" once in Android settings when installing directly.</p>
           </div>
@@ -229,7 +241,11 @@
             <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon sm" />
             <span class="brand-name">LONG<span>LAST</span></span>
           </div>
-          <p class="muted" style="margin-top:8px;max-width:280px;">3×3 slot auto-battler for Android by Habar Studio.</p>
+          <p class="muted" style="margin-top:8px;max-width:280px;">Developed by <strong>Habar Studio</strong>.</p>
+          <div class="studio-row">
+            <img src="favicon.jpg" alt="Habar Studio" class="studio-logo" />
+            <span class="muted">Habar Studio</span>
+          </div>
         </div>
         <div class="footer-col">
           <h4>Game</h4>

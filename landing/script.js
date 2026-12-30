@@ -13,6 +13,13 @@
     { name: 'Iron Warchief', role: 'Mercenary', img: 'assets/orc.jpg', desc: 'Heavy axe brute built for brawling frontline clashes and crits.' },
   ];
 
+  const BOSSES = [
+    { name: 'Gatebreaker', role: 'Siege Juggernaut', img: 'assets/gatebreaker.jpg', desc: 'Crushing heavy bruiser that slams the frontline with high-damage shockwaves.' },
+    { name: 'Mirror Queen', role: 'Illusion Sovereign', img: 'assets/mirror_queen.jpg', desc: 'Deceptive cavern ruler that pressures your backline with arcane volleys.' },
+    { name: 'Time Warden', role: 'Chrono Sentinel', img: 'assets/time_warden.jpg', desc: 'Relentless guardian that manipulates combat pacing across prolonged waves.' },
+    { name: 'Reel Eater', role: 'Slot Devourer', img: 'assets/reel_eater.jpg', desc: 'Endgame horror built to corrupt your board and test maxed squads.' },
+  ];
+
   const ARENAS = [
     { name: 'Sunlit Glade', tag: 'Arena 1', img: 'assets/bg_meadow.jpg', desc: 'Meadow roads with goblin ambushes, shrines, and merchant supply caches.' },
     { name: 'Deep Cavern', tag: 'Arena 2', img: 'assets/bg_cavern.jpg', desc: 'Underground vaults patrolled by void assassins and the Mirror Queen.' },
@@ -40,22 +47,23 @@
     });
   }
 
-  // Interactive Character Swipe Deck
-  const stage = document.getElementById('deckStage');
-  if (stage) {
-    const dName = document.getElementById('deckName');
-    const dRole = document.getElementById('deckRole');
-    const dDesc = document.getElementById('deckDesc');
-    const dCount = document.getElementById('deckCount');
-    const dPills = document.getElementById('deckPills');
-    const btnPrev = document.getElementById('deckPrev');
-    const btnNext = document.getElementById('deckNext');
+  // Reusable swipeable stacked deck (Characters & Bosses)
+  function initSwipeDeck({ items, stageId, nameId, roleId, descId, countId, pillsId, prevId, nextId }) {
+    const stage = document.getElementById(stageId);
+    if (!stage) return;
+    const dName = document.getElementById(nameId);
+    const dRole = document.getElementById(roleId);
+    const dDesc = document.getElementById(descId);
+    const dCount = document.getElementById(countId);
+    const dPills = document.getElementById(pillsId);
+    const btnPrev = document.getElementById(prevId);
+    const btnNext = document.getElementById(nextId);
 
     let idx = 0;
-    const n = CHARACTERS.length;
+    const n = items.length;
     const cards = [];
 
-    CHARACTERS.forEach((c, i) => {
+    items.forEach((c, i) => {
       const el = document.createElement('div');
       el.className = 'swipe-card';
       el.innerHTML = `<img src="${c.img}" alt="${c.name}" draggable="false" /><div class="swipe-card-body"><div class="swipe-card-top"><strong>${c.name}</strong><span>${c.role}</span></div><p>${c.desc}</p></div>`;
@@ -78,7 +86,7 @@
     let startTime = 0;
 
     function layout(skipIdx = -1, exitDir = 0) {
-      const cur = CHARACTERS[idx];
+      const cur = items[idx];
       if (dName) dName.textContent = cur.name;
       if (dRole) dRole.textContent = cur.role;
       if (dDesc) dDesc.textContent = cur.desc;
@@ -109,7 +117,7 @@
           el.style.pointerEvents = 'none';
         } else if (offset === 2) {
           el.style.zIndex = 8;
-          el.style.opacity = '0.72';
+          el.style.opacity = '0.7';
           el.style.transform = 'translate3d(30px, 24px, 0) rotate(6deg) scale(0.9)';
           el.style.pointerEvents = 'none';
         } else if (offset === n - 1) {
@@ -144,20 +152,17 @@
       cards[idx].classList.add('dragging');
       stage.setPointerCapture?.(e.pointerId);
     });
-
     stage.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       dragX = e.clientX - startX;
       const rot = Math.max(-18, Math.min(18, dragX * 0.06));
       cards[idx].style.transform = `translate3d(${dragX}px, ${Math.abs(dragX) * 0.08}px, 0) rotate(${rot}deg) scale(1.01)`;
     });
-
     function endDrag() {
       if (!dragging) return;
       dragging = false;
-      const elapsed = Math.max(1, performance.now() - startTime);
-      const velocity = Math.abs(dragX) / elapsed;
-      if (Math.abs(dragX) > 70 || velocity > 0.45) {
+      const velocity = Math.abs(dragX) / Math.max(1, performance.now() - startTime);
+      if (Math.abs(dragX) > 65 || velocity > 0.42) {
         const dir = dragX < 0 ? 1 : -1;
         const prev = idx;
         idx = (idx + dir + n) % n;
@@ -167,7 +172,6 @@
       }
       dragX = 0;
     }
-
     stage.addEventListener('pointerup', endDrag);
     stage.addEventListener('pointercancel', endDrag);
     stage.addEventListener('keydown', (e) => {
@@ -178,43 +182,125 @@
     layout();
   }
 
-  // Interactive Arenas
-  const tabsEl = document.getElementById('arenaTabs');
-  const imgEl = document.getElementById('arenaImg');
-  const tagEl = document.getElementById('arenaTag');
-  const titleEl = document.getElementById('arenaTitle');
-  const descEl = document.getElementById('arenaDesc');
+  initSwipeDeck({
+    items: CHARACTERS, stageId: 'deckStage', nameId: 'deckName', roleId: 'deckRole',
+    descId: 'deckDesc', countId: 'deckCount', pillsId: 'deckPills', prevId: 'deckPrev', nextId: 'deckNext',
+  });
+  initSwipeDeck({
+    items: BOSSES, stageId: 'bossStage', nameId: 'bossName', roleId: 'bossRole',
+    descId: 'bossDesc', countId: 'bossCount', pillsId: 'bossPills', prevId: 'bossPrev', nextId: 'bossNext',
+  });
 
-  function selectArena(index) {
-    const a = ARENAS[index];
-    if (!a || !imgEl) return;
-    tabsEl.querySelectorAll('.arena-tab').forEach((btn, i) => {
-      const active = i === index;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-    imgEl.style.opacity = '0.4';
-    window.setTimeout(() => {
-      imgEl.src = a.img;
-      imgEl.alt = a.name;
-      tagEl.textContent = a.tag;
-      titleEl.textContent = a.name;
-      descEl.textContent = a.desc;
-      imgEl.style.opacity = '1';
-    }, 100);
-  }
+  // Swipeable Wide Arena Deck
+  const arenaStage = document.getElementById('arenaStage');
+  if (arenaStage) {
+    const tabsEl = document.getElementById('arenaTabs');
+    const aCount = document.getElementById('arenaCount');
+    const aPrev = document.getElementById('arenaPrev');
+    const aNext = document.getElementById('arenaNext');
+    let aIdx = 0;
+    const an = ARENAS.length;
+    const aCards = [];
 
-  if (tabsEl) {
     ARENAS.forEach((a, i) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `arena-tab${i === 0 ? ' active' : ''}`;
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', String(i === 0));
-      btn.textContent = a.name;
-      btn.addEventListener('click', () => selectArena(i));
-      tabsEl.appendChild(btn);
+      const card = document.createElement('div');
+      card.className = 'arena-card';
+      card.innerHTML = `<img src="${a.img}" alt="${a.name}" draggable="false" /><div class="arena-card-cap"><div><h3>${a.name}</h3><p>${a.desc}</p></div><span class="tag">${a.tag}</span></div>`;
+      arenaStage.appendChild(card);
+      aCards.push(card);
+
+      if (tabsEl) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'arena-tab';
+        btn.textContent = a.name;
+        btn.addEventListener('click', () => { aIdx = i; renderArenas(); });
+        tabsEl.appendChild(btn);
+      }
     });
+
+    let dragX = 0, dragging = false, startX = 0, startTime = 0;
+
+    function renderArenas(skipIdx = -1, exitDir = 0) {
+      if (aCount) aCount.textContent = `${aIdx + 1} / ${an}`;
+      if (tabsEl) {
+        tabsEl.querySelectorAll('.arena-tab').forEach((b, i) => b.classList.toggle('active', i === aIdx));
+      }
+      aCards.forEach((el, i) => {
+        el.classList.remove('dragging');
+        const off = (i - aIdx + an) % an;
+        if (i === skipIdx && exitDir !== 0) {
+          el.style.zIndex = 20;
+          el.style.opacity = '0';
+          el.style.transform = `translate3d(${exitDir * 480}px, 0, 0) rotate(${exitDir * 6}deg) scale(0.96)`;
+          el.style.pointerEvents = 'none';
+          return;
+        }
+        if (off === 0) {
+          el.style.zIndex = 10;
+          el.style.opacity = '1';
+          el.style.transform = 'translate3d(0, 0, 0) scale(1)';
+          el.style.pointerEvents = 'auto';
+        } else if (off === 1) {
+          el.style.zIndex = 8;
+          el.style.opacity = '0.35';
+          el.style.transform = 'translate3d(40px, 8px, 0) scale(0.96)';
+          el.style.pointerEvents = 'none';
+        } else {
+          el.style.zIndex = 1;
+          el.style.opacity = '0';
+          el.style.transform = 'translate3d(-40px, 8px, 0) scale(0.94)';
+          el.style.pointerEvents = 'none';
+        }
+      });
+    }
+
+    function stepArena(dir) {
+      const prev = aIdx;
+      aIdx = (aIdx + dir + an) % an;
+      renderArenas(prev, dir > 0 ? -1 : 1);
+    }
+
+    if (aPrev) aPrev.addEventListener('click', () => stepArena(-1));
+    if (aNext) aNext.addEventListener('click', () => stepArena(1));
+
+    arenaStage.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      dragging = true;
+      startX = e.clientX;
+      dragX = 0;
+      startTime = performance.now();
+      aCards[aIdx].classList.add('dragging');
+      arenaStage.setPointerCapture?.(e.pointerId);
+    });
+    arenaStage.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      dragX = e.clientX - startX;
+      const rot = Math.max(-8, Math.min(8, dragX * 0.02));
+      aCards[aIdx].style.transform = `translate3d(${dragX}px, 0, 0) rotate(${rot}deg) scale(1.005)`;
+    });
+    function endArena() {
+      if (!dragging) return;
+      dragging = false;
+      const vel = Math.abs(dragX) / Math.max(1, performance.now() - startTime);
+      if (Math.abs(dragX) > 65 || vel > 0.42) {
+        const dir = dragX < 0 ? 1 : -1;
+        const prev = aIdx;
+        aIdx = (aIdx + dir + an) % an;
+        renderArenas(prev, dragX < 0 ? -1 : 1);
+      } else {
+        renderArenas();
+      }
+      dragX = 0;
+    }
+    arenaStage.addEventListener('pointerup', endArena);
+    arenaStage.addEventListener('pointercancel', endArena);
+    arenaStage.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') stepArena(1);
+      if (e.key === 'ArrowLeft') stepArena(-1);
+    });
+
+    renderArenas();
   }
 
   const yr = document.getElementById('year');
