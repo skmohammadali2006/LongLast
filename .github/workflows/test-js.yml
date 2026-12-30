@@ -42,5 +42,8 @@ jobs:
       - name: Run Supabase security and sync audit
         run: node --experimental-default-type=module tests/supabase_audit.test.mjs
 
+      - name: Run Tebex checkout and purchase security tests
+        run: node --experimental-default-type=module tests/tebex_purchase_security.test.mjs
+
       - name: Run headless UI smoke tests
         run: node --experimental-default-type=module tests/ui_smoke.mjs
