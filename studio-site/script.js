@@ -174,7 +174,7 @@
   $("characterPrev")?.addEventListener("click", () => scrollGallery(characterTrack, -1));
   $("characterNext")?.addEventListener("click", () => scrollGallery(characterTrack, 1));
 
-  // Eight arenas. All artwork is taken from the existing LongLast asset set.
+  // Swipeable arena cards, matching the character carousel interaction.
   const arenas = [
     { name:"Sunlit Glade", desc:"Meadow roads with goblin ambushes, shrines and merchant supply caches.", img:"/assets/bg_meadow.jpg" },
     { name:"Deep Cavern", desc:"Underground vaults patrolled by void assassins and the Mirror Queen.", img:"/assets/bg_cavern.jpg" },
@@ -185,60 +185,42 @@
     { name:"Obsidian Caldera", desc:"Volcanic black-glass crossings built for late-run squads.", img:"/assets/bg_obsidian.jpg" },
     { name:"Starlight Nexus", desc:"Endgame arena where Infinite Mode scaling hits hardest.", img:"/assets/bg_starlight.jpg" }
   ];
-  const arenaImage = $("arenaImage");
-  const arenaName = $("arenaName");
-  const arenaDescription = $("arenaDescription");
-  const arenaTag = $("arenaTag");
-  const arenaTabs = $("arenaTabs");
-  let activeArena = 0;
-
-  function showArena(index) {
-    activeArena = (index + arenas.length) % arenas.length;
-    const arena = arenas[activeArena];
-    if (arenaImage) {
-      arenaImage.style.opacity = "0.2";
-      const next = new Image();
-      next.onload = () => {
-        arenaImage.src = arena.img;
-        arenaImage.alt = arena.name + " arena artwork";
-        arenaImage.style.opacity = "1";
-      };
-      next.onerror = () => { arenaImage.style.opacity = "1"; };
-      next.src = arena.img;
-    }
-    if (arenaName) arenaName.textContent = arena.name;
-    if (arenaDescription) arenaDescription.textContent = arena.desc;
-    if (arenaTag) arenaTag.textContent = "ARENA " + String(activeArena + 1).padStart(2, "0") + " / 08";
-    arenaTabs?.querySelectorAll("button").forEach((button, i) => {
-      button.classList.toggle("active", i === activeArena);
-      button.setAttribute("aria-pressed", String(i === activeArena));
-    });
-  }
-
-  if (arenaTabs) {
+  const arenaTrack = $("arenaTrack");
+  if (arenaTrack) {
     arenas.forEach((arena, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "arena-tab";
-      button.textContent = arena.name;
-      button.addEventListener("click", () => showArena(index));
-      arenaTabs.appendChild(button);
+      const card = document.createElement("article");
+      card.className = "arena-card";
+      const img = document.createElement("img");
+      img.src = arena.img;
+      img.alt = arena.name + " arena artwork";
+      img.loading = "lazy";
+      const shade = document.createElement("div");
+      shade.className = "arena-card-shade";
+      const info = document.createElement("div");
+      info.className = "arena-card-info";
+      const tag = document.createElement("span");
+      tag.textContent = "ARENA " + String(index + 1).padStart(2, "0") + " / 08";
+      const title = document.createElement("h3");
+      title.textContent = arena.name;
+      const desc = document.createElement("p");
+      desc.textContent = arena.desc;
+      info.append(tag, title, desc);
+      card.append(img, shade, info);
+      arenaTrack.appendChild(card);
     });
   }
-  $("arenaPrev")?.addEventListener("click", () => showArena(activeArena - 1));
-  $("arenaNext")?.addEventListener("click", () => showArena(activeArena + 1));
-  showArena(0);
+  $("arenaPrev")?.addEventListener("click", () => scrollGallery(arenaTrack, -1, 520));
+  $("arenaNext")?.addEventListener("click", () => scrollGallery(arenaTrack, 1, 520));
 
-  // Boss portraits from the original LongLast roster art.
+  // Swipeable boss cards, using the original LongLast boss portraits.
   const bosses = [
     { name:"Gatebreaker", role:"Siege Juggernaut", img:"/assets/gatebreaker.jpg", desc:"Crushing heavy bruiser that slams the frontline with high-damage shockwaves." },
     { name:"Mirror Queen", role:"Illusion Sovereign", img:"/assets/mirror_queen.jpg", desc:"Deceptive cavern ruler that pressures your backline with arcane volleys." },
     { name:"Time Warden", role:"Chrono Sentinel", img:"/assets/time_warden.jpg", desc:"Relentless guardian that manipulates combat pacing across prolonged waves." },
     { name:"Reel Eater", role:"Slot Devourer", img:"/assets/reel_eater.jpg", desc:"Endgame horror built to corrupt your board and test maxed squads." }
   ];
-
-  const bossGrid = $("bossGrid");
-  if (bossGrid) {
+  const bossTrack = $("bossTrack");
+  if (bossTrack) {
     bosses.forEach((boss) => {
       const card = document.createElement("article");
       card.className = "boss-card";
@@ -252,7 +234,6 @@
       img.draggable = false;
       art.appendChild(img);
       keySpriteToCard(boss.img, img);
-
       const info = document.createElement("div");
       info.className = "boss-info";
       const role = document.createElement("span");
@@ -263,7 +244,9 @@
       desc.textContent = boss.desc;
       info.append(role, name, desc);
       card.append(art, info);
-      bossGrid.appendChild(card);
+      bossTrack.appendChild(card);
     });
   }
+  $("bossPrev")?.addEventListener("click", () => scrollGallery(bossTrack, -1, 460));
+  $("bossNext")?.addEventListener("click", () => scrollGallery(bossTrack, 1, 460));
 })();
