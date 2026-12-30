@@ -69,6 +69,14 @@ local ctx = {
   cloudMsg = nil,
   cloudMsgOk = false,
   cloudGateTab = "signin",
+  showPass = false,
+  floatKb = false,
+  kbShift = false,
+  kbX = 210,
+  kbY = 308,
+  kbDragging = false,
+  kbDragDX = 0,
+  kbDragDY = 0,
   heroDraft = { id = nil, baseId = "vanguard", element = "fire", trait = "loyal", primaryIdx = 1, secondaryIdx = 2, crest = "*", stats = { hp = 3, atk = 3, arm = 2, spd = 2 } },
   codexTab = "units",
   codexSel = "vanguard",
@@ -132,10 +140,160 @@ local STAGE_BIOMES = {
   [13] = "sky_citadel", [16] = "sunken_sanctum", [19] = "obsidian_caldera", [22] = "starlight_nexus",
 }
 
+local INPUT_MAX = { rename = 18, authUser = 18, heroName = 18, authPass = 32, pwCur = 32, pwNew = 32, bio = 48, armyCode = 120, bugText = 240, cloudEmail = 80, cloudPass = 64, cloudUser = 18 }
+local INPUT_LABELS = {
+  rename = "Username", bio = "Bio", heroName = "Hero Name", armyCode = "Army Code",
+  bugText = "Bug Report", cloudUser = "Username", cloudEmail = "Email", cloudPass = "Password",
+}
+
 local function set_text_focus(key)
   ctx.textFocus = key
+  if key == nil then
+    ctx.kbDragging = false
+    if type(love) == "table" and love.keyboard and love.keyboard.setTextInput then
+      pcall(love.keyboard.setTextInput, false)
+    end
+    return
+  end
   if type(love) == "table" and love.keyboard and love.keyboard.setTextInput then
-    pcall(love.keyboard.setTextInput, key ~= nil)
+    pcall(love.keyboard.setTextInput, not ctx.floatKb)
+  end
+end
+
+local function auth_field_order()
+  if ctx.cloudGateTab == "signup" then return { "cloudUser", "cloudEmail", "cloudPass" } end
+  return { "cloudEmail", "cloudPass" }
+end
+
+local function step_auth_focus(dir)
+  local order = auth_field_order()
+  local cur = 1
+  for i, k in ipairs(order) do if k == ctx.textFocus then cur = i break end end
+  local nxt = cur + dir
+  if nxt < 1 then nxt = #order end
+  if nxt > #order then set_text_focus(nil); return end
+  set_text_focus(order[nxt])
+end
+
+local function append_input_char(ch)
+  if not ctx.textFocus or ctx.inputs[ctx.textFocus] == nil then return end
+  local cur = ctx.inputs[ctx.textFocus]
+  local lim = INPUT_MAX[ctx.textFocus] or 48
+  if #cur + #ch <= lim then ctx.inputs[ctx.textFocus] = cur .. ch end
+end
+
+local function backspace_input()
+  if not ctx.textFocus then return end
+  local cur = ctx.inputs[ctx.textFocus] or ""
+  if #cur == 0 then return end
+  local i = #cur
+  while i > 1 do
+    local b = cur:byte(i)
+    if b >= 128 and b <= 191 then i = i - 1 else break end
+  end
+  ctx.inputs[ctx.textFocus] = cur:sub(1, i - 1)
+end
+
+local function draw_floating_kb(fx, fy, fw, fh)
+  if not ctx.textFocus then return end
+  local is_auth = (ctx.screen == "auth")
+  if not ctx.floatKb then
+    if is_auth then return end
+    -- Compact top floating preview bar so system keyboard NEVER hides what you're typing in modals!
+    local bw, bh = math.min(620, fw - 24), 40
+    local bx, by = (VW - bw) / 2, 6
+    ui_w.rect_bevel(bx, by, bw, bh, { 0.05, 0.08, 0.14, 0.97 }, P.gold, P.plumDark, P.gold)
+    local lbl = INPUT_LABELS[ctx.textFocus] or "Input"
+    local val = ctx.inputs[ctx.textFocus] or ""
+    if ctx.textFocus == "cloudPass" and not ctx.showPass then val = string.rep("*", #val) end
+    love.graphics.setColor(P.gold); love.graphics.print(lbl .. ":", bx + 10, by + 12)
+    love.graphics.setColor(0.95, 0.97, 1.0); love.graphics.print(val .. "_", bx + 92, by + 12)
+    ui_w.button(ctx.ui, "fkb_open", bx + bw - 144, by + 7, 74, 26, "Float KB", { style = "sky", onClick = function()
+      ctx.floatKb = true
+      if type(love) == "table" and love.keyboard and love.keyboard.setTextInput then pcall(love.keyboard.setTextInput, false) end
+      audio.play("click")
+    end })
+    ui_w.button(ctx.ui, "fkb_done_top", bx + bw - 64, by + 7, 56, 26, "Done", { style = "gold", onClick = function() set_text_focus(nil); audio.play("click") end })
+    return
+  end
+
+  -- Built-in draggable semi-transparent Floating QWERTY Keyboard!
+  local kw, kh = 540, 206
+  local min_x, max_x = fx + 4, fx + fw - kw - 4
+  local min_y, max_y = fy + 4, fy + fh - kh - 4
+  ctx.kbX = math.max(min_x, math.min(max_x, ctx.kbX or 210))
+  ctx.kbY = math.max(min_y, math.min(max_y, ctx.kbY or 308))
+  local kx, ky = ctx.kbX, ctx.kbY
+
+  -- Outer translucent shell + drag handle bar
+  love.graphics.setColor(0, 0, 0, 0.55)
+  love.graphics.rectangle("fill", kx + 3, ky + 4, kw, kh, 6, 6)
+  ui_w.rect_bevel(kx, ky, kw, kh, { 0.05, 0.08, 0.14, 0.94 }, P.gold, P.plumDark, P.gold)
+  -- Drag strip
+  love.graphics.setColor(0.11, 0.16, 0.25, 0.98)
+  love.graphics.rectangle("fill", kx + 2, ky + 2, kw - 4, 26)
+  local lbl = INPUT_LABELS[ctx.textFocus] or "Input"
+  love.graphics.setColor(P.goldLight); love.graphics.print(":: DRAG  [" .. lbl .. "]", kx + 10, ky + 8)
+  ui_w.button(ctx.ui, "fkb_sys", kx + kw - 196, ky + 4, 62, 22, "Sys KB", { style = "parch", onClick = function()
+    ctx.floatKb = false
+    if type(love) == "table" and love.keyboard and love.keyboard.setTextInput then pcall(love.keyboard.setTextInput, true) end
+    audio.play("click")
+  end })
+  ui_w.button(ctx.ui, "fkb_clr", kx + kw - 128, ky + 4, 54, 22, "Clear", { style = "crimson", onClick = function()
+    if ctx.textFocus and ctx.inputs[ctx.textFocus] ~= nil then ctx.inputs[ctx.textFocus] = "" end
+    audio.play("click")
+  end })
+  ui_w.button(ctx.ui, "fkb_done", kx + kw - 68, ky + 4, 62, 22, "Done", { style = "gold", onClick = function()
+    set_text_focus(nil); audio.play("click")
+  end })
+  ctx.kbDragRect = { x = kx, y = ky, w = kw - 202, h = 28 }
+
+  -- Row 1: Digits + email/password symbols
+  local row1 = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "@", ".", "_", "-" }
+  local bw1 = 35
+  local sx1 = kx + 11
+  for i, ch in ipairs(row1) do
+    ui_w.button(ctx.ui, "fk1_" .. i, sx1 + (i - 1) * (bw1 + 2), ky + 34, bw1, 29, ch, { style = "parch", onClick = function() append_input_char(ch) end })
+  end
+
+  -- Row 2: QWERTYUIOP
+  local row2 = { "q", "w", "e", "r", "t", "y", "u", "i", "o", "p" }
+  local bw2 = 46
+  local sx2 = kx + 29
+  for i, ch in ipairs(row2) do
+    local out = ctx.kbShift and ch:upper() or ch
+    ui_w.button(ctx.ui, "fk2_" .. i, sx2 + (i - 1) * (bw2 + 2), ky + 67, bw2, 30, out, { style = "parch", onClick = function() append_input_char(out) end })
+  end
+
+  -- Row 3: ASDFGHJKL
+  local row3 = { "a", "s", "d", "f", "g", "h", "j", "k", "l" }
+  local sx3 = kx + 52
+  for i, ch in ipairs(row3) do
+    local out = ctx.kbShift and ch:upper() or ch
+    ui_w.button(ctx.ui, "fk3_" .. i, sx3 + (i - 1) * (bw2 + 2), ky + 101, bw2, 30, out, { style = "parch", onClick = function() append_input_char(out) end })
+  end
+
+  -- Row 4: Shift + ZXCVBNM + Backspace
+  ui_w.button(ctx.ui, "fk_sh", kx + 11, ky + 135, 68, 30, ctx.kbShift and "SHIFT*" or "Shift", { active = ctx.kbShift, style = "sky", onClick = function() ctx.kbShift = not ctx.kbShift; audio.play("click") end })
+  local row4 = { "z", "x", "c", "v", "b", "n", "m" }
+  local sx4 = kx + 83
+  for i, ch in ipairs(row4) do
+    local out = ctx.kbShift and ch:upper() or ch
+    ui_w.button(ctx.ui, "fk4_" .. i, sx4 + (i - 1) * (bw2 + 2), ky + 135, bw2, 30, out, { style = "parch", onClick = function() append_input_char(out) end })
+  end
+  ui_w.button(ctx.ui, "fk_bs", kx + 422, ky + 135, 107, 30, "DEL", { style = "crimson", onClick = function() backspace_input() end })
+
+  -- Row 5: Quick actions (.com, !, Space, Prev, Next)
+  ui_w.button(ctx.ui, "fk_dotcom", kx + 11, ky + 169, 64, 29, ".com", { style = "parch", onClick = function() append_input_char(".com") end })
+  ui_w.button(ctx.ui, "fk_bang", kx + 79, ky + 169, 36, 29, "!", { style = "parch", onClick = function() append_input_char("!") end })
+  ui_w.button(ctx.ui, "fk_hash", kx + 119, ky + 169, 36, 29, "#", { style = "parch", onClick = function() append_input_char("#") end })
+  ui_w.button(ctx.ui, "fk_sp", kx + 159, ky + 169, 178, 29, "SPACE", { style = "parch", onClick = function() append_input_char(" ") end })
+  if is_auth then
+    ui_w.button(ctx.ui, "fk_prev", kx + 341, ky + 169, 60, 29, "Prev", { style = "parch", onClick = function() step_auth_focus(-1) end })
+    ui_w.button(ctx.ui, "fk_next", kx + 405, ky + 169, 60, 29, "Next", { style = "sky", onClick = function() step_auth_focus(1) end })
+    ui_w.button(ctx.ui, "fk_ok", kx + 469, ky + 169, 60, 29, "OK", { style = "gold", onClick = function() set_text_focus(nil) end })
+  else
+    ui_w.button(ctx.ui, "fk_ok", kx + 341, ky + 169, 188, 29, "DONE", { style = "gold", onClick = function() set_text_focus(nil) end })
   end
 end
 
@@ -2375,34 +2533,58 @@ function M.draw(mx, my, fx, fy, fw, fh)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
     love.graphics.setColor(0.03, 0.05, 0.10, 0.72); love.graphics.rectangle("fill", fx, fy, fw, fh)
     local is_up = (ctx.cloudGateTab == "signup")
+    local typing = (ctx.textFocus ~= nil)
     local has_msg = (ctx.cloudMsg ~= nil and #tostring(ctx.cloudMsg) > 0)
-    local msg_h = has_msg and 34 or 0
-    local cw, ch = 420, (is_up and 322 or 286) + msg_h
-    local cx, cy = (VW - cw) / 2, (VH - ch) / 2
+    -- When typing on mobile, compact & lift card into top safe zone so OS keyboard NEVER covers fields or buttons!
+    local msg_h = has_msg and (typing and 22 or 34) or 0
+    local cw = typing and 468 or 432
+    local row_h = typing and 26 or 28
+    local row_gap = typing and 30 or 36
+    local ch
+    if typing then
+      ch = (is_up and 204 or 174) + msg_h
+    else
+      ch = (is_up and 322 or 286) + msg_h
+    end
+    local cx = (VW - cw) / 2
+    local cy = typing and 6 or (VH - ch) / 2
     ui_w.rect_bevel(cx, cy, cw, ch, { 0.06, 0.09, 0.15, 0.96 }, P.gold, P.plumDark, P.gold)
-    love.graphics.setColor(P.gold); love.graphics.printf("LONGLAST", cx, cy + 16, cw, "center")
-    ui_w.button(ctx.ui, "au_tin", cx + 22, cy + 44, 183, 28, "Sign In", { active = not is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signin"; ctx.cloudMsg = nil; audio.play("click") end })
-    ui_w.button(ctx.ui, "au_tup", cx + 215, cy + 44, 183, 28, "Sign Up", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
-    local yy = cy + 84
+    love.graphics.setColor(P.gold); love.graphics.printf("LONGLAST", cx, cy + (typing and 8 or 16), cw, "center")
+    -- Floating KB toggle chip in top-right of auth card
+    ui_w.button(ctx.ui, "au_fkb", cx + cw - 86, cy + (typing and 5 or 10), 74, typing and 22 or 24, ctx.floatKb and "Sys KB" or "Float KB", { active = ctx.floatKb, style = "sky", onClick = function()
+      ctx.floatKb = not ctx.floatKb
+      if not ctx.textFocus then set_text_focus(is_up and "cloudUser" or "cloudEmail")
+      elseif type(love) == "table" and love.keyboard and love.keyboard.setTextInput then pcall(love.keyboard.setTextInput, not ctx.floatKb) end
+      audio.play("click")
+    end })
+
+    local tab_y = cy + (typing and 30 or 44)
+    local tab_w = (cw - 52) / 2
+    ui_w.button(ctx.ui, "au_tin", cx + 22, tab_y, tab_w, typing and 24 or 28, "Sign In", { active = not is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signin"; ctx.cloudMsg = nil; audio.play("click") end })
+    ui_w.button(ctx.ui, "au_tup", cx + 30 + tab_w, tab_y, tab_w, typing and 24 or 28, "Sign Up", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
+    local yy = tab_y + (typing and 30 or 40)
     if has_msg then
       love.graphics.setColor(ctx.cloudMsgOk and P.jade or P.crimson)
-      love.graphics.printf(tostring(ctx.cloudMsg), cx + 20, yy, cw - 40, "center")
-      yy = yy + msg_h + 4
+      love.graphics.printf(tostring(ctx.cloudMsg), cx + 18, yy, cw - 36, "center")
+      yy = yy + msg_h + 2
     end
+    local fld_x, fld_w = cx + 102, cw - 124
     if is_up then
-      love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Username:", cx + 24, yy + 6)
-      ui_w.button(ctx.ui, "au_user", cx + 104, yy, 294, 28, (ctx.inputs.cloudUser or "") .. (ctx.textFocus == "cloudUser" and "_" or ""), { active = ctx.textFocus == "cloudUser", style = "parch", onClick = function() set_text_focus("cloudUser") end })
-      yy = yy + 36
+      love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Username:", cx + 22, yy + 5)
+      ui_w.button(ctx.ui, "au_user", fld_x, yy, fld_w, row_h, (ctx.inputs.cloudUser or "") .. (ctx.textFocus == "cloudUser" and "_" or ""), { active = ctx.textFocus == "cloudUser", style = "parch", onClick = function() set_text_focus("cloudUser") end })
+      yy = yy + row_gap
     end
-    love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Email:", cx + 24, yy + 6)
-    ui_w.button(ctx.ui, "au_email", cx + 104, yy, 294, 28, (ctx.inputs.cloudEmail or "") .. (ctx.textFocus == "cloudEmail" and "_" or ""), { active = ctx.textFocus == "cloudEmail", style = "parch", onClick = function() set_text_focus("cloudEmail") end })
-    yy = yy + 36
-    love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Password:", cx + 24, yy + 6)
-    local mask = string.rep("*", #(ctx.inputs.cloudPass or ""))
-    ui_w.button(ctx.ui, "au_pass", cx + 104, yy, 294, 28, mask .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
-    yy = yy + 44
+    love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Email:", cx + 22, yy + 5)
+    ui_w.button(ctx.ui, "au_email", fld_x, yy, fld_w, row_h, (ctx.inputs.cloudEmail or "") .. (ctx.textFocus == "cloudEmail" and "_" or ""), { active = ctx.textFocus == "cloudEmail", style = "parch", onClick = function() set_text_focus("cloudEmail") end })
+    yy = yy + row_gap
+    love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Password:", cx + 22, yy + 5)
+    local pval = ctx.showPass and (ctx.inputs.cloudPass or "") or string.rep("*", #(ctx.inputs.cloudPass or ""))
+    ui_w.button(ctx.ui, "au_pass", fld_x, yy, fld_w - 58, row_h, pval .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
+    ui_w.button(ctx.ui, "au_showpw", fld_x + fld_w - 54, yy, 54, row_h, ctx.showPass and "Hide" or "Show", { active = ctx.showPass, style = "parch", onClick = function() ctx.showPass = not ctx.showPass; audio.play("click") end })
+    yy = yy + (typing and 32 or 44)
     local busy = supabase.is_busy()
-    ui_w.button(ctx.ui, "au_sub", cx + 22, yy, cw - 44, 38, busy and "PLEASE WAIT..." or (is_up and "SIGN UP" or "SIGN IN"), { style = "gold", onClick = function()
+    local sub_w = typing and (cw - 178) or (cw - 44)
+    ui_w.button(ctx.ui, "au_sub", cx + 22, yy, sub_w, typing and 30 or 38, busy and "PLEASE WAIT..." or (is_up and "SIGN UP" or "SIGN IN"), { style = "gold", onClick = function()
       if supabase.is_busy() then return end
       set_text_focus(nil)
       ctx.cloudMsg = is_up and "Signing up..." or "Signing in..."; ctx.cloudMsgOk = true
@@ -2410,10 +2592,11 @@ function M.draw(mx, my, fx, fy, fw, fh)
         supabase.sign_up(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, ctx.inputs.cloudUser, function(r)
           if not r.ok then ctx.cloudMsg = r.error or "Sign up failed."; ctx.cloudMsgOk = false; return end
           if r.needsConfirmation then ctx.cloudMsg = r.message; ctx.cloudMsgOk = true; ctx.cloudGateTab = "signin"; return end
-          -- Preserve Guest username if none typed & auto-sync ALL local Guest progress!
+          -- Preserve Guest username if none typed & auto-sync ALL local Guest progress safely!
           local un = tostring(ctx.inputs.cloudUser or ""):gsub("^%s+", ""):gsub("%s+$", "")
-          if #un > 0 and ctx.account then ctx.account.username = un:sub(1, 18); accounts.save(ctx.account) end
-          supabase.push_snapshot(build_cloud_snapshot(), nil)
+          if #un > 0 and ctx.account then ctx.account.username = un:sub(1, 18); pcall(accounts.save, ctx.account) end
+          local ok_s, snap = pcall(build_cloud_snapshot)
+          if ok_s and snap then pcall(supabase.push_snapshot, snap, nil) end
           notify("Account created & progress synced!"); ctx.screen = "menu"; audio.play("evolve")
         end)
       else
@@ -2425,18 +2608,29 @@ function M.draw(mx, my, fx, fy, fw, fh)
               ctx.cloudMsgOk = false
               return
             end
-            if pr.exists then apply_cloud_snapshot(pr.snapshot); notify("Cloud progress restored!")
-            else supabase.push_snapshot(build_cloud_snapshot(), nil); notify("Signed in & synced!") end
+            if pr.exists then pcall(apply_cloud_snapshot, pr.snapshot); notify("Cloud progress restored!")
+            else
+              local ok_s, snap = pcall(build_cloud_snapshot)
+              if ok_s and snap then pcall(supabase.push_snapshot, snap, nil) end
+              notify("Signed in & synced!")
+            end
             ctx.screen = "menu"; audio.play("evolve")
           end)
         end)
       end
     end })
-    ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 44, cw - 44, 30, "Play Offline / Guest", { style = "parch", onClick = function()
-      set_text_focus(nil)
-      supabase.mark_auth_gate_done("guest")
-      ctx.screen = "menu"; audio.play("click")
-    end })
+    if typing then
+      ui_w.button(ctx.ui, "au_prev", cx + 28 + sub_w, yy, 42, 30, "<", { style = "parch", onClick = function() step_auth_focus(-1) end })
+      ui_w.button(ctx.ui, "au_next", cx + 74 + sub_w, yy, 42, 30, ">", { style = "sky", onClick = function() step_auth_focus(1) end })
+      ui_w.button(ctx.ui, "au_done", cx + 120 + sub_w, yy, 38, 30, "OK", { style = "parch", onClick = function() set_text_focus(nil) end })
+    else
+      ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 44, cw - 44, 30, "Play Offline / Guest", { style = "parch", onClick = function()
+        set_text_focus(nil)
+        supabase.mark_auth_gate_done("guest")
+        ctx.screen = "menu"; audio.play("click")
+      end })
+    end
+    draw_floating_kb(fx, fy, fw, fh)
     return
   end
 
@@ -2491,6 +2685,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
       ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.786, fy + fh * 0.882, fw * 0.200, fh * 0.090, function() audio.set_track("prep"); audio.stop_music(); ctx.modal = { type = "run_select" }; audio.play("click") end)
     end
     draw_modal(fx, fy, fw, fh)
+    draw_floating_kb(fx, fy, fw, fh)
     return
   end
 
@@ -2904,6 +3099,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
 
   draw_modal(fx, fy, fw, fh)
+  draw_floating_kb(fx, fy, fw, fh)
 
   -- Toast notification docked cleanly at bottom-center of arena (NEVER covers top HUD!)
   if ctx.toast then
@@ -2914,6 +3110,15 @@ end
 
 function M.mousepressed(mx, my, button)
   if button ~= 1 then return end
+  if ctx.floatKb and ctx.textFocus and ctx.kbDragRect then
+    local dr = ctx.kbDragRect
+    if mx >= dr.x and mx <= dr.x + dr.w and my >= dr.y and my <= dr.y + dr.h then
+      ctx.kbDragging = true
+      ctx.kbDragDX = mx - (ctx.kbX or dr.x)
+      ctx.kbDragDY = my - (ctx.kbY or dr.y)
+      return
+    end
+  end
   if ctx.screen == "prep" and not ctx.modal and ctx.sv and ctx.sv.leverRect then
     local lr = ctx.sv.leverRect
     if mx >= lr.x and mx <= lr.x + lr.w and my >= lr.y and my <= lr.y + lr.h then
@@ -2927,6 +3132,11 @@ function M.mousepressed(mx, my, button)
 end
 
 function M.mousemoved(mx, my)
+  if ctx.kbDragging then
+    ctx.kbX = mx - (ctx.kbDragDX or 0)
+    ctx.kbY = my - (ctx.kbDragDY or 0)
+    return
+  end
   if ctx.leverDragging and ctx.sv then
     local delta = math.max(0, my - ctx.leverStartY)
     slot_view.set_lever_pull(ctx.sv, math.min(1, 0.35 + delta / 75), true)
@@ -2934,6 +3144,10 @@ function M.mousemoved(mx, my)
 end
 
 function M.mousereleased()
+  if ctx.kbDragging then
+    ctx.kbDragging = false
+    return
+  end
   if ctx.leverDragging and ctx.sv then
     ctx.leverDragging = false
     slot_view.set_lever_pull(ctx.sv, 0, false)
@@ -2941,31 +3155,19 @@ function M.mousereleased()
   end
 end
 
-local INPUT_MAX = { rename = 18, authUser = 18, heroName = 18, authPass = 32, pwCur = 32, pwNew = 32, bio = 48, armyCode = 120, bugText = 240, cloudEmail = 80, cloudPass = 64, cloudUser = 18 }
-
 function M.textinput(t)
-  if ctx.textFocus and ctx.inputs[ctx.textFocus] ~= nil then
-    local cur = ctx.inputs[ctx.textFocus]
-    local lim = INPUT_MAX[ctx.textFocus] or 48
-    if #cur + #t <= lim then ctx.inputs[ctx.textFocus] = cur .. t end
-  end
+  append_input_char(t)
 end
 
 function M.keypressed(key)
   if ctx.textFocus then
     if key == "backspace" then
-      local cur = ctx.inputs[ctx.textFocus] or ""
-      if #cur > 0 then
-        -- UTF-8 safe single codepoint removal
-        local i = #cur
-        while i > 1 do
-          local b = cur:byte(i)
-          if b >= 128 and b <= 191 then i = i - 1 else break end
-        end
-        ctx.inputs[ctx.textFocus] = cur:sub(1, i - 1)
-      end
+      backspace_input()
       return
-    elseif key == "return" or key == "escape" then
+    elseif key == "return" then
+      if ctx.screen == "auth" then step_auth_focus(1) else set_text_focus(nil) end
+      return
+    elseif key == "escape" then
       set_text_focus(nil); return
     end
     return

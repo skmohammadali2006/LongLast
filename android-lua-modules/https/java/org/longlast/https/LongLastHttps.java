@@ -16,7 +16,24 @@ public final class LongLastHttps {
     private LongLastHttps() {}
 
     @Keep
+    public static byte[][] requestBytes(byte[] urlBytes, byte[] methodBytes, byte[] headersBytes, byte[] bodyBytes, int timeoutMs) {
+        String urlStr = urlBytes != null ? new String(urlBytes, StandardCharsets.UTF_8) : "";
+        String method = methodBytes != null ? new String(methodBytes, StandardCharsets.UTF_8) : "";
+        String headersJoined = headersBytes != null ? new String(headersBytes, StandardCharsets.UTF_8) : "";
+        String[] res = requestInternal(urlStr, method, headersJoined, bodyBytes, timeoutMs);
+        return new byte[][] {
+            res[0].getBytes(StandardCharsets.UTF_8),
+            res[1].getBytes(StandardCharsets.UTF_8)
+        };
+    }
+
+    @Keep
     public static String[] request(String urlStr, String method, String headersJoined, String body, int timeoutMs) {
+        byte[] bodyBytes = (body != null && !body.isEmpty()) ? body.getBytes(StandardCharsets.UTF_8) : null;
+        return requestInternal(urlStr, method, headersJoined, bodyBytes, timeoutMs);
+    }
+
+    private static String[] requestInternal(String urlStr, String method, String headersJoined, byte[] bodyBytes, int timeoutMs) {
         HttpURLConnection conn = null;
         try {
             if (urlStr == null || !urlStr.startsWith("https://")) {
@@ -46,13 +63,12 @@ public final class LongLastHttps {
                 }
             }
 
-            if (body != null && !body.isEmpty() && ("POST".equals(m) || "PUT".equals(m) || "PATCH".equals(m))) {
-                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            if (bodyBytes != null && bodyBytes.length > 0 && ("POST".equals(m) || "PUT".equals(m) || "PATCH".equals(m))) {
                 conn.setDoOutput(true);
-                conn.setFixedLengthStreamingMode(bytes.length);
+                conn.setFixedLengthStreamingMode(bodyBytes.length);
                 OutputStream os = conn.getOutputStream();
                 try {
-                    os.write(bytes);
+                    os.write(bodyBytes);
                     os.flush();
                 } finally {
                     os.close();

@@ -1,3 +1,4 @@
+#include <android/log.h>
 #include <dlfcn.h>
 #include <jni.h>
 #include <pthread.h>
@@ -7,6 +8,9 @@
 #include "lua.h"
 #include "lauxlib.h"
 
+#define LOG_TAG "LongLastHttps"
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
 typedef void *(*fn_get_env)(void);
 typedef void *(*fn_get_act)(void);
 
@@ -14,7 +18,16 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static fn_get_env p_get_env = NULL;
 static fn_get_act p_get_act = NULL;
 static jclass g_cls = NULL;
-static jmethodID g_mid = NULL;
+static jmethodID g_mid_bytes = NULL;
+
+static int clear_exc(JNIEnv *env, const char *where) {
+    if ((*env)->ExceptionCheck(env)) {
+        LOGE("JNI exception at %s", where);
+        (*env)->ExceptionClear(env);
+        return 1;
+    }
+    return 0;
+}
 
 static int ensure_jni_ready(JNIEnv **out_env, const char **out_err) {
     pthread_mutex_lock(&g_lock);
@@ -26,6 +39,7 @@ static int ensure_jni_ready(JNIEnv **out_env, const char **out_err) {
     if (!p_get_env || !p_get_act) {
         pthread_mutex_unlock(&g_lock);
         *out_err = "SDL Android JNI symbols unavailable";
+        LOGE("%s", *out_err);
         return 0;
     }
 
@@ -33,54 +47,55 @@ static int ensure_jni_ready(JNIEnv **out_env, const char **out_err) {
     if (!env) {
         pthread_mutex_unlock(&g_lock);
         *out_err = "Could not obtain JNIEnv";
+        LOGE("%s", *out_err);
         return 0;
     }
 
-    if (!g_cls || !g_mid) {
-        jobject act = (jobject)p_get_act();
-        if (!act) {
+    if (!g_cls || !g_mid_bytes) {
+        if ((*env)->PushLocalFrame(env, 16) != 0) {
+            clear_exc(env, "PushLocalFrame(init)");
             pthread_mutex_unlock(&g_lock);
-            *out_err = "SDL Activity unavailable";
+            *out_err = "JNI frame allocation failed";
             return 0;
         }
-        jclass act_cls = (*env)->GetObjectClass(env, act);
-        jmethodID get_cl = act_cls ? (*env)->GetMethodID(env, act_cls, "getClassLoader", "()Ljava/lang/ClassLoader;") : NULL;
-        jobject cl = get_cl ? (*env)->CallObjectMethod(env, act, get_cl) : NULL;
-        jclass cl_cls = cl ? (*env)->GetObjectClass(env, cl) : NULL;
-        jmethodID load_cls = cl_cls ? (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;") : NULL;
-        jstring cls_name = load_cls ? (*env)->NewStringUTF(env, "org.longlast.https.LongLastHttps") : NULL;
-        jclass local_cls = cls_name ? (jclass)(*env)->CallObjectMethod(env, cl, load_cls, cls_name) : NULL;
-
-        if ((*env)->ExceptionCheck(env)) {
-            (*env)->ExceptionClear(env);
-            local_cls = NULL;
+        jobject act = (jobject)p_get_act();
+        jclass local_cls = NULL;
+        jmethodID mid = NULL;
+        if (act) {
+            jclass act_cls = (*env)->GetObjectClass(env, act);
+            jmethodID get_cl = act_cls ? (*env)->GetMethodID(env, act_cls, "getClassLoader", "()Ljava/lang/ClassLoader;") : NULL;
+            if (!clear_exc(env, "getClassLoader.mid") && get_cl) {
+                jobject cl = (*env)->CallObjectMethod(env, act, get_cl);
+                if (!clear_exc(env, "getClassLoader") && cl) {
+                    jclass cl_cls = (*env)->GetObjectClass(env, cl);
+                    jmethodID load_cls = cl_cls ? (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;") : NULL;
+                    if (!clear_exc(env, "loadClass.mid") && load_cls) {
+                        jstring cls_name = (*env)->NewStringUTF(env, "org.longlast.https.LongLastHttps");
+                        if (!clear_exc(env, "NewStringUTF(cls)") && cls_name) {
+                            local_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, cls_name);
+                            if (clear_exc(env, "loadClass")) local_cls = NULL;
+                        }
+                    }
+                }
+            }
         }
         if (local_cls) {
-            jmethodID mid = (*env)->GetStaticMethodID(
-                env,
-                local_cls,
-                "request",
-                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)[Ljava/lang/String;"
-            );
-            if ((*env)->ExceptionCheck(env)) {
-                (*env)->ExceptionClear(env);
-                mid = NULL;
-            }
+            mid = (*env)->GetStaticMethodID(env, local_cls, "requestBytes", "([B[B[B[BI)[[B");
+            if (clear_exc(env, "GetStaticMethodID(requestBytes)")) mid = NULL;
             if (mid) {
-                g_cls = (jclass)(*env)->NewGlobalRef(env, local_cls);
-                g_mid = mid;
+                jclass global_cls = (jclass)(*env)->NewGlobalRef(env, local_cls);
+                if (!clear_exc(env, "NewGlobalRef") && global_cls) {
+                    g_cls = global_cls;
+                    g_mid_bytes = mid;
+                }
             }
-            (*env)->DeleteLocalRef(env, local_cls);
         }
-        if (cls_name) (*env)->DeleteLocalRef(env, cls_name);
-        if (cl_cls) (*env)->DeleteLocalRef(env, cl_cls);
-        if (cl) (*env)->DeleteLocalRef(env, cl);
-        if (act_cls) (*env)->DeleteLocalRef(env, act_cls);
-        (*env)->DeleteLocalRef(env, act);
+        (*env)->PopLocalFrame(env, NULL);
 
-        if (!g_cls || !g_mid) {
+        if (!g_cls || !g_mid_bytes) {
             pthread_mutex_unlock(&g_lock);
             *out_err = "LongLastHttps Java class not found";
+            LOGE("%s", *out_err);
             return 0;
         }
     }
@@ -90,7 +105,21 @@ static int ensure_jni_ready(JNIEnv **out_env, const char **out_err) {
     return 1;
 }
 
-static char *dup_headers(lua_State *L, int opts_idx) {
+static char *copy_lstr(lua_State *L, int idx, size_t *out_len) {
+    size_t len = 0;
+    const char *s = lua_tolstring(L, idx, &len);
+    char *copy = (char *)malloc(len + 1);
+    if (!copy) {
+        if (out_len) *out_len = 0;
+        return NULL;
+    }
+    if (s && len > 0) memcpy(copy, s, len);
+    copy[len] = '\0';
+    if (out_len) *out_len = len;
+    return copy;
+}
+
+static char *dup_headers(lua_State *L, int opts_idx, size_t *out_len) {
     luaL_Buffer buf;
     luaL_buffinit(L, &buf);
     if (lua_istable(L, opts_idx)) {
@@ -114,26 +143,47 @@ static char *dup_headers(lua_State *L, int opts_idx) {
         lua_pop(L, 1);
     }
     luaL_pushresult(&buf);
-    const char *s = lua_tostring(L, -1);
-    char *copy = s ? strdup(s) : strdup("");
+    char *copy = copy_lstr(L, -1, out_len);
     lua_pop(L, 1);
     return copy;
 }
 
+static jbyteArray make_byte_array(JNIEnv *env, const char *data, size_t len) {
+    jbyteArray arr = (*env)->NewByteArray(env, (jsize)len);
+    if (!arr || clear_exc(env, "NewByteArray")) return NULL;
+    if (data && len > 0) {
+        (*env)->SetByteArrayRegion(env, arr, 0, (jsize)len, (const jbyte *)data);
+        if (clear_exc(env, "SetByteArrayRegion")) return NULL;
+    }
+    return arr;
+}
+
 static int l_https_request(lua_State *L) {
-    const char *url = luaL_checkstring(L, 1);
-    const char *method = NULL;
-    const char *body = "";
-    int timeout_ms = 10000;
+    size_t url_len = 0, method_len = 0, body_len = 0, hdrs_len = 0;
+    luaL_checkstring(L, 1);
+    char *url = copy_lstr(L, 1, &url_len);
+    char *method = NULL;
+    char *body = NULL;
     char *headers = NULL;
+    int timeout_ms = 10000;
+
+    if (!url) {
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "Out of memory");
+        return 2;
+    }
 
     if (lua_istable(L, 2)) {
         lua_getfield(L, 2, "data");
-        if (lua_isstring(L, -1)) body = lua_tostring(L, -1);
+        if (lua_type(L, -1) == LUA_TSTRING) {
+            body = copy_lstr(L, -1, &body_len);
+        }
         lua_pop(L, 1);
 
         lua_getfield(L, 2, "method");
-        if (lua_isstring(L, -1)) method = lua_tostring(L, -1);
+        if (lua_type(L, -1) == LUA_TSTRING) {
+            method = copy_lstr(L, -1, &method_len);
+        }
         lua_pop(L, 1);
 
         lua_getfield(L, 2, "timeout");
@@ -143,74 +193,115 @@ static int l_https_request(lua_State *L) {
         }
         lua_pop(L, 1);
 
-        headers = dup_headers(L, 2);
-    } else {
-        headers = strdup("");
+        headers = dup_headers(L, 2, &hdrs_len);
     }
-    if (!method || !method[0]) {
-        method = (body && body[0]) ? "POST" : "GET";
+
+    if (!body) {
+        body = (char *)malloc(1);
+        if (body) body[0] = '\0';
+        body_len = 0;
+    }
+    if (!headers) {
+        headers = (char *)malloc(1);
+        if (headers) headers[0] = '\0';
+        hdrs_len = 0;
+    }
+    if (!method || method_len == 0) {
+        free(method);
+        const char *def = (body_len > 0) ? "POST" : "GET";
+        method_len = strlen(def);
+        method = (char *)malloc(method_len + 1);
+        if (method) memcpy(method, def, method_len + 1);
+    }
+
+    if (!method || !body || !headers) {
+        free(url); free(method); free(body); free(headers);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "Out of memory");
+        return 2;
     }
 
     JNIEnv *env = NULL;
     const char *err = NULL;
     if (!ensure_jni_ready(&env, &err)) {
-        free(headers);
+        free(url); free(method); free(body); free(headers);
         lua_pushinteger(L, 0);
         lua_pushstring(L, err ? err : "JNI error");
         return 2;
     }
 
-    jstring jurl = (*env)->NewStringUTF(env, url);
-    jstring jmethod = (*env)->NewStringUTF(env, method);
-    jstring jhdrs = (*env)->NewStringUTF(env, headers ? headers : "");
-    jstring jbody = (*env)->NewStringUTF(env, body ? body : "");
+    if ((*env)->PushLocalFrame(env, 16) != 0) {
+        clear_exc(env, "PushLocalFrame(req)");
+        free(url); free(method); free(body); free(headers);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "JNI frame error");
+        return 2;
+    }
+
+    jbyteArray jurl = make_byte_array(env, url, url_len);
+    jbyteArray jmethod = make_byte_array(env, method, method_len);
+    jbyteArray jhdrs = make_byte_array(env, headers, hdrs_len);
+    jbyteArray jbody = make_byte_array(env, body, body_len);
+
+    free(url);
+    free(method);
     free(headers);
+    free(body);
+
+    if (!jurl || !jmethod || !jhdrs || !jbody) {
+        (*env)->PopLocalFrame(env, NULL);
+        lua_pushinteger(L, 0);
+        lua_pushstring(L, "JNI buffer allocation failed");
+        return 2;
+    }
 
     jobjectArray arr = (jobjectArray)(*env)->CallStaticObjectMethod(
-        env, g_cls, g_mid, jurl, jmethod, jhdrs, jbody, (jint)timeout_ms
+        env, g_cls, g_mid_bytes, jurl, jmethod, jhdrs, jbody, (jint)timeout_ms
     );
 
-    if (jurl) (*env)->DeleteLocalRef(env, jurl);
-    if (jmethod) (*env)->DeleteLocalRef(env, jmethod);
-    if (jhdrs) (*env)->DeleteLocalRef(env, jhdrs);
-    if (jbody) (*env)->DeleteLocalRef(env, jbody);
-
-    if ((*env)->ExceptionCheck(env) || !arr) {
-        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
-        if (arr) (*env)->DeleteLocalRef(env, arr);
+    if (clear_exc(env, "requestBytes") || !arr || (*env)->GetArrayLength(env, arr) < 2) {
+        (*env)->PopLocalFrame(env, NULL);
         lua_pushinteger(L, 0);
         lua_pushstring(L, "Native HTTPS call failed");
         return 2;
     }
 
-    jstring jcode = (jstring)(*env)->GetObjectArrayElement(env, arr, 0);
-    jstring jresp = (jstring)(*env)->GetObjectArrayElement(env, arr, 1);
-
     int code = 0;
-    if (jcode) {
-        const char *cstr = (*env)->GetStringUTFChars(env, jcode, NULL);
-        if (cstr) {
-            code = atoi(cstr);
-            (*env)->ReleaseStringUTFChars(env, jcode, cstr);
+    jbyteArray jcode = (jbyteArray)(*env)->GetObjectArrayElement(env, arr, 0);
+    if (!clear_exc(env, "get code") && jcode) {
+        jsize clen = (*env)->GetArrayLength(env, jcode);
+        if (clen > 0 && clen < 32) {
+            char cbuf[32];
+            (*env)->GetByteArrayRegion(env, jcode, 0, clen, (jbyte *)cbuf);
+            if (!clear_exc(env, "read code")) {
+                cbuf[clen] = '\0';
+                code = atoi(cbuf);
+            }
         }
-        (*env)->DeleteLocalRef(env, jcode);
     }
 
     lua_pushinteger(L, code);
-    if (jresp) {
-        const char *rstr = (*env)->GetStringUTFChars(env, jresp, NULL);
-        if (rstr) {
-            lua_pushstring(L, rstr);
-            (*env)->ReleaseStringUTFChars(env, jresp, rstr);
+
+    jbyteArray jresp = (jbyteArray)(*env)->GetObjectArrayElement(env, arr, 1);
+    if (!clear_exc(env, "get resp") && jresp) {
+        jsize rlen = (*env)->GetArrayLength(env, jresp);
+        if (rlen > 0) {
+            jbyte *rbytes = (*env)->GetByteArrayElements(env, jresp, NULL);
+            if (rbytes) {
+                lua_pushlstring(L, (const char *)rbytes, (size_t)rlen);
+                (*env)->ReleaseByteArrayElements(env, jresp, rbytes, JNI_ABORT);
+            } else {
+                clear_exc(env, "GetByteArrayElements(resp)");
+                lua_pushliteral(L, "");
+            }
         } else {
-            lua_pushstring(L, "");
+            lua_pushliteral(L, "");
         }
-        (*env)->DeleteLocalRef(env, jresp);
     } else {
-        lua_pushstring(L, "");
+        lua_pushliteral(L, "");
     }
 
-    (*env)->DeleteLocalRef(env, arr);
+    (*env)->PopLocalFrame(env, NULL);
     return 2;
 }
 

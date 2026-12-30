@@ -31,6 +31,9 @@ local debounce_timer = nil
 local pending_snapshot_fn = nil
 local active_req = nil
 local req_queue = {}
+local worker_thread = nil
+local worker_req_chan = nil
+local worker_failed = false
 local refreshing = false
 local refresh_waiters = {}
 local mem_store = {}
@@ -221,18 +224,12 @@ function M.get_status()
   }
 end
 
-local THREAD_HTTP = [[
-  local req_json, chan_name = ...
-  local out = love.thread.getChannel(chan_name)
+local THREAD_WORKER = [[
+  local in_chan_name = ...
+  local in_chan = love.thread.getChannel(in_chan_name)
   local ok_j, json = pcall(require, "src.core.json")
-  if not ok_j then
-    out:push('{"ok":false,"error":"JSON module unavailable in thread"}')
-    return
-  end
-  local req = json.decode(req_json)
-  local function respond(tbl) out:push(json.encode(tbl)) end
 
-  -- 1. Prefer native Android / LÖVE 12 lua-https (supports BOTH https.so & libhttps.so!)
+  -- Load native Android / LÖVE 12 lua-https ONCE per worker thread (zero repeated dlopen / JVM attach churn!)
   local lhttps = nil
   do
     local ok_lh, m = pcall(require, "https")
@@ -245,63 +242,105 @@ local THREAD_HTTP = [[
       end
     end
   end
-  if lhttps and lhttps.request then
-    local opts = { method = req.method or "GET", headers = req.headers or {}, timeout = req.timeout or 10 }
-    if req.body and #req.body > 0 then opts.data = req.body end
-    local ok_call, code, body = pcall(lhttps.request, req.url, opts)
-    if not ok_call then
-      respond({ ok = false, offline = true, status = 0, error = tostring(code or "HTTPS error") })
-      return
+
+  local function do_one(req)
+    if lhttps and lhttps.request then
+      local opts = { method = req.method or "GET", headers = req.headers or {}, timeout = req.timeout or 10 }
+      if req.body and #req.body > 0 then opts.data = req.body end
+      local ok_call, code, body = pcall(lhttps.request, req.url, opts)
+      if not ok_call then
+        return { ok = false, offline = true, status = 0, error = tostring(code or "HTTPS error") }
+      end
+      local ncode = tonumber(code) or 0
+      if ncode == 0 then
+        return { ok = false, offline = true, status = 0, error = tostring(body or "Network error") }
+      end
+      return { ok = ncode >= 200 and ncode < 300, status = ncode, body = body or "" }
     end
-    local ncode = tonumber(code) or 0
-    if ncode == 0 then
-      respond({ ok = false, offline = true, status = 0, error = tostring(body or "Network error") })
-      return
+
+    local ok_ssl, https = pcall(require, "ssl.https")
+    local ok_ltn, ltn12 = pcall(require, "ltn12")
+    if ok_ssl and ok_ltn and https and https.request then
+      if https.TIMEOUT ~= nil then https.TIMEOUT = req.timeout or 6 end
+      local chunks = {}
+      local hdrs = {}
+      for k, v in pairs(req.headers or {}) do hdrs[k] = v end
+      local src = nil
+      if req.body and #req.body > 0 then
+        hdrs["Content-Length"] = tostring(#req.body)
+        src = ltn12.source.string(req.body)
+      end
+      local ok_call, r, code = pcall(https.request, {
+        url = req.url,
+        method = req.method or "GET",
+        headers = hdrs,
+        source = src,
+        sink = ltn12.sink.table(chunks),
+        protocol = "tlsv1_2",
+        verify = "peer",
+        options = "all",
+        redirect = true,
+      })
+      if not ok_call then
+        return { ok = false, offline = true, status = 0, error = tostring(r or "TLS error") }
+      end
+      local ncode = tonumber(code) or 0
+      local body = table.concat(chunks)
+      if r then
+        return { ok = ncode >= 200 and ncode < 300, status = ncode, body = body }
+      end
+      return { ok = false, offline = true, status = 0, error = tostring(code or "Network error") }
     end
-    respond({ ok = ncode >= 200 and ncode < 300, status = ncode, body = body or "" })
-    return
+
+    return { ok = false, no_tls = true, status = 0, error = "HTTPS module unavailable in this LÖVE build. Progress saved locally." }
   end
 
-  -- 2. Fallback to LuaSec (ssl.https) enforcing TLS 1.2+ with peer verification when supported
-  local ok_ssl, https = pcall(require, "ssl.https")
-  local ok_ltn, ltn12 = pcall(require, "ltn12")
-  if ok_ssl and ok_ltn and https and https.request then
-    if https.TIMEOUT ~= nil then https.TIMEOUT = req.timeout or 6 end
-    local chunks = {}
-    local hdrs = {}
-    for k, v in pairs(req.headers or {}) do hdrs[k] = v end
-    local src = nil
-    if req.body and #req.body > 0 then
-      hdrs["Content-Length"] = tostring(#req.body)
-      src = ltn12.source.string(req.body)
+  while true do
+    local msg = in_chan:demand()
+    if msg == "__QUIT__" then break end
+    if type(msg) == "table" and msg.chan and msg.json then
+      local out = love.thread.getChannel(msg.chan)
+      if not ok_j then
+        out:push('{"ok":false,"error":"JSON module unavailable in thread"}')
+      else
+        local ok_d, req = pcall(json.decode, msg.json)
+        if not ok_d or type(req) ~= "table" then
+          out:push('{"ok":false,"error":"Invalid request payload"}')
+        else
+          local ok_r, res = pcall(do_one, req)
+          if not ok_r then
+            out:push('{"ok":false,"offline":true,"status":0,"error":"Worker error"}')
+          else
+            local ok_e, enc = pcall(json.encode, res)
+            out:push(ok_e and enc or '{"ok":false,"error":"Response encode error"}')
+          end
+        end
+      end
     end
-    local ok_call, r, code = pcall(https.request, {
-      url = req.url,
-      method = req.method or "GET",
-      headers = hdrs,
-      source = src,
-      sink = ltn12.sink.table(chunks),
-      protocol = "tlsv1_2",
-      verify = "peer",
-      options = "all",
-      redirect = true,
-    })
-    if not ok_call then
-      respond({ ok = false, offline = true, status = 0, error = tostring(r or "TLS error") })
-      return
-    end
-    local ncode = tonumber(code) or 0
-    local body = table.concat(chunks)
-    if r then
-      respond({ ok = ncode >= 200 and ncode < 300, status = ncode, body = body })
-    else
-      respond({ ok = false, offline = true, status = 0, error = tostring(code or "Network error") })
-    end
-    return
   end
-
-  respond({ ok = false, no_tls = true, status = 0, error = "HTTPS module unavailable in this LÖVE build. Progress saved locally." })
 ]]
+
+local WORKER_CHAN_NAME = "longlast_sb_worker_in_v1"
+
+local function ensure_worker()
+  if worker_thread and worker_thread.isRunning and worker_thread:isRunning() and worker_req_chan then
+    return true
+  end
+  if worker_failed then return false end
+  local ok, ch = pcall(function()
+    local c = love.thread.getChannel(WORKER_CHAN_NAME)
+    local t = love.thread.newThread(THREAD_WORKER)
+    t:start(WORKER_CHAN_NAME)
+    worker_thread = t
+    return c
+  end)
+  if ok and ch then
+    worker_req_chan = ch
+    return true
+  end
+  worker_failed = true
+  return false
+end
 
 local function launch_next()
   if active_req or #req_queue == 0 then return end
@@ -311,21 +350,41 @@ local function launch_next()
   end
   req_seq = req_seq + 1
   local chan_name = "longlast_sb_" .. tostring(os.time()) .. "_" .. tostring(req_seq)
+  local body_json = nil
+  if item.body_tbl ~= nil then
+    local ok_b, bj = pcall(json.encode, item.body_tbl)
+    if not ok_b then
+      if item.callback then pcall(item.callback, { ok = false, error = "Snapshot encode failed." }) end
+      launch_next()
+      return
+    end
+    body_json = bj
+  end
   local req = {
     url = cfg.normalize_url() .. item.path,
     method = item.method,
     headers = item.headers,
-    body = item.body_tbl ~= nil and json.encode(item.body_tbl) or nil,
+    body = body_json,
     timeout = cfg.timeout_seconds or 6,
   }
+  local ok_req, req_json = pcall(json.encode, req)
+  if not ok_req then
+    if item.callback then pcall(item.callback, { ok = false, error = "Request encode failed." }) end
+    launch_next()
+    return
+  end
+  if not ensure_worker() then
+    if item.callback then pcall(item.callback, { ok = false, offline = true, error = "Could not launch sync thread." }) end
+    launch_next()
+    return
+  end
   local ok, ch = pcall(function()
     local c = love.thread.getChannel(chan_name)
-    local t = love.thread.newThread(THREAD_HTTP)
-    t:start(json.encode(req), chan_name)
+    worker_req_chan:push({ chan = chan_name, json = req_json })
     return c
   end)
   if not ok or not ch then
-    if item.callback then pcall(item.callback, { ok = false, offline = true, error = "Could not launch sync thread." }) end
+    if item.callback then pcall(item.callback, { ok = false, offline = true, error = "Could not queue sync request." }) end
     launch_next()
     return
   end

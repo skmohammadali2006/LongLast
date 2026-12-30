@@ -64,7 +64,8 @@ local function scrub_props(props)
 end
 
 local THREAD_POST = [[
-  local url, body = ...
+  local chan_name = ...
+  local in_chan = love.thread.getChannel(chan_name)
   local lhttps = nil
   local ok_lh, m = pcall(require, "https")
   if ok_lh and m and m.request then lhttps = m end
@@ -75,33 +76,57 @@ local THREAD_POST = [[
       if ok_m and mod and mod.request then lhttps = mod end
     end
   end
-  if lhttps and lhttps.request then
-    pcall(lhttps.request, url, {
-      method = "POST",
-      headers = { ["Content-Type"] = "application/json" },
-      data = body,
-      timeout = 6,
-    })
-    return
-  end
   local ok_ssl, https = pcall(require, "ssl.https")
   local ok_ltn, ltn12 = pcall(require, "ltn12")
-  if ok_ssl and ok_ltn and https and https.request then
-    if https.TIMEOUT ~= nil then https.TIMEOUT = 4 end
-    pcall(https.request, {
-      url = url,
-      method = "POST",
-      headers = {
-        ["Content-Type"] = "application/json",
-        ["Content-Length"] = tostring(#body),
-      },
-      source = ltn12.source.string(body),
-      protocol = "tlsv1_2",
-      verify = "peer",
-      options = "all",
-    })
+  while true do
+    local msg = in_chan:demand()
+    if msg == "__QUIT__" then break end
+    if type(msg) == "table" and msg.url and msg.body then
+      if lhttps and lhttps.request then
+        pcall(lhttps.request, msg.url, {
+          method = "POST",
+          headers = { ["Content-Type"] = "application/json" },
+          data = msg.body,
+          timeout = 6,
+        })
+      elseif ok_ssl and ok_ltn and https and https.request then
+        if https.TIMEOUT ~= nil then https.TIMEOUT = 4 end
+        pcall(https.request, {
+          url = msg.url,
+          method = "POST",
+          headers = {
+            ["Content-Type"] = "application/json",
+            ["Content-Length"] = tostring(#msg.body),
+          },
+          source = ltn12.source.string(msg.body),
+          protocol = "tlsv1_2",
+          verify = "peer",
+          options = "all",
+        })
+      end
+    end
   end
 ]]
+
+local WORKER_CHAN = "longlast_ph_worker_v1"
+local ph_thread = nil
+local ph_chan = nil
+local ph_failed = false
+
+local function ensure_ph_worker()
+  if ph_thread and ph_thread.isRunning and ph_thread:isRunning() and ph_chan then return true end
+  if ph_failed then return false end
+  local ok, ch = pcall(function()
+    local c = love.thread.getChannel(WORKER_CHAN)
+    local t = love.thread.newThread(THREAD_POST)
+    t:start(WORKER_CHAN)
+    ph_thread = t
+    return c
+  end)
+  if ok and ch then ph_chan = ch; return true end
+  ph_failed = true
+  return false
+end
 
 function M.capture(event_name, props)
   if not M.is_configured() then return false end
@@ -128,9 +153,9 @@ function M.capture(event_name, props)
     properties = p,
   })
   local url = M.host:gsub("/+$", "") .. "/capture/"
+  if not ensure_ph_worker() then return false end
   return pcall(function()
-    local t = love.thread.newThread(THREAD_POST)
-    t:start(url, body)
+    ph_chan:push({ url = url, body = body })
   end)
 end
 
