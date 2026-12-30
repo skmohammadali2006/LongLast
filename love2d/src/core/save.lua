@@ -125,11 +125,34 @@ end
 function M.save_battle_report(report)
   local list = M.load_battle_reports(nil)
   report.id = report.id or ("br_" .. tostring(os.time()) .. "_" .. tostring(math.random(100, 999)))
-  report.savedAt = os.time()
+  report.savedAt = report.savedAt or os.time()
   table.insert(list, 1, report)
   while #list > 60 do table.remove(list) end
   write_raw("fateforge_battle_reports_v2.json", json.encode(list))
   return report
+end
+
+function M.merge_battle_reports(incoming)
+  if type(incoming) ~= "table" then return M.load_battle_reports(nil) end
+  local by_id = {}
+  local order = {}
+  local function add_item(r)
+    if type(r) ~= "table" then return end
+    local id = tostring(r.id or "")
+    if id == "" then return end
+    if not by_id[id] then order[#order + 1] = id end
+    by_id[id] = r
+  end
+  for _, r in ipairs(M.load_battle_reports(nil)) do add_item(r) end
+  for _, r in ipairs(incoming) do add_item(r) end
+  local merged = {}
+  for _, id in ipairs(order) do merged[#merged + 1] = by_id[id] end
+  table.sort(merged, function(a, b)
+    return (tonumber(a.savedAt) or 0) > (tonumber(b.savedAt) or 0)
+  end)
+  while #merged > 60 do table.remove(merged) end
+  write_raw("fateforge_battle_reports_v2.json", json.encode(merged))
+  return merged
 end
 
 function M.clear_battle_reports(account_id)

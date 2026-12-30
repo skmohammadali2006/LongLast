@@ -1,21 +1,35 @@
 /**
- * LongLast — Zero-Dependency Supabase Auth & Full Cloud State Sync Engine.
- * Works offline-first: queues dirty changes locally and restores EVERY saved
- * localStorage record when signing in on a new device!
+ * LongLast — Hardened Zero-Dependency Supabase Auth & Full Cloud Sync Engine.
+ * Fixes:
+ *  - Blocks service_role / sb_secret_ keys at runtime
+ *  - Strict UUID validation before PostgREST query interpolation
+ *  - Minimal session storage (access_token, refresh_token, expires_at, user.{id,email})
+ *  - Per-user dirty flag & lastSyncAt isolation (prevents cross-account overwrite)
+ *  - Single-flight refresh token deduplication + automatic 401 refresh-and-retry
+ *  - Trailing re-run when pushFullSnapshot is called while already in-flight
+ *  - Safe ISO timestamp normalization (never throws RangeError on legacy dates)
+ *  - Full error checks on all 3 pull endpoints (never wipes local reports on error)
+ *  - Conflict-safe battle report merge (dedupe by id, newest-first, capped at 60)
+ *  - Auto-retry queued offline changes on boot & browser `online` events
  */
-import { SUPABASE_CONFIG, isSupabaseConfigured, normalizeBaseUrl } from './supabase_config.js';
+import { SUPABASE_CONFIG, isSupabaseConfigured, getConfigIssue, normalizeBaseUrl } from './supabase_config.js';
 
 const SESSION_KEY = 'longlast_supabase_session_v1';
 const GATE_KEY = 'longlast_auth_gate_done_v1';
 const DIRTY_KEY = 'longlast_sync_dirty_v1';
 const LAST_SYNC_KEY = 'longlast_last_sync_at_v1';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 let _session = null;
-let _status = isSupabaseConfigured() ? 'idle' : 'unconfigured';
+let _status = isSupabaseConfigured() ? 'signed_out' : 'unconfigured';
 let _lastError = '';
 let _lastSyncAt = null;
 let _syncTimer = null;
 let _inFlight = false;
+let _rerunRequested = false;
+let _refreshPromise = null;
+let _snapshotProvider = null;
 let _listeners = new Set();
 
 function getStore(custom) {
@@ -24,6 +38,55 @@ function getStore(custom) {
     if (typeof localStorage !== 'undefined') return localStorage;
   } catch { /* ignore */ }
   return null;
+}
+
+export function isValidUuid(id) {
+  return UUID_RE.test(String(id || ''));
+}
+
+export function sanitizeUsername(raw, fallback = 'Forgemaster') {
+  const cleaned = String(raw || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 18);
+  return cleaned || fallback;
+}
+
+export function toSafeIso(val, fallbackIso = new Date().toISOString()) {
+  if (val === null || val === undefined || val === '') return fallbackIso;
+  try {
+    if (typeof val === 'number') {
+      if (!Number.isFinite(val) || val <= 0) return fallbackIso;
+      const ms = val < 1e12 ? val * 1000 : val;
+      const d = new Date(ms);
+      return Number.isNaN(d.getTime()) ? fallbackIso : d.toISOString();
+    }
+    const d = new Date(String(val));
+    return Number.isNaN(d.getTime()) ? fallbackIso : d.toISOString();
+  } catch {
+    return fallbackIso;
+  }
+}
+
+export function formatConfigError(cfg = SUPABASE_CONFIG) {
+  const issue = getConfigIssue(cfg);
+  if (issue === 'secret_key_blocked') return 'SECURITY BLOCK: Never use a service_role or sb_secret_ key in client code! Use the public anon/publishable key.';
+  if (issue === 'invalid_url') return 'Invalid Supabase URL. Must be https://your-project.supabase.co';
+  if (issue === 'invalid_key') return 'Invalid Supabase anon/publishable key.';
+  return 'Supabase is not configured yet. Add your URL & public anon key in js/core/supabase_config.js, or tap Play Offline / Guest.';
+}
+
+function minimalSession(raw) {
+  if (!raw?.access_token || !raw?.user?.id || !isValidUuid(raw.user.id)) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const exp = Number(raw.expires_at);
+  const expiresAt = Number.isFinite(exp) && exp > 0 ? exp : nowSec + (Number(raw.expires_in) || 3600);
+  return {
+    access_token: String(raw.access_token),
+    refresh_token: raw.refresh_token ? String(raw.refresh_token) : '',
+    expires_at: expiresAt,
+    user: {
+      id: String(raw.user.id),
+      email: raw.user.email ? String(raw.user.email) : '',
+    },
+  };
 }
 
 function emitStatus() {
@@ -38,27 +101,21 @@ export function onSyncStatusChange(fn) {
   return () => _listeners.delete(fn);
 }
 
-function loadPersisted() {
-  const store = getStore();
-  if (!store) return;
-  try {
-    const raw = store.getItem(SESSION_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.access_token && parsed.user?.id) _session = parsed;
-    }
-  } catch { _session = null; }
-  try {
-    const ts = store.getItem(LAST_SYNC_KEY);
-    if (ts) _lastSyncAt = ts;
-  } catch { /* ignore */ }
-  if (!isSupabaseConfigured()) _status = 'unconfigured';
-  else if (_session) _status = isDirty() ? 'pending' : 'synced';
-  else _status = 'signed_out';
+export function registerSnapshotProvider(fn) {
+  _snapshotProvider = typeof fn === 'function' ? fn : null;
 }
 
-function saveSession(session) {
-  _session = session || null;
+function getOwnerMeta(store, key) {
+  try {
+    const raw = store?.getItem(key);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    return p && typeof p === 'object' ? p : null;
+  } catch { return null; }
+}
+
+function saveSession(rawSession) {
+  _session = minimalSession(rawSession);
   const store = getStore();
   if (!store) return;
   try {
@@ -78,46 +135,61 @@ export function isAuthGateDone(customStorage = null) {
 export function markAuthGateDone(mode = 'signed_in', customStorage = null) {
   const store = getStore(customStorage);
   if (!store) return;
-  try { store.setItem(GATE_KEY, '1'); store.setItem(`${GATE_KEY}_mode`, String(mode)); } catch { /* ignore */ }
+  try {
+    store.setItem(GATE_KEY, '1');
+    store.setItem(`${GATE_KEY}_mode`, String(mode));
+  } catch { /* ignore */ }
 }
 
-export function isDirty(customStorage = null) {
+export function isDirty(customStorage = null, forUserId = _session?.user?.id || '') {
   const store = getStore(customStorage);
   if (!store) return false;
-  try { return store.getItem(DIRTY_KEY) === '1'; } catch { return false; }
+  const meta = getOwnerMeta(store, DIRTY_KEY);
+  if (!meta?.dirty) return false;
+  // Isolate dirty flag per user so User B never pushes User A's stale offline queue!
+  if (meta.userId && forUserId && meta.userId !== forUserId) return false;
+  return true;
 }
 
-export function setDirty(flag, customStorage = null) {
+export function setDirty(flag, customStorage = null, forUserId = _session?.user?.id || '') {
   const store = getStore(customStorage);
   if (!store) return;
   try {
-    if (flag) store.setItem(DIRTY_KEY, '1');
+    if (flag) store.setItem(DIRTY_KEY, JSON.stringify({ dirty: true, userId: String(forUserId || ''), at: Date.now() }));
     else store.removeItem(DIRTY_KEY);
   } catch { /* ignore */ }
 }
 
-function recordLastSync(iso) {
+function recordLastSync(iso, userId = _session?.user?.id || '') {
   _lastSyncAt = iso;
   const store = getStore();
   if (!store) return;
-  try { store.setItem(LAST_SYNC_KEY, iso); } catch { /* ignore */ }
+  try { store.setItem(LAST_SYNC_KEY, JSON.stringify({ at: iso, userId: String(userId || '') })); } catch { /* ignore */ }
 }
 
-export function getCloudSession() {
-  return _session;
+function loadPersisted() {
+  const store = getStore();
+  if (!store) return;
+  try {
+    const raw = store.getItem(SESSION_KEY);
+    if (raw) _session = minimalSession(JSON.parse(raw));
+  } catch { _session = null; }
+  const ls = getOwnerMeta(store, LAST_SYNC_KEY);
+  _lastSyncAt = (ls && (!ls.userId || ls.userId === _session?.user?.id)) ? ls.at : null;
+  if (!isSupabaseConfigured()) _status = 'unconfigured';
+  else if (_session) _status = isDirty(store, _session.user.id) ? 'pending' : 'synced';
+  else _status = 'signed_out';
 }
 
-export function getCloudUser() {
-  return _session?.user || null;
-}
-
-export function isCloudSignedIn() {
-  return Boolean(_session?.access_token && _session?.user?.id);
-}
+export function getCloudSession() { return _session; }
+export function getCloudUser() { return _session?.user || null; }
+export function isCloudSignedIn() { return Boolean(_session?.access_token && isValidUuid(_session?.user?.id)); }
 
 export function getSyncStatus() {
+  const issue = getConfigIssue();
   return {
-    configured: isSupabaseConfigured(),
+    configured: issue === null,
+    configIssue: issue,
     signedIn: isCloudSignedIn(),
     email: _session?.user?.email || '',
     userId: _session?.user?.id || '',
@@ -142,7 +214,7 @@ function buildHeaders(extra = {}, useAuth = true) {
 
 async function sbFetch(path, opts = {}) {
   if (!isSupabaseConfigured()) {
-    return { ok: false, offline: false, status: 0, error: 'Supabase not configured yet. Add your URL & anon key in js/core/supabase_config.js.' };
+    return { ok: false, offline: false, status: 0, error: formatConfigError() };
   }
   if (typeof fetch !== 'function') {
     return { ok: false, offline: true, status: 0, error: 'Network unavailable.' };
@@ -172,33 +244,47 @@ async function sbFetch(path, opts = {}) {
   }
 }
 
+async function sbAuthFetch(path, opts = {}) {
+  const ok = await ensureValidToken();
+  if (!ok) return { ok: false, status: 401, error: 'Session expired. Please sign in again.' };
+  const first = await sbFetch(path, opts);
+  if (first.status === 401 && _session?.refresh_token) {
+    const ref = await refreshCloudSession();
+    if (ref.ok) return sbFetch(path, opts);
+  }
+  return first;
+}
+
 function isTokenExpiringSoon() {
   if (!_session?.expires_at) return false;
   return (Date.now() / 1000) >= (_session.expires_at - 90);
 }
 
 export async function refreshCloudSession() {
+  if (_refreshPromise) return _refreshPromise;
   if (!_session?.refresh_token) return { ok: false, error: 'No refresh token.' };
-  const res = await sbFetch('/auth/v1/token?grant_type=refresh_token', {
-    method: 'POST',
-    useAuth: false,
-    body: { refresh_token: _session.refresh_token },
-  });
-  if (!res.ok || !res.data?.access_token) {
-    if (res.status === 400 || res.status === 401) {
-      saveSession(null);
-      _status = 'signed_out';
-      emitStatus();
+  _refreshPromise = (async () => {
+    const res = await sbFetch('/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      useAuth: false,
+      body: { refresh_token: _session.refresh_token },
+    });
+    if (!res.ok || !res.data?.access_token) {
+      if (res.status === 400 || res.status === 401) {
+        saveSession(null);
+        _status = 'signed_out';
+        emitStatus();
+      }
+      return { ok: false, error: res.error || 'Session expired.' };
     }
-    return { ok: false, error: res.error || 'Session expired.' };
-  }
-  const expiresAt = res.data.expires_at || Math.floor(Date.now() / 1000) + (res.data.expires_in || 3600);
-  saveSession({ ...res.data, expires_at: expiresAt });
-  return { ok: true, session: _session };
+    saveSession(res.data);
+    return { ok: true, session: _session };
+  })().finally(() => { _refreshPromise = null; });
+  return _refreshPromise;
 }
 
 async function ensureValidToken() {
-  if (!_session?.access_token) return false;
+  if (!isCloudSignedIn()) return false;
   if (isTokenExpiringSoon()) {
     const r = await refreshCloudSession();
     return r.ok;
@@ -209,10 +295,10 @@ async function ensureValidToken() {
 export async function cloudSignUp(email, password, username = '') {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPw = String(password || '');
-  const cleanName = String(username || '').trim().slice(0, 18) || cleanEmail.split('@')[0] || 'Forgemaster';
-  if (!cleanEmail.includes('@') || cleanEmail.length < 5) return { ok: false, error: 'Enter a valid email address.' };
-  if (cleanPw.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' };
-  if (!isSupabaseConfigured()) return { ok: false, error: 'Supabase is not configured yet. Add your URL & anon key in supabase_config.js, or tap Play Offline / Guest.' };
+  const cleanName = sanitizeUsername(username, cleanEmail.split('@')[0] || 'Forgemaster');
+  if (!EMAIL_RE.test(cleanEmail)) return { ok: false, error: 'Enter a valid email address.' };
+  if (cleanPw.length < 6 || cleanPw.length > 128) return { ok: false, error: 'Password must be 6–128 characters.' };
+  if (!isSupabaseConfigured()) return { ok: false, error: formatConfigError() };
 
   const res = await sbFetch('/auth/v1/signup', {
     method: 'POST',
@@ -221,13 +307,16 @@ export async function cloudSignUp(email, password, username = '') {
   });
   if (!res.ok) return { ok: false, error: res.error };
   if (res.data?.access_token) {
-    const expiresAt = res.data.expires_at || Math.floor(Date.now() / 1000) + (res.data.expires_in || 3600);
-    saveSession({ ...res.data, expires_at: expiresAt });
+    const saved = minimalSession(res.data);
+    if (!saved) return { ok: false, error: 'Invalid session returned by Supabase.' };
+    setDirty(false);
+    saveSession(saved);
     markAuthGateDone('signed_in');
+    _lastSyncAt = null;
     _status = 'synced';
     _lastError = '';
     emitStatus();
-    return { ok: true, session: _session, user: res.data.user, needsConfirmation: false };
+    return { ok: true, session: _session, user: _session.user, needsConfirmation: false };
   }
   return {
     ok: true,
@@ -241,9 +330,9 @@ export async function cloudSignUp(email, password, username = '') {
 export async function cloudSignIn(email, password) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPw = String(password || '');
-  if (!cleanEmail.includes('@')) return { ok: false, error: 'Enter a valid email address.' };
-  if (!cleanPw) return { ok: false, error: 'Enter your password.' };
-  if (!isSupabaseConfigured()) return { ok: false, error: 'Supabase is not configured yet. Add your URL & anon key in supabase_config.js, or tap Play Offline / Guest.' };
+  if (!EMAIL_RE.test(cleanEmail)) return { ok: false, error: 'Enter a valid email address.' };
+  if (!cleanPw || cleanPw.length > 128) return { ok: false, error: 'Enter your password.' };
+  if (!isSupabaseConfigured()) return { ok: false, error: formatConfigError() };
 
   const res = await sbFetch('/auth/v1/token?grant_type=password', {
     method: 'POST',
@@ -251,22 +340,32 @@ export async function cloudSignIn(email, password) {
     body: { email: cleanEmail, password: cleanPw },
   });
   if (!res.ok || !res.data?.access_token) return { ok: false, error: res.error || 'Invalid email or password.' };
-  const expiresAt = res.data.expires_at || Math.floor(Date.now() / 1000) + (res.data.expires_in || 3600);
-  saveSession({ ...res.data, expires_at: expiresAt });
+  const saved = minimalSession(res.data);
+  if (!saved) return { ok: false, error: 'Invalid session returned by Supabase.' };
+  // Clear previous user's dirty queue so User B never overwrites User A's cloud save!
+  if (_session?.user?.id !== saved.user.id) {
+    setDirty(false);
+    _lastSyncAt = null;
+  }
+  saveSession(saved);
   markAuthGateDone('signed_in');
   _status = 'synced';
   _lastError = '';
   emitStatus();
-  return { ok: true, session: _session, user: res.data.user };
+  return { ok: true, session: _session, user: _session.user };
 }
 
 export async function cloudSignOut() {
   if (_syncTimer) { clearTimeout(_syncTimer); _syncTimer = null; }
+  _rerunRequested = false;
   if (_session?.access_token && isSupabaseConfigured()) {
     await sbFetch('/auth/v1/logout', { method: 'POST' }).catch(() => {});
   }
   saveSession(null);
   setDirty(false);
+  _lastSyncAt = null;
+  const store = getStore();
+  try { store?.removeItem(LAST_SYNC_KEY); } catch { /* ignore */ }
   _status = isSupabaseConfigured() ? 'signed_out' : 'unconfigured';
   _lastError = '';
   emitStatus();
@@ -275,7 +374,8 @@ export async function cloudSignOut() {
 
 export async function cloudResetPassword(email) {
   const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!cleanEmail.includes('@')) return { ok: false, error: 'Enter your account email first.' };
+  if (!EMAIL_RE.test(cleanEmail)) return { ok: false, error: 'Enter a valid account email first.' };
+  if (!isSupabaseConfigured()) return { ok: false, error: formatConfigError() };
   const res = await sbFetch('/auth/v1/recover', {
     method: 'POST',
     useAuth: false,
@@ -291,6 +391,23 @@ function readJsonLocal(store, key, fallback) {
   } catch { return fallback; }
 }
 
+/** Deduplicate battle reports by `id`, sort newest-first, cap at 60. */
+export function mergeBattleReports(primary = [], secondary = []) {
+  const byId = new Map();
+  for (const src of [secondary, primary]) {
+    if (!Array.isArray(src)) continue;
+    for (const r of src) {
+      if (!r || typeof r !== 'object') continue;
+      const id = String(r.id || '').trim();
+      if (!id) continue;
+      byId.set(id, { ...r, id });
+    }
+  }
+  return Array.from(byId.values())
+    .sort((a, b) => Date.parse(toSafeIso(b.savedAt, '1970-01-01T00:00:00.000Z')) - Date.parse(toSafeIso(a.savedAt, '1970-01-01T00:00:00.000Z')))
+    .slice(0, 60);
+}
+
 /** Collect EVERY single persistent local game record for full cross-device backup! */
 export function buildFullLocalSnapshot(extra = {}, customStorage = null) {
   const store = getStore(customStorage);
@@ -304,26 +421,28 @@ export function buildFullLocalSnapshot(extra = {}, customStorage = null) {
   const meta = extra.meta || readJsonLocal(store, 'fateforge_meta_v2', {});
   const account = extra.account || null;
   const accountSnapshot = account ? {
-    username: account.username,
-    avatar: account.avatar,
-    frameColor: account.frameColor,
-    titleBadge: account.titleBadge,
-    bio: account.bio,
-    level: account.level,
-    xp: account.xp,
-    embers: account.embers,
-    bankedGems: account.bankedGems || 0,
-    bankedCoins: account.bankedCoins || 0,
-    ownedItems: Array.isArray(account.ownedItems) ? account.ownedItems : [],
-    equippedTheme: account.equippedTheme || 'theme_plum',
-    equippedSword: account.equippedSword || 'sword_iron',
-    activeCustomHeroId: account.activeCustomHeroId || null,
-    starterHeroId: account.starterHeroId || null,
-    purchaseHistory: Array.isArray(account.purchaseHistory) ? account.purchaseHistory : [],
+    username: sanitizeUsername(account.username),
+    avatar: String(account.avatar || 'vanguard').slice(0, 40),
+    frameColor: Math.max(1, Math.min(6, Math.floor(Number(account.frameColor) || 1))),
+    titleBadge: String(account.titleBadge || 'Forge Knight').slice(0, 32),
+    bio: String(account.bio || 'Forge Challenger').replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80),
+    level: Math.max(1, Math.floor(Number(account.level) || 1)),
+    xp: Math.max(0, Math.floor(Number(account.xp) || 0)),
+    embers: Math.max(0, Math.floor(Number(account.embers) || 0)),
+    bankedGems: Math.max(0, Math.floor(Number(account.bankedGems) || 0)),
+    bankedCoins: Math.max(0, Math.floor(Number(account.bankedCoins) || 0)),
+    ownedItems: Array.isArray(account.ownedItems) ? account.ownedItems.filter((x) => typeof x === 'string') : [],
+    equippedTheme: String(account.equippedTheme || 'theme_plum').slice(0, 40),
+    equippedSword: String(account.equippedSword || 'sword_iron').slice(0, 40),
+    activeCustomHeroId: account.activeCustomHeroId ? String(account.activeCustomHeroId).slice(0, 64) : null,
+    starterHeroId: account.starterHeroId ? String(account.starterHeroId).slice(0, 64) : null,
+    purchaseHistory: Array.isArray(account.purchaseHistory) ? account.purchaseHistory.slice(0, 100) : [],
     stats: account.stats || { runs: 0, wins: 0, bestWave: 0 },
     prefs: account.prefs || {},
   } : {};
-  const customHeroes = extra.customHeroes || readJsonLocal(store, 'fateforge_custom_heroes_v1', []);
+  const customHeroes = Array.isArray(extra.customHeroes)
+    ? extra.customHeroes
+    : readJsonLocal(store, 'fateforge_custom_heroes_v1', []);
   const audioPrefs = extra.audioPrefs || readJsonLocal(store, 'fateforge_audio_prefs_v1', {});
   const bugReports = readJsonLocal(store, 'fateforge_bug_reports_v1', []);
   const battleReports = Array.isArray(extra.battleReports)
@@ -333,13 +452,13 @@ export function buildFullLocalSnapshot(extra = {}, customStorage = null) {
   return {
     schemaVersion: 2,
     clientUpdatedAt: new Date().toISOString(),
-    meta,
+    meta: (meta && typeof meta === 'object' && !Array.isArray(meta)) ? meta : {},
     accountSnapshot,
-    customHeroes,
+    customHeroes: Array.isArray(customHeroes) ? customHeroes.slice(0, 12) : [],
     saveSlots,
-    audioPrefs,
-    bugReports,
-    battleReports,
+    audioPrefs: (audioPrefs && typeof audioPrefs === 'object') ? audioPrefs : {},
+    bugReports: Array.isArray(bugReports) ? bugReports.slice(0, 20) : [],
+    battleReports: Array.isArray(battleReports) ? battleReports.slice(0, 60) : [],
   };
 }
 
@@ -348,7 +467,7 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
   if (!isSupabaseConfigured()) {
     _status = 'unconfigured';
     if (!silent) emitStatus();
-    return { ok: false, error: 'Supabase not configured.' };
+    return { ok: false, error: formatConfigError() };
   }
   if (!isCloudSignedIn()) {
     setDirty(true);
@@ -357,89 +476,87 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
     return { ok: false, error: 'Not signed in.' };
   }
   if (_inFlight) {
-    setDirty(true);
-    return { ok: false, error: 'Sync already in progress.' };
+    _rerunRequested = true;
+    setDirty(true, null, _session.user.id);
+    return { ok: true, queued: true };
   }
   _inFlight = true;
+  _rerunRequested = false;
   _status = 'syncing';
   _lastError = '';
   emitStatus();
 
+  const uid = _session.user.id;
   try {
-    const valid = await ensureValidToken();
-    if (!valid) {
-      setDirty(true);
-      _status = 'error';
-      _lastError = 'Session expired. Please sign in again.';
-      emitStatus();
-      return { ok: false, error: _lastError };
-    }
-    const uid = _session.user.id;
     const acc = snapshot.accountSnapshot || {};
     const nowIso = new Date().toISOString();
 
-    const profRes = await sbFetch('/rest/v1/profiles?on_conflict=id', {
+    const profRes = await sbAuthFetch('/rest/v1/profiles?on_conflict=id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: {
         id: uid,
         email: _session.user.email || null,
-        username: acc.username || 'Forgemaster',
-        avatar: acc.avatar || 'vanguard',
-        frame_color: acc.frameColor || 1,
-        title_badge: acc.titleBadge || 'Forge Knight',
-        bio: acc.bio || 'Forge Challenger',
-        level: acc.level || 1,
-        xp: acc.xp || 0,
-        embers: acc.embers ?? 120,
-        banked_gems: acc.bankedGems || 0,
-        banked_coins: acc.bankedCoins || 0,
-        equipped_theme: acc.equippedTheme || 'theme_plum',
-        equipped_sword: acc.equippedSword || 'sword_iron',
-        active_custom_hero_id: acc.activeCustomHeroId || null,
-        starter_hero_id: acc.starterHeroId || null,
+        username: sanitizeUsername(acc.username),
+        avatar: String(acc.avatar || 'vanguard').slice(0, 40),
+        frame_color: Math.max(1, Math.min(6, Math.floor(Number(acc.frameColor) || 1))),
+        title_badge: String(acc.titleBadge || 'Forge Knight').slice(0, 32),
+        bio: String(acc.bio || 'Forge Challenger').slice(0, 80),
+        level: Math.max(1, Math.floor(Number(acc.level) || 1)),
+        xp: Math.max(0, Math.floor(Number(acc.xp) || 0)),
+        embers: Math.max(0, Math.floor(Number(acc.embers ?? 120) || 0)),
+        banked_gems: Math.max(0, Math.floor(Number(acc.bankedGems) || 0)),
+        banked_coins: Math.max(0, Math.floor(Number(acc.bankedCoins) || 0)),
+        equipped_theme: String(acc.equippedTheme || 'theme_plum').slice(0, 40),
+        equipped_sword: String(acc.equippedSword || 'sword_iron').slice(0, 40),
+        active_custom_hero_id: acc.activeCustomHeroId ? String(acc.activeCustomHeroId).slice(0, 64) : null,
+        starter_hero_id: acc.starterHeroId ? String(acc.starterHeroId).slice(0, 64) : null,
       },
     });
     if (!profRes.ok) throw new Error(profRes.error);
 
-    const stateRes = await sbFetch('/rest/v1/player_game_state?on_conflict=user_id', {
+    const stateRes = await sbAuthFetch('/rest/v1/player_game_state?on_conflict=user_id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: {
         user_id: uid,
         schema_version: snapshot.schemaVersion || 2,
-        client_updated_at: snapshot.clientUpdatedAt || nowIso,
+        client_updated_at: toSafeIso(snapshot.clientUpdatedAt, nowIso),
         meta: snapshot.meta || {},
         account_snapshot: acc,
-        custom_heroes: Array.isArray(snapshot.customHeroes) ? snapshot.customHeroes : [],
+        custom_heroes: Array.isArray(snapshot.customHeroes) ? snapshot.customHeroes.slice(0, 12) : [],
         save_slots: snapshot.saveSlots || {},
         audio_prefs: snapshot.audioPrefs || {},
-        bug_reports: Array.isArray(snapshot.bugReports) ? snapshot.bugReports : [],
+        bug_reports: Array.isArray(snapshot.bugReports) ? snapshot.bugReports.slice(0, 20) : [],
       },
     });
     if (!stateRes.ok) throw new Error(stateRes.error);
 
     const reports = Array.isArray(snapshot.battleReports) ? snapshot.battleReports.slice(0, 60) : [];
     if (reports.length) {
-      const rows = reports.map((r) => ({
-        id: String(r.id || `br_${Date.now()}_${Math.floor(Math.random() * 9999)}`),
-        user_id: uid,
-        wave: Number(r.wave) || 1,
-        wave_name: r.waveName || '',
-        arena_id: r.arenaId || r.biomeId || r.biome || '',
-        mode: r.mode || 'campaign',
-        commander_id: r.commanderId || '',
-        outcome: r.outcome || 'loss',
-        grade: r.grade || 'B',
-        total_dmg: Number(r.totalDmg) || 0,
-        total_heal: Number(r.totalHeal) || 0,
-        squad_count: Number(r.squadCount) || 0,
-        mvp_name: r.mvpName || '',
-        duration: Number(r.duration) || 0,
-        payload: r,
-        fought_at: r.savedAt ? new Date(r.savedAt).toISOString() : nowIso,
-      }));
-      const repRes = await sbFetch('/rest/v1/battle_reports?on_conflict=user_id,id', {
+      const rows = reports.map((r) => {
+        const rawOut = String(r.outcome || 'loss').toLowerCase();
+        const safeOut = ['win', 'loss', 'lose', 'defeat'].includes(rawOut) ? rawOut : 'loss';
+        return {
+          id: String(r.id || `br_${Date.now()}_${Math.floor(Math.random() * 9999)}`).slice(0, 80),
+          user_id: uid,
+          wave: Math.max(1, Math.floor(Number(r.wave) || 1)),
+          wave_name: String(r.waveName || '').slice(0, 80),
+          arena_id: String(r.arenaId || r.biomeId || r.biome || '').slice(0, 48),
+          mode: String(r.mode || 'campaign').slice(0, 32),
+          commander_id: String(r.commanderId || '').slice(0, 48),
+          outcome: safeOut,
+          grade: String(r.grade || 'B').slice(0, 4),
+          total_dmg: Math.max(0, Math.floor(Number(r.totalDmg) || 0)),
+          total_heal: Math.max(0, Math.floor(Number(r.totalHeal) || 0)),
+          squad_count: Math.max(0, Math.min(64, Math.floor(Number(r.squadCount) || 0))),
+          mvp_name: String(r.mvpName || '').slice(0, 48),
+          duration: Math.max(0, Math.min(86400, Number(r.duration) || 0)),
+          payload: r,
+          fought_at: toSafeIso(r.savedAt, nowIso),
+        };
+      });
+      const repRes = await sbAuthFetch('/rest/v1/battle_reports?on_conflict=user_id,id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: rows,
@@ -447,37 +564,44 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
       if (!repRes.ok) throw new Error(repRes.error);
     }
 
-    setDirty(false);
-    recordLastSync(nowIso);
+    setDirty(false, null, uid);
+    recordLastSync(nowIso, uid);
     _status = 'synced';
     _lastError = '';
     emitStatus();
     return { ok: true, syncedAt: nowIso };
   } catch (err) {
-    setDirty(true);
+    setDirty(true, null, uid);
     _status = 'error';
     _lastError = String(err?.message || err || 'Sync failed.');
     emitStatus();
     return { ok: false, error: _lastError };
   } finally {
     _inFlight = false;
+    if (_rerunRequested && isCloudSignedIn() && _snapshotProvider) {
+      _rerunRequested = false;
+      setTimeout(() => {
+        try { pushFullSnapshot(_snapshotProvider(), { silent: true }).catch(() => {}); } catch { /* ignore */ }
+      }, 250);
+    }
   }
 }
 
-/** Pull full cloud snapshot + profile + battle reports from Supabase. */
+/** Pull full cloud snapshot + profile + battle reports from Supabase (checks ALL 3 endpoints!). */
 export async function pullFullSnapshot() {
-  if (!isSupabaseConfigured()) return { ok: false, error: 'Supabase not configured.' };
+  if (!isSupabaseConfigured()) return { ok: false, error: formatConfigError() };
   if (!isCloudSignedIn()) return { ok: false, error: 'Not signed in.' };
-  const valid = await ensureValidToken();
-  if (!valid) return { ok: false, error: 'Session expired. Please sign in again.' };
 
   const uid = encodeURIComponent(_session.user.id);
   const [profRes, stateRes, repRes] = await Promise.all([
-    sbFetch(`/rest/v1/profiles?id=eq.${uid}&select=*&limit=1`),
-    sbFetch(`/rest/v1/player_game_state?user_id=eq.${uid}&select=*&limit=1`),
-    sbFetch(`/rest/v1/battle_reports?user_id=eq.${uid}&select=*&order=fought_at.desc&limit=60`),
+    sbAuthFetch(`/rest/v1/profiles?id=eq.${uid}&select=*&limit=1`),
+    sbAuthFetch(`/rest/v1/player_game_state?user_id=eq.${uid}&select=*&limit=1`),
+    sbAuthFetch(`/rest/v1/battle_reports?user_id=eq.${uid}&select=*&order=fought_at.desc&limit=60`),
   ]);
   if (!stateRes.ok) return { ok: false, error: stateRes.error };
+  if (!profRes.ok) return { ok: false, error: `Profile fetch failed: ${profRes.error}` };
+  if (!repRes.ok) return { ok: false, error: `Battle reports fetch failed: ${repRes.error}` };
+
   const profile = Array.isArray(profRes.data) ? profRes.data[0] || null : null;
   const row = Array.isArray(stateRes.data) ? stateRes.data[0] || null : null;
   const reportRows = Array.isArray(repRes.data) ? repRes.data : [];
@@ -503,7 +627,7 @@ export async function pullFullSnapshot() {
       saveSlots: row?.save_slots || {},
       audioPrefs: row?.audio_prefs || {},
       bugReports: Array.isArray(row?.bug_reports) ? row.bug_reports : [],
-      battleReports: reportRows.map((r) => r.payload && typeof r.payload === 'object' ? r.payload : {
+      battleReports: reportRows.map((r) => (r.payload && typeof r.payload === 'object' && r.payload.id) ? r.payload : {
         id: r.id, wave: r.wave, waveName: r.wave_name, arenaId: r.arena_id, mode: r.mode,
         commanderId: r.commander_id, outcome: r.outcome, grade: r.grade, totalDmg: r.total_dmg,
         totalHeal: r.total_heal, squadCount: r.squad_count, mvpName: r.mvp_name,
@@ -513,47 +637,68 @@ export async function pullFullSnapshot() {
   };
 }
 
-/** Restore a pulled snapshot into browser localStorage (slots, heroes, audio, bug reports, battle reports). */
+/** Restore a pulled snapshot into browser localStorage with deduped report merge & type guards. */
 export function writeRestoredRawStorage(snapshot, customStorage = null) {
   const store = getStore(customStorage);
   if (!store || !snapshot) return;
   try {
-    if (snapshot.meta && Object.keys(snapshot.meta).length) {
+    if (snapshot.meta && typeof snapshot.meta === 'object' && !Array.isArray(snapshot.meta) && Object.keys(snapshot.meta).length) {
       store.setItem('fateforge_meta_v2', JSON.stringify(snapshot.meta));
     }
     if (Array.isArray(snapshot.customHeroes)) {
-      store.setItem('fateforge_custom_heroes_v1', JSON.stringify(snapshot.customHeroes));
+      store.setItem('fateforge_custom_heroes_v1', JSON.stringify(snapshot.customHeroes.slice(0, 12)));
     }
-    if (snapshot.audioPrefs && Object.keys(snapshot.audioPrefs).length) {
+    if (snapshot.audioPrefs && typeof snapshot.audioPrefs === 'object' && Object.keys(snapshot.audioPrefs).length) {
       store.setItem('fateforge_audio_prefs_v1', JSON.stringify(snapshot.audioPrefs));
     }
     if (Array.isArray(snapshot.bugReports)) {
-      store.setItem('fateforge_bug_reports_v1', JSON.stringify(snapshot.bugReports));
+      store.setItem('fateforge_bug_reports_v1', JSON.stringify(snapshot.bugReports.slice(0, 20)));
     }
-    if (Array.isArray(snapshot.battleReports)) {
-      store.setItem('fateforge_battle_reports_v1', JSON.stringify(snapshot.battleReports.slice(0, 60)));
+    if (Array.isArray(snapshot.battleReports) && snapshot.battleReports.length) {
+      const existing = readJsonLocal(store, 'fateforge_battle_reports_v1', []);
+      const merged = mergeBattleReports(snapshot.battleReports, existing);
+      store.setItem('fateforge_battle_reports_v1', JSON.stringify(merged));
     }
     const ss = snapshot.saveSlots || {};
-    if (ss.active) store.setItem('fateforge_save_v2', JSON.stringify(ss.active));
-    if (ss.slot1) store.setItem('fateforge_slot_1_v2', JSON.stringify(ss.slot1));
-    if (ss.slot2) store.setItem('fateforge_slot_2_v2', JSON.stringify(ss.slot2));
-    if (ss.slot3) store.setItem('fateforge_slot_3_v2', JSON.stringify(ss.slot3));
+    if (ss.active && typeof ss.active === 'object') store.setItem('fateforge_save_v2', JSON.stringify(ss.active));
+    if (ss.slot1 && typeof ss.slot1 === 'object') store.setItem('fateforge_slot_1_v2', JSON.stringify(ss.slot1));
+    if (ss.slot2 && typeof ss.slot2 === 'object') store.setItem('fateforge_slot_2_v2', JSON.stringify(ss.slot2));
+    if (ss.slot3 && typeof ss.slot3 === 'object') store.setItem('fateforge_slot_3_v2', JSON.stringify(ss.slot3));
   } catch { /* ignore quota errors */ }
 }
 
 /** Debounced background auto-sync triggered after saves, purchases, unlocks & battles. */
-export function scheduleCloudSync(getSnapshotFn) {
+export function scheduleCloudSync(getSnapshotFn = null) {
   if (!isSupabaseConfigured() || !isCloudSignedIn()) return;
-  setDirty(true);
+  setDirty(true, null, _session.user.id);
   _status = 'pending';
   if (_syncTimer) clearTimeout(_syncTimer);
   _syncTimer = setTimeout(() => {
     _syncTimer = null;
     try {
-      const snap = typeof getSnapshotFn === 'function' ? getSnapshotFn() : buildFullLocalSnapshot();
+      const provider = typeof getSnapshotFn === 'function' ? getSnapshotFn : _snapshotProvider;
+      const snap = provider ? provider() : buildFullLocalSnapshot();
       pushFullSnapshot(snap, { silent: true }).catch(() => {});
     } catch { /* ignore */ }
   }, SUPABASE_CONFIG.syncDebounceMs);
 }
 
+/** Retry queued dirty sync automatically on reconnect or app startup. */
+export function retryPendingSync() {
+  if (!isSupabaseConfigured() || !isCloudSignedIn() || !isDirty()) return false;
+  scheduleCloudSync(_snapshotProvider);
+  return true;
+}
+
 loadPersisted();
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('online', () => { retryPendingSync(); });
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && isCloudSignedIn() && isDirty() && _snapshotProvider) {
+        try { pushFullSnapshot(_snapshotProvider(), { silent: true }).catch(() => {}); } catch { /* ignore */ }
+      }
+    });
+  }
+}

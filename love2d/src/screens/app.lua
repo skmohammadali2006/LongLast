@@ -169,12 +169,29 @@ local function apply_cloud_snapshot(snap)
     for k, v in pairs(snap.meta) do ctx.meta[k] = v end
     save.save_meta(ctx.meta)
   end
-  if type(snap.accountSnapshot) == "table" and next(snap.accountSnapshot) ~= nil then
+  local a = type(snap.accountSnapshot) == "table" and snap.accountSnapshot or {}
+  local p = type(snap.profile) == "table" and snap.profile or {}
+  if next(a) ~= nil or next(p) ~= nil then
     local acc = ctx.account or accounts.get_active()
-    for k, v in pairs(snap.accountSnapshot) do acc[k] = v end
+    for k, v in pairs(a) do acc[k] = v end
+    if not a.username and p.username then acc.username = p.username end
+    if not a.avatar and p.avatar then acc.avatar = p.avatar end
+    if not a.frameColor and p.frame_color then acc.frameColor = p.frame_color end
+    if not a.titleBadge and p.title_badge then acc.titleBadge = p.title_badge end
+    if not a.bio and p.bio then acc.bio = p.bio end
+    if not a.level and p.level then acc.level = p.level end
+    if not a.xp and p.xp then acc.xp = p.xp end
+    -- Trust cloud Embers verbatim so spent Embers are NEVER resurrected!
+    local ce = a.embers
+    if ce == nil then ce = p.embers end
+    if ce ~= nil then
+      acc.embers = math.max(0, math.floor(tonumber(ce) or 0))
+      ctx.meta.embers = acc.embers
+    end
+    if a.equippedTheme or p.equipped_theme then acc.equippedTheme = a.equippedTheme or p.equipped_theme end
+    if a.equippedSword or p.equipped_sword then acc.equippedSword = a.equippedSword or p.equipped_sword end
     accounts.save(acc)
     ctx.account = acc
-    ctx.meta.embers = math.max(tonumber(ctx.meta.embers) or 0, tonumber(acc.embers) or 0)
     ctx.meta.equippedSword = store_cat.get_sword(acc.equippedSword)
     P.apply_theme(store_cat.get_theme(acc.equippedTheme))
     save.save_meta(ctx.meta)
@@ -184,15 +201,24 @@ local function apply_cloud_snapshot(snap)
       local sd = snap.saveSlots["slot" .. s]
       if type(sd) == "table" and sd.run then save.save_run(s, sd.run) end
     end
+    if type(snap.saveSlots.active) == "table" and snap.saveSlots.active.run then
+      save.save_run(snap.saveSlots.active.run.saveSlot or 1, snap.saveSlots.active.run)
+    end
   end
   if type(snap.customHeroes) == "table" and #snap.customHeroes > 0 then
     custom_heroes.replace_all(snap.customHeroes)
   end
-  if type(snap.battleReports) == "table" then
-    for i = #snap.battleReports, 1, -1 do
-      local r = snap.battleReports[i]
-      if type(r) == "table" then save.save_battle_report(r) end
-    end
+  if type(snap.bugReports) == "table" then
+    accounts.replace_bugs(snap.bugReports)
+  end
+  if type(snap.audioPrefs) == "table" and next(snap.audioPrefs) ~= nil then
+    if type(snap.audioPrefs.masterVol) == "number" then audio.set_master(snap.audioPrefs.masterVol); ctx.meta.settings.masterVol = snap.audioPrefs.masterVol end
+    if type(snap.audioPrefs.sfxEnabled) == "boolean" then ctx.meta.settings.sfxEnabled = snap.audioPrefs.sfxEnabled end
+    if type(snap.audioPrefs.musicEnabled) == "boolean" then ctx.meta.settings.musicEnabled = snap.audioPrefs.musicEnabled end
+    save.save_meta(ctx.meta)
+  end
+  if type(snap.battleReports) == "table" and #snap.battleReports > 0 then
+    save.merge_battle_reports(snap.battleReports)
   end
 end
 
@@ -1381,7 +1407,7 @@ local function draw_modal(fx, fy, fw, fh)
           end
           save.save_run(ctx.state.saveSlot, ctx.state)
         end
-        save.save_meta(ctx.meta); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
+        save.save_meta(ctx.meta); supabase.schedule_sync(build_cloud_snapshot); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
       end,
     })
 
@@ -1973,6 +1999,7 @@ local function draw_modal(fx, fy, fw, fh)
           end
           save.save_meta(ctx.meta)
           if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
+          supabase.schedule_sync(build_cloud_snapshot)
           audio.play("evolve"); notify(res == "bought" and ("Unlocked " .. it.name .. "!") or ("Equipped " .. it.name))
         else notify(res) end
       end })
@@ -2373,8 +2400,9 @@ function M.draw(mx, my, fx, fy, fw, fh)
     ui_w.button(ctx.ui, "au_tup", cx + 220, cy + 64, 188, 28, "Create Account", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
     local yy = cy + 102
     if not sb_cfg.is_configured() then
-      love.graphics.setColor(0.45, 0.82, 1.0)
-      love.graphics.printf("Setup needed: add URL & anon key in supabase_config.lua", cx + 20, yy, cw - 40, "center")
+      local iss = sb_cfg.get_config_issue()
+      love.graphics.setColor(iss == "secret_key_blocked" and P.crimson or { 0.45, 0.82, 1.0 })
+      love.graphics.printf(iss == "secret_key_blocked" and "SECURITY BLOCK: Do NOT use service_role / sb_secret_ key!" or "Setup needed: add URL & anon key in supabase_config.lua", cx + 20, yy, cw - 40, "center")
       yy = yy + 22
     elseif not supabase.has_tls() then
       love.graphics.setColor(0.98, 0.82, 0.42)
@@ -2398,33 +2426,54 @@ function M.draw(mx, my, fx, fy, fw, fh)
     local mask = string.rep("*", #(ctx.inputs.cloudPass or ""))
     ui_w.button(ctx.ui, "au_pass", cx + 106, yy, 300, 28, mask .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
     yy = yy + 44
-    ui_w.button(ctx.ui, "au_sub", cx + 22, yy, cw - 44, 38, is_up and "CREATE ACCOUNT & SYNC" or "SIGN IN & RESTORE", { style = "gold", onClick = function()
+    local busy = supabase.is_busy()
+    ui_w.button(ctx.ui, "au_sub", cx + 22, yy, cw - 44, 38, busy and "PLEASE WAIT..." or (is_up and "CREATE ACCOUNT & SYNC" or "SIGN IN & RESTORE"), { style = "gold", onClick = function()
+      if supabase.is_busy() then return end
       set_text_focus(nil)
       ctx.cloudMsg = is_up and "Creating account..." or "Signing in..."; ctx.cloudMsgOk = true
-      local fn = is_up and supabase.sign_up or supabase.sign_in
       if is_up then
-        fn(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, ctx.inputs.cloudUser, function(r)
+        supabase.sign_up(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, ctx.inputs.cloudUser, function(r)
           if not r.ok then ctx.cloudMsg = r.error or "Sign up failed."; ctx.cloudMsgOk = false; return end
           if r.needsConfirmation then ctx.cloudMsg = r.message; ctx.cloudMsgOk = true; ctx.cloudGateTab = "signin"; return end
           supabase.push_snapshot(build_cloud_snapshot(), nil)
           notify("Cloud account ready!"); ctx.screen = "menu"; audio.play("evolve")
         end)
       else
-        fn(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, function(r)
+        supabase.sign_in(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, function(r)
           if not r.ok then ctx.cloudMsg = r.error or "Sign in failed."; ctx.cloudMsgOk = false; return end
           supabase.pull_snapshot(function(pr)
-            if pr.ok and pr.exists then apply_cloud_snapshot(pr.snapshot); notify("Cloud progress restored!")
+            if not pr.ok then
+              ctx.cloudMsg = "Signed in, cloud fetch failed: " .. (pr.error or "offline")
+              ctx.cloudMsgOk = false
+              return
+            end
+            if pr.exists then apply_cloud_snapshot(pr.snapshot); notify("Cloud progress restored!")
             else supabase.push_snapshot(build_cloud_snapshot(), nil); notify("Signed in & synced!") end
             ctx.screen = "menu"; audio.play("evolve")
           end)
         end)
       end
     end })
-    ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 46, cw - 44, 32, "Play Offline / Guest  (Sync Later)", { style = "parch", onClick = function()
-      set_text_focus(nil)
-      supabase.mark_auth_gate_done("guest")
-      ctx.screen = "menu"; audio.play("click")
-    end })
+    if is_up then
+      ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 46, cw - 44, 32, "Play Offline / Guest  (Sync Later)", { style = "parch", onClick = function()
+        set_text_focus(nil)
+        supabase.mark_auth_gate_done("guest")
+        ctx.screen = "menu"; audio.play("click")
+      end })
+    else
+      ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 46, cw - 154, 32, "Play Offline / Guest", { style = "parch", onClick = function()
+        set_text_focus(nil)
+        supabase.mark_auth_gate_done("guest")
+        ctx.screen = "menu"; audio.play("click")
+      end })
+      ui_w.button(ctx.ui, "au_rst", cx + cw - 124, cy + ch - 46, 102, 32, "Reset PW", { style = "sky", onClick = function()
+        if supabase.is_busy() then return end
+        supabase.reset_password(ctx.inputs.cloudEmail, function(r)
+          ctx.cloudMsg = r.ok and "Reset email sent!" or (r.error or "Reset failed")
+          ctx.cloudMsgOk = r.ok
+        end)
+      end })
+    end
     return
   end
 

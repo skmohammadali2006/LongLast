@@ -333,6 +333,16 @@ function M.load_bugs()
   return mem_bugs
 end
 
+function M.replace_bugs(list)
+  if type(list) ~= "table" then return end
+  local clean = {}
+  for i = 1, math.min(20, #list) do
+    if type(list[i]) == "table" then clean[#clean + 1] = list[i] end
+  end
+  mem_bugs = clean
+  if has_fs() then love.filesystem.write(REP_FILE, json.encode(mem_bugs)) end
+end
+
 function M.bug_report_count()
   return #M.load_bugs()
 end

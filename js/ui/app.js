@@ -41,7 +41,8 @@ import {
 import { audio } from '../core/audio.js';
 import {
   isAuthGateDone, markAuthGateDone, isCloudSignedIn, getSyncStatus, onSyncStatusChange,
-  cloudSignUp, cloudSignIn, cloudSignOut, cloudResetPassword,
+  cloudSignUp, cloudSignIn, cloudSignOut, cloudResetPassword, formatConfigError,
+  registerSnapshotProvider, retryPendingSync,
   buildFullLocalSnapshot, pushFullSnapshot, pullFullSnapshot, writeRestoredRawStorage, scheduleCloudSync,
 } from '../core/supabase_sync.js';
 import { CURRENT_VERSION, checkForUpdate } from '../core/updater.js';
@@ -265,6 +266,7 @@ function recordDiscovery(kind, id) {
 }
 function getRng() { return RngService.restore(state.rngSnap); }
 function syncRng(rng) { state.rngSnap = rng.snapshot(); }
+let _restoringCloud = false;
 function getCloudSnapshot() {
   return buildFullLocalSnapshot({
     meta,
@@ -277,41 +279,55 @@ function getCloudSnapshot() {
 
 function applyCloudSnapshot(snap) {
   if (!snap) return false;
-  writeRestoredRawStorage(snap);
-  meta = loadMeta();
-  const a = snap.accountSnapshot || {};
-  const p = snap.profile || {};
-  if (Object.keys(a).length || Object.keys(p).length) {
-    account.username = a.username || p.username || account.username;
-    account.avatar = a.avatar || p.avatar || account.avatar;
-    account.frameColor = a.frameColor || p.frame_color || account.frameColor;
-    account.titleBadge = a.titleBadge || p.title_badge || account.titleBadge;
-    account.bio = a.bio || p.bio || account.bio;
-    account.level = Math.max(1, Number(a.level ?? p.level ?? account.level) || 1);
-    account.xp = Math.max(0, Number(a.xp ?? p.xp ?? account.xp) || 0);
-    account.embers = Math.max(0, Number(a.embers ?? p.embers ?? meta.embers ?? account.embers) || 0);
-    account.bankedGems = Math.max(0, Number(a.bankedGems ?? p.banked_gems ?? 0) || 0);
-    account.bankedCoins = Math.max(0, Number(a.bankedCoins ?? p.banked_coins ?? 0) || 0);
-    if (Array.isArray(a.ownedItems)) account.ownedItems = [...a.ownedItems];
-    if (a.equippedTheme || p.equipped_theme) account.equippedTheme = a.equippedTheme || p.equipped_theme;
-    if (a.equippedSword || p.equipped_sword) account.equippedSword = a.equippedSword || p.equipped_sword;
-    if (a.activeCustomHeroId !== undefined) account.activeCustomHeroId = a.activeCustomHeroId;
-    if (a.starterHeroId !== undefined) account.starterHeroId = a.starterHeroId;
-    if (Array.isArray(a.purchaseHistory)) account.purchaseHistory = [...a.purchaseHistory];
-    if (a.stats) account.stats = { ...account.stats, ...a.stats };
-    if (a.prefs) account.prefs = { ...account.prefs, ...a.prefs };
-    meta.embers = Math.max(meta.embers || 0, account.embers || 0);
-    saveMeta(meta);
-    saveAccount(account);
+  _restoringCloud = true;
+  try {
+    writeRestoredRawStorage(snap);
+    meta = loadMeta();
+    const a = snap.accountSnapshot || {};
+    const p = snap.profile || {};
+    if (Object.keys(a).length || Object.keys(p).length) {
+      account.username = a.username || p.username || account.username;
+      account.avatar = a.avatar || p.avatar || account.avatar;
+      account.frameColor = Math.max(1, Math.min(6, Number(a.frameColor ?? p.frame_color ?? account.frameColor) || 1));
+      account.titleBadge = a.titleBadge || p.title_badge || account.titleBadge;
+      account.bio = a.bio || p.bio || account.bio;
+      account.level = Math.max(1, Number(a.level ?? p.level ?? account.level) || 1);
+      account.xp = Math.max(0, Number(a.xp ?? p.xp ?? account.xp) || 0);
+      // Trust cloud balance verbatim so spent Embers are NEVER resurrected!
+      const cloudEmbers = a.embers ?? p.embers;
+      if (cloudEmbers !== undefined && cloudEmbers !== null && Number.isFinite(Number(cloudEmbers))) {
+        account.embers = Math.max(0, Math.floor(Number(cloudEmbers)));
+        meta.embers = account.embers;
+      }
+      account.bankedGems = Math.max(0, Math.floor(Number(a.bankedGems ?? p.banked_gems ?? 0) || 0));
+      account.bankedCoins = Math.max(0, Math.floor(Number(a.bankedCoins ?? p.banked_coins ?? 0) || 0));
+      if (Array.isArray(a.ownedItems)) account.ownedItems = [...a.ownedItems];
+      if (a.equippedTheme || p.equipped_theme) account.equippedTheme = a.equippedTheme || p.equipped_theme;
+      if (a.equippedSword || p.equipped_sword) account.equippedSword = a.equippedSword || p.equipped_sword;
+      if (a.activeCustomHeroId !== undefined) account.activeCustomHeroId = a.activeCustomHeroId;
+      if (a.starterHeroId !== undefined) account.starterHeroId = a.starterHeroId;
+      if (Array.isArray(a.purchaseHistory)) account.purchaseHistory = [...a.purchaseHistory];
+      if (a.stats && typeof a.stats === 'object') account.stats = { ...account.stats, ...a.stats };
+      if (a.prefs && typeof a.prefs === 'object') account.prefs = { ...account.prefs, ...a.prefs };
+      const st = getSyncStatus();
+      if (st.userId) account.cloudUserId = st.userId;
+      saveMeta(meta);
+      saveAccount(account);
+    }
+    if (snap.audioPrefs && typeof snap.audioPrefs === 'object') {
+      if (typeof snap.audioPrefs.sfxEnabled === 'boolean') audio.setSfx(snap.audioPrefs.sfxEnabled);
+      if (typeof snap.audioPrefs.musicEnabled === 'boolean') audio.setMusic(snap.audioPrefs.musicEnabled);
+      if (typeof snap.audioPrefs.volume === 'number' && Number.isFinite(snap.audioPrefs.volume)) audio.setVolume(snap.audioPrefs.volume);
+    }
+    applyAccountTheme();
+    return true;
+  } finally {
+    _restoringCloud = false;
   }
-  if (snap.audioPrefs && typeof snap.audioPrefs === 'object') {
-    if (typeof snap.audioPrefs.sfxEnabled === 'boolean') audio.setSfx(snap.audioPrefs.sfxEnabled);
-    if (typeof snap.audioPrefs.musicEnabled === 'boolean') audio.setMusic(snap.audioPrefs.musicEnabled);
-    if (typeof snap.audioPrefs.volume === 'number') audio.setVolume(snap.audioPrefs.volume);
-  }
-  applyAccountTheme();
-  return true;
 }
+
+registerSnapshotProvider(getCloudSnapshot);
+retryPendingSync();
 
 onSyncStatusChange(() => {
   if (modal?.type === 'account' && accountTab === 'hub') renderModal();
@@ -321,7 +337,7 @@ function persist() {
   if (state && screen !== 'results' && account?.prefs?.autoSave !== false) {
     saveRun({ ...state, savedScreen: screen === 'combat' ? 'prep' : screen });
   }
-  scheduleCloudSync(getCloudSnapshot);
+  if (!_restoringCloud) scheduleCloudSync(getCloudSnapshot);
 }
 function stopLoop() {
   rafGen++;
@@ -1838,7 +1854,7 @@ function render() {
     const cs = getSyncStatus();
     const isUp = authTab === 'signup';
     const noteHtml = !cs.configured
-      ? `<div class="auth-msg info">Cloud sync ready for setup: paste your Supabase URL &amp; anon key in <b>js/core/supabase_config.js</b> (see <b>supabase/README.md</b>). You can play offline right now!</div>`
+      ? `<div class="auth-msg ${cs.configIssue === 'secret_key_blocked' ? '' : 'info'}">${esc(formatConfigError())}</div>`
       : '';
     root.innerHTML = `
       <div class="auth-screen">
@@ -1903,9 +1919,14 @@ function render() {
         authTab = 'signin';
         return;
       }
-      // On sign-in: pull existing cloud progress if present; otherwise upload current local progress!
+      // On sign-in: pull existing cloud save safely! NEVER overwrite cloud if pull failed!
       const pulled = await pullFullSnapshot();
-      if (pulled.ok && pulled.exists && pulled.snapshot) {
+      if (!pulled.ok) {
+        if (btn) { btn.disabled = false; btn.textContent = isUp ? 'CREATE ACCOUNT & SYNC' : 'SIGN IN & RESTORE'; }
+        setMsg(`Signed in, but could not check cloud save: ${pulled.error}. Tap Restore later from Account Hub.`);
+        return;
+      }
+      if (pulled.exists && pulled.snapshot) {
         applyCloudSnapshot(pulled.snapshot);
         showToast('Cloud progress restored!');
       } else {
@@ -3017,7 +3038,7 @@ function renderModal() {
     const tSpd = host.querySelector('#togDefSpd');
     if (tSpd) tSpd.onclick = () => { const next = (prefs.defaultSpeed || 1) === 1 ? 2 : (prefs.defaultSpeed || 1) === 2 ? 3 : 1; updateAccountProfile(account, { prefs: { defaultSpeed: next } }); combatSpeed = next; audio.click(); renderModal(); refreshUI(); };
     host.querySelectorAll('[data-set-theme]').forEach((b) => {
-      b.onclick = () => { account.equippedTheme = b.getAttribute('data-set-theme'); saveAccount(account); applyAccountTheme(); audio.tab(); renderModal(); };
+      b.onclick = () => { account.equippedTheme = b.getAttribute('data-set-theme'); saveAccount(account); scheduleCloudSync(getCloudSnapshot); applyAccountTheme(); audio.tab(); renderModal(); };
     });
     const ol = host.querySelector('#btnOpenLegal');
     if (ol) ol.onclick = () => { audio.click(); legalTab = 'about'; modal = { type: 'legal' }; renderModal(); };
@@ -3075,7 +3096,8 @@ function renderModal() {
           const cs = getSyncStatus();
           const label = !cs.configured ? 'SETUP NEEDED' : cs.signedIn ? (cs.status || 'SYNCED').toUpperCase() : 'OFFLINE / GUEST';
           const cls = !cs.configured ? '' : cs.status === 'synced' ? 'synced' : cs.status === 'error' ? 'error' : (cs.status === 'syncing' || cs.status === 'pending') ? 'syncing' : '';
-          const lastStr = cs.lastSyncAt ? `Last sync: ${new Date(cs.lastSyncAt).toLocaleString()}` : 'Not synced yet';
+          const lastDt = cs.lastSyncAt ? new Date(cs.lastSyncAt) : null;
+          const lastStr = (lastDt && !Number.isNaN(lastDt.getTime())) ? `Last sync: ${lastDt.toLocaleString()}` : 'Not synced yet';
           return `<div class="cloud-sync-bar">
             <div style="min-width:0;flex:1;">
               <b style="color:#f6cf5e;">SUPABASE CLOUD</b> <span class="cloud-badge ${cls}">${esc(label)}</span>
@@ -3677,6 +3699,7 @@ function renderModal() {
       const liveName = host.querySelector('#hfName')?.value;
       if (typeof liveName === 'string') heroDraft.name = liveName;
       const res = saveCustomHero(heroDraft);
+      if (res?.ok) scheduleCloudSync(getCloudSnapshot);
       if (!res.ok) { showToast(res.reason); return; }
       heroDraft = { ...heroDraft, id: res.hero.id };
       // Sync live stats & HP if this custom hero is already deployed in your active squad!
@@ -3708,7 +3731,7 @@ function renderModal() {
       };
     });
     host.querySelectorAll('[data-hfdel]').forEach((b) => {
-      b.onclick = () => { deleteCustomHero(b.getAttribute('data-hfdel')); audio.click(); renderModal(); };
+      b.onclick = () => { deleteCustomHero(b.getAttribute('data-hfdel')); scheduleCloudSync(getCloudSnapshot); audio.click(); renderModal(); };
     });
     host.querySelectorAll('[data-hfdeploy]').forEach((b) => {
       b.onclick = () => {
@@ -3803,6 +3826,7 @@ function renderModal() {
         const desc = host.querySelector('#repDesc')?.value || '';
         const diag = `Wave:${ctxInfo.wave || 'Menu'} | Mode:${ctxInfo.mode} | Screen:${ctxInfo.screen}`;
         const res = saveBugReport(cat, desc, diag);
+        scheduleCloudSync(getCloudSnapshot);
         if (!res.ok) { showToast(res.reason); return; }
         audio.coin();
         showToast(`Report saved locally (#${res.count}).`);

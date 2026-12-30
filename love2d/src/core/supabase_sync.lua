@@ -1,7 +1,14 @@
--- LongLast — Async Non-Blocking Supabase Auth & Cloud Save Sync Engine (LÖVE2D)
--- Runs HTTPS calls in a background love.thread so gameplay never drops frames.
--- Automatically detects TLS availability (lua-https / ssl.https) and falls back
--- gracefully to offline local-queue mode if TLS is unavailable in stock LÖVE 11.5.
+-- LongLast — Hardened Async Supabase Auth & Full Cloud Sync Engine (LÖVE2D)
+-- Fixes:
+--   * Blocks service_role / sb_secret_ keys at runtime
+--   * Strict UUID validation before PostgREST query interpolation
+--   * Proper FIFO request queue (no clobbered/orphaned callbacks on concurrent calls!)
+--   * Automatic access token refresh (on expiry & HTTP 401 retry)
+--   * Upserts public.profiles + player_game_state + battle_reports
+--   * Server-side sign-out (/auth/v1/logout) + reset_password (/auth/v1/recover)
+--   * TLS 1.2+ preference (no SSLv3/TLS1.0 downgrade!)
+--   * Per-user dirty flag & last_sync_at isolation
+--   * Checks ALL 3 pull endpoints so errors never wipe local reports
 local json = require("src.core.json")
 local cfg = require("src.core.supabase_config")
 
@@ -9,8 +16,8 @@ local M = {}
 
 local SESSION_FILE = "longlast_supabase_session_v1.json"
 local GATE_FILE = "longlast_auth_gate_v1.json"
-local DIRTY_FILE = "longlast_sync_dirty_v1.txt"
-local LAST_SYNC_FILE = "longlast_last_sync_v1.txt"
+local DIRTY_FILE = "longlast_sync_dirty_v1.json"
+local LAST_SYNC_FILE = "longlast_last_sync_v1.json"
 
 local session = nil
 local status = cfg.is_configured() and "signed_out" or "unconfigured"
@@ -20,8 +27,12 @@ local dirty = false
 local gate_done = false
 local debounce_timer = nil
 local pending_snapshot_fn = nil
-local active_req = nil -- { kind, channel, callback }
+local active_req = nil
+local req_queue = {}
+local refreshing = false
+local refresh_waiters = {}
 local mem_store = {}
+local req_seq = 0
 
 local function has_fs()
   return type(love) == "table" and love.filesystem ~= nil
@@ -49,35 +60,89 @@ local function remove_file(name)
   end
 end
 
+function M.is_valid_uuid(id)
+  if type(id) ~= "string" then return false end
+  return id:match("^[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]%-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]%-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]%-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]%-[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$") ~= nil
+end
+
+local function sanitize_text(s, max_len, fallback)
+  local clean = tostring(s or ""):gsub("[%c]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if #clean == 0 then return fallback or "" end
+  return clean:sub(1, max_len or 48)
+end
+
+local function minimal_session(raw)
+  if type(raw) ~= "table" or type(raw.access_token) ~= "string" or raw.access_token == "" then return nil end
+  if type(raw.user) ~= "table" or not M.is_valid_uuid(raw.user.id) then return nil end
+  local now = os.time()
+  local exp = tonumber(raw.expires_at)
+  if not exp or exp <= 0 then exp = now + (tonumber(raw.expires_in) or 3600) end
+  return {
+    access_token = raw.access_token,
+    refresh_token = type(raw.refresh_token) == "string" and raw.refresh_token or "",
+    expires_at = exp,
+    user = {
+      id = raw.user.id,
+      email = type(raw.user.email) == "string" and raw.user.email or "",
+    },
+  }
+end
+
 function M.has_tls()
   if pcall(require, "https") then return true end
   if pcall(require, "ssl.https") then return true end
   return false
 end
 
+local function format_cfg_error()
+  local issue = cfg.get_config_issue()
+  if issue == "secret_key_blocked" then return "SECURITY BLOCK: Never use service_role / sb_secret_ key in client!" end
+  if issue == "invalid_url" then return "Invalid Supabase URL (must start with https://)." end
+  if issue == "invalid_key" then return "Invalid Supabase anon/publishable key." end
+  return "Supabase not configured yet. Add URL & anon key in supabase_config.lua."
+end
+
+local function set_dirty(flag, user_id)
+  dirty = flag and true or false
+  if dirty then
+    write_file(DIRTY_FILE, json.encode({ dirty = true, userId = tostring(user_id or (session and session.user and session.user.id) or ""), at = os.time() }))
+  else
+    remove_file(DIRTY_FILE)
+  end
+end
+
 local function load_persisted()
   local raw = read_file(SESSION_FILE)
-  if raw then
-    local d = json.decode(raw)
-    if type(d) == "table" and d.access_token and type(d.user) == "table" and d.user.id then
-      session = d
-    end
-  end
+  if raw then session = minimal_session(json.decode(raw)) end
   local g = read_file(GATE_FILE)
   if g then
     local dg = json.decode(g)
     if type(dg) == "table" and dg.done then gate_done = true end
   end
-  dirty = (read_file(DIRTY_FILE) == "1")
-  last_sync_at = read_file(LAST_SYNC_FILE)
+  local d_raw = read_file(DIRTY_FILE)
+  if d_raw then
+    local dd = json.decode(d_raw)
+    if type(dd) == "table" and dd.dirty then
+      if not dd.userId or dd.userId == "" or (session and dd.userId == session.user.id) then
+        dirty = true
+      end
+    end
+  end
+  local ls_raw = read_file(LAST_SYNC_FILE)
+  if ls_raw then
+    local ld = json.decode(ls_raw)
+    if type(ld) == "table" and (not ld.userId or (session and ld.userId == session.user.id)) then
+      last_sync_at = ld.at
+    end
+  end
   if not cfg.is_configured() then status = "unconfigured"
   elseif session then status = dirty and "pending" or "synced"
   else status = "signed_out" end
 end
 
 local function save_session(s)
-  session = s
-  if s then write_file(SESSION_FILE, json.encode(s))
+  session = minimal_session(s)
+  if session then write_file(SESSION_FILE, json.encode(session))
   else remove_file(SESSION_FILE) end
 end
 
@@ -85,9 +150,7 @@ function M.init()
   load_persisted()
 end
 
-function M.is_auth_gate_done()
-  return gate_done or session ~= nil
-end
+function M.is_auth_gate_done() return gate_done or session ~= nil end
 
 function M.mark_auth_gate_done(mode)
   gate_done = true
@@ -95,17 +158,21 @@ function M.mark_auth_gate_done(mode)
 end
 
 function M.is_signed_in()
-  return session ~= nil and session.access_token ~= nil and session.user ~= nil and session.user.id ~= nil
+  return session ~= nil and session.access_token ~= nil and session.user ~= nil and M.is_valid_uuid(session.user.id)
 end
 
+function M.is_busy() return active_req ~= nil or #req_queue > 0 or refreshing end
+function M.get_queue_len() return #req_queue + (active_req and 1 or 0) end
 function M.get_session() return session end
 function M.get_user() return session and session.user or nil end
 
 function M.get_status()
   return {
     configured = cfg.is_configured(),
+    configIssue = cfg.get_config_issue(),
     tlsAvailable = M.has_tls(),
     signedIn = M.is_signed_in(),
+    busy = M.is_busy(),
     email = (session and session.user and session.user.email) or "",
     userId = (session and session.user and session.user.id) or "",
     status = status,
@@ -113,11 +180,6 @@ function M.get_status()
     lastError = last_error,
     lastSyncAt = last_sync_at,
   }
-end
-
-local function set_dirty(flag)
-  dirty = flag and true or false
-  if dirty then write_file(DIRTY_FILE, "1") else remove_file(DIRTY_FILE) end
 end
 
 local THREAD_HTTP = [[
@@ -142,7 +204,7 @@ local THREAD_HTTP = [[
     return
   end
 
-  -- 2. Fallback to LuaSec (ssl.https)
+  -- 2. Fallback to LuaSec (ssl.https) enforcing TLS 1.2+
   local ok_ssl, https = pcall(require, "ssl.https")
   local ok_ltn, ltn12 = pcall(require, "ltn12")
   if ok_ssl and ok_ltn and https and https.request then
@@ -161,7 +223,8 @@ local THREAD_HTTP = [[
       headers = hdrs,
       source = src,
       sink = ltn12.sink.table(chunks),
-      protocol = "any",
+      protocol = "tlsv1_2",
+      options = "all",
       redirect = true,
     })
     local ncode = tonumber(code) or 0
@@ -177,10 +240,40 @@ local THREAD_HTTP = [[
   respond({ ok = false, no_tls = true, status = 0, error = "HTTPS module unavailable in this LÖVE build. Progress saved locally." })
 ]]
 
-local function start_request(kind, method, path, body_tbl, use_auth, extra_headers, cb)
+local function launch_next()
+  if active_req or #req_queue == 0 then return end
+  local item = table.remove(req_queue, 1)
+  if item.use_auth and session and session.access_token then
+    item.headers.Authorization = "Bearer " .. session.access_token
+  end
+  req_seq = req_seq + 1
+  local chan_name = "longlast_sb_" .. tostring(os.time()) .. "_" .. tostring(req_seq)
+  local req = {
+    url = cfg.normalize_url() .. item.path,
+    method = item.method,
+    headers = item.headers,
+    body = item.body_tbl ~= nil and json.encode(item.body_tbl) or nil,
+    timeout = cfg.timeout_seconds or 6,
+  }
+  local ok, ch = pcall(function()
+    local c = love.thread.getChannel(chan_name)
+    local t = love.thread.newThread(THREAD_HTTP)
+    t:start(json.encode(req), chan_name)
+    return c
+  end)
+  if not ok or not ch then
+    if item.callback then pcall(item.callback, { ok = false, offline = true, error = "Could not launch sync thread." }) end
+    launch_next()
+    return
+  end
+  item.channel = ch
+  active_req = item
+end
+
+local function enqueue_request(kind, method, path, body_tbl, use_auth, extra_headers, cb, allow_retry)
   if not cfg.is_configured() then
     status = "unconfigured"
-    if cb then cb({ ok = false, error = "Supabase not configured yet. Add URL & anon key in supabase_config.lua." }) end
+    if cb then cb({ ok = false, error = format_cfg_error() }) end
     return false
   end
   if type(love) ~= "table" or not love.thread then
@@ -191,57 +284,96 @@ local function start_request(kind, method, path, body_tbl, use_auth, extra_heade
     apikey = cfg.anon_key,
     ["Content-Type"] = "application/json",
   }
-  if use_auth and session and session.access_token then
-    headers.Authorization = "Bearer " .. session.access_token
-  end
   if extra_headers then
     for k, v in pairs(extra_headers) do headers[k] = v end
   end
-  local req = {
-    url = cfg.normalize_url() .. path,
-    method = method,
-    headers = headers,
-    body = body_tbl ~= nil and json.encode(body_tbl) or nil,
-    timeout = cfg.timeout_seconds or 6,
+  req_queue[#req_queue + 1] = {
+    kind = kind, method = method, path = path, body_tbl = body_tbl,
+    use_auth = use_auth and true or false, headers = headers,
+    callback = cb, allow_retry = allow_retry ~= false,
   }
-  local chan_name = "longlast_sb_" .. tostring(math.random(100000, 999999))
-  local ok, ch = pcall(function()
-    local c = love.thread.getChannel(chan_name)
-    local t = love.thread.newThread(THREAD_HTTP)
-    t:start(json.encode(req), chan_name)
-    return c
-  end)
-  if not ok or not ch then
-    if cb then cb({ ok = false, offline = true, error = "Could not launch sync thread." }) end
+  launch_next()
+  return true
+end
+
+function M.refresh_session(cb)
+  if not session or not session.refresh_token or session.refresh_token == "" then
+    if cb then cb({ ok = false, error = "No refresh token." }) end
     return false
   end
-  active_req = { kind = kind, channel = ch, callback = cb }
+  if cb then refresh_waiters[#refresh_waiters + 1] = cb end
+  if refreshing then return true end
+  refreshing = true
+  return enqueue_request("refresh", "POST", "/auth/v1/token?grant_type=refresh_token", {
+    refresh_token = session.refresh_token,
+  }, false, nil, function(res)
+    refreshing = false
+    local waiters = refresh_waiters
+    refresh_waiters = {}
+    local ok = false
+    if res.ok and res.data and res.data.access_token then
+      save_session(res.data)
+      ok = true
+    elseif res.status == 400 or res.status == 401 then
+      save_session(nil)
+      status = "signed_out"
+    end
+    for _, fn in ipairs(waiters) do
+      pcall(fn, ok and { ok = true, session = session } or { ok = false, error = res.error or "Session expired." })
+    end
+  end, false)
+end
+
+local function authed_request(kind, method, path, body_tbl, extra_headers, cb)
+  if not M.is_signed_in() then
+    if cb then cb({ ok = false, status = 401, error = "Not signed in." }) end
+    return false
+  end
+  local function dispatch(can_retry)
+    enqueue_request(kind, method, path, body_tbl, true, extra_headers, function(res)
+      if res.status == 401 and can_retry and session and session.refresh_token ~= "" then
+        M.refresh_session(function(rr)
+          if rr.ok then dispatch(false)
+          elseif cb then cb({ ok = false, status = 401, error = "Session expired. Please sign in again." }) end
+        end)
+        return
+      end
+      if cb then cb(res) end
+    end, false)
+  end
+  if session.expires_at and os.time() >= (session.expires_at - 90) then
+    return M.refresh_session(function(rr)
+      if rr.ok then dispatch(false)
+      elseif cb then cb({ ok = false, status = 401, error = "Session expired. Please sign in again." }) end
+    end)
+  end
+  dispatch(true)
   return true
 end
 
 function M.sign_up(email, password, username, cb)
   local em = tostring(email or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
   local pw = tostring(password or "")
-  local un = tostring(username or ""):gsub("^%s+", ""):gsub("%s+$", "")
-  if #un == 0 then un = em:match("^([^@]+)") or "Forgemaster" end
-  if not em:find("@") or #em < 5 then
+  local un = sanitize_text(username, 18, em:match("^([^@]+)") or "Forgemaster")
+  if not em:match("^[^%s@]+@[^%s@]+%.[^%s@]+$") then
     if cb then cb({ ok = false, error = "Enter a valid email address." }) end
     return false
   end
-  if #pw < 6 then
-    if cb then cb({ ok = false, error = "Password must be at least 6 characters." }) end
+  if #pw < 6 or #pw > 128 then
+    if cb then cb({ ok = false, error = "Password must be 6-128 characters." }) end
     return false
   end
   status = "syncing"
-  return start_request("signup", "POST", "/auth/v1/signup", {
-    email = em,
-    password = pw,
-    data = { username = un:sub(1, 18) },
+  return enqueue_request("signup", "POST", "/auth/v1/signup", {
+    email = em, password = pw, data = { username = un },
   }, false, nil, function(res)
     if res.ok and res.data and res.data.access_token then
-      save_session(res.data)
+      local saved = minimal_session(res.data)
+      if not saved then status = "error"; last_error = "Invalid session"; if cb then cb({ ok = false, error = last_error }) end; return end
+      set_dirty(false)
+      save_session(saved)
       M.mark_auth_gate_done("signed_in")
-      status = "synced"; last_error = ""
+      last_sync_at = nil; status = "synced"; last_error = ""
       if cb then cb({ ok = true, session = session, needsConfirmation = false }) end
     elseif res.ok then
       status = "signed_out"; last_error = ""
@@ -250,27 +382,32 @@ function M.sign_up(email, password, username, cb)
       status = "error"; last_error = res.error or "Sign up failed."
       if cb then cb({ ok = false, error = last_error }) end
     end
-  end)
+  end, false)
 end
 
 function M.sign_in(email, password, cb)
   local em = tostring(email or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
   local pw = tostring(password or "")
-  if not em:find("@") then
+  if not em:match("^[^%s@]+@[^%s@]+%.[^%s@]+$") then
     if cb then cb({ ok = false, error = "Enter a valid email address." }) end
     return false
   end
-  if #pw == 0 then
+  if #pw == 0 or #pw > 128 then
     if cb then cb({ ok = false, error = "Enter your password." }) end
     return false
   end
   status = "syncing"
-  return start_request("signin", "POST", "/auth/v1/token?grant_type=password", {
-    email = em,
-    password = pw,
+  return enqueue_request("signin", "POST", "/auth/v1/token?grant_type=password", {
+    email = em, password = pw,
   }, false, nil, function(res)
     if res.ok and res.data and res.data.access_token then
-      save_session(res.data)
+      local saved = minimal_session(res.data)
+      if not saved then status = "error"; last_error = "Invalid session"; if cb then cb({ ok = false, error = last_error }) end; return end
+      if not session or session.user.id ~= saved.user.id then
+        set_dirty(false)
+        last_sync_at = nil
+      end
+      save_session(saved)
       M.mark_auth_gate_done("signed_in")
       status = "synced"; last_error = ""
       if cb then cb({ ok = true, session = session }) end
@@ -278,17 +415,39 @@ function M.sign_in(email, password, cb)
       status = "error"; last_error = res.error or "Invalid email or password."
       if cb then cb({ ok = false, error = last_error }) end
     end
-  end)
+  end, false)
+end
+
+function M.reset_password(email, cb)
+  local em = tostring(email or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+  if not em:match("^[^%s@]+@[^%s@]+%.[^%s@]+$") then
+    if cb then cb({ ok = false, error = "Enter a valid email address first." }) end
+    return false
+  end
+  return enqueue_request("recover", "POST", "/auth/v1/recover", { email = em }, false, nil, function(res)
+    if cb then cb(res.ok and { ok = true } or { ok = false, error = res.error or "Reset request failed." }) end
+  end, false)
 end
 
 function M.sign_out(cb)
   debounce_timer = nil
   pending_snapshot_fn = nil
+  req_queue = {}
+  if session and session.access_token and cfg.is_configured() then
+    enqueue_request("logout", "POST", "/auth/v1/logout", {}, true, nil, nil, false)
+  end
   save_session(nil)
   set_dirty(false)
+  last_sync_at = nil
+  remove_file(LAST_SYNC_FILE)
   status = cfg.is_configured() and "signed_out" or "unconfigured"
   last_error = ""
   if cb then cb({ ok = true }) end
+end
+
+local function record_last_sync(ts, uid)
+  last_sync_at = ts
+  write_file(LAST_SYNC_FILE, json.encode({ at = ts, userId = tostring(uid or "") }))
 end
 
 function M.push_snapshot(snapshot, cb)
@@ -298,63 +457,99 @@ function M.push_snapshot(snapshot, cb)
     return false
   end
   local uid = session.user.id
-  local payload = {
+  local acc = snapshot.accountSnapshot or {}
+  local now_iso = os.date("!%Y-%m-%dT%H:%M:%SZ")
+  local prof_payload = {
+    id = uid,
+    email = session.user.email or "",
+    username = sanitize_text(acc.username, 24, "Forgemaster"),
+    avatar = sanitize_text(acc.avatar, 40, "vanguard"),
+    frame_color = math.max(1, math.min(6, math.floor(tonumber(acc.frameColor) or 1))),
+    title_badge = sanitize_text(acc.titleBadge, 32, "Forge Knight"),
+    bio = sanitize_text(acc.bio, 80, "Forge Challenger"),
+    level = math.max(1, math.floor(tonumber(acc.level) or 1)),
+    xp = math.max(0, math.floor(tonumber(acc.xp) or 0)),
+    embers = math.max(0, math.floor(tonumber(acc.embers) or 0)),
+    banked_gems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)),
+    banked_coins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)),
+    equipped_theme = sanitize_text(acc.equippedTheme, 40, "theme_plum"),
+    equipped_sword = sanitize_text(acc.equippedSword, 40, "sword_iron"),
+    active_custom_hero_id = acc.activeCustomHeroId,
+    starter_hero_id = acc.starterHeroId,
+  }
+  local state_payload = {
     user_id = uid,
     schema_version = 2,
-    client_updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+    client_updated_at = now_iso,
     meta = snapshot.meta or {},
-    account_snapshot = snapshot.accountSnapshot or {},
+    account_snapshot = acc,
     custom_heroes = snapshot.customHeroes or {},
     save_slots = snapshot.saveSlots or {},
     audio_prefs = snapshot.audioPrefs or {},
     bug_reports = snapshot.bugReports or {},
   }
   status = "syncing"
-  return start_request("push_state", "POST", "/rest/v1/player_game_state?on_conflict=user_id", payload, true, {
+  return authed_request("push_profile", "POST", "/rest/v1/profiles?on_conflict=id", prof_payload, {
     Prefer = "resolution=merge-duplicates,return=minimal",
-  }, function(res)
-    if res.ok then
-      set_dirty(false)
-      last_sync_at = os.date("!%Y-%m-%d %H:%M UTC")
-      write_file(LAST_SYNC_FILE, last_sync_at)
-      status = "synced"; last_error = ""
-      -- Best-effort battle reports upload
-      if type(snapshot.battleReports) == "table" and #snapshot.battleReports > 0 then
-        local rows = {}
+  }, function(pr)
+    if not pr.ok then
+      set_dirty(true, uid); status = "error"; last_error = pr.error or "Profile sync failed."
+      if cb then cb({ ok = false, error = last_error }) end
+      return
+    end
+    authed_request("push_state", "POST", "/rest/v1/player_game_state?on_conflict=user_id", state_payload, {
+      Prefer = "resolution=merge-duplicates,return=minimal",
+    }, function(res)
+      if not res.ok then
+        set_dirty(true, uid); status = "error"; last_error = res.error or "Sync failed."
+        if cb then cb({ ok = false, error = last_error }) end
+        return
+      end
+      local rows = {}
+      if type(snapshot.battleReports) == "table" then
         for i = 1, math.min(60, #snapshot.battleReports) do
           local r = snapshot.battleReports[i]
           if type(r) == "table" and r.id then
+            local raw_out = tostring(r.outcome or "loss"):lower()
+            local safe_out = (raw_out == "win" or raw_out == "loss" or raw_out == "lose" or raw_out == "defeat") and raw_out or "loss"
             rows[#rows + 1] = {
-              id = tostring(r.id),
+              id = tostring(r.id):sub(1, 80),
               user_id = uid,
-              wave = tonumber(r.wave) or 1,
-              wave_name = tostring(r.waveName or ""),
-              arena_id = tostring(r.arenaId or r.biomeId or ""),
-              mode = tostring(r.mode or "campaign"),
-              commander_id = tostring(r.commanderId or ""),
-              outcome = tostring(r.outcome or "loss"),
-              grade = tostring(r.grade or "B"),
-              total_dmg = tonumber(r.totalDmg) or 0,
-              total_heal = tonumber(r.totalHeal) or 0,
-              squad_count = tonumber(r.squadCount) or 0,
-              mvp_name = tostring(r.mvpName or ""),
-              duration = tonumber(r.duration) or 0,
+              wave = math.max(1, math.floor(tonumber(r.wave) or 1)),
+              wave_name = tostring(r.waveName or ""):sub(1, 80),
+              arena_id = tostring(r.arenaId or r.biomeId or r.biome or ""):sub(1, 48),
+              mode = tostring(r.mode or "campaign"):sub(1, 32),
+              commander_id = tostring(r.commanderId or ""):sub(1, 48),
+              outcome = safe_out,
+              grade = tostring(r.grade or "B"):sub(1, 4),
+              total_dmg = math.max(0, math.floor(tonumber(r.totalDmg) or 0)),
+              total_heal = math.max(0, math.floor(tonumber(r.totalHeal) or 0)),
+              squad_count = math.max(0, math.min(64, math.floor(tonumber(r.squadCount) or 0))),
+              mvp_name = tostring(r.mvpName or ""):sub(1, 48),
+              duration = math.max(0, math.min(86400, tonumber(r.duration) or 0)),
               payload = r,
             }
           end
         end
-        if #rows > 0 then
-          start_request("push_reports", "POST", "/rest/v1/battle_reports?on_conflict=user_id,id", rows, true, {
-            Prefer = "resolution=merge-duplicates,return=minimal",
-          }, nil)
-        end
       end
-      if cb then cb({ ok = true, syncedAt = last_sync_at }) end
-    else
-      set_dirty(true)
-      status = "error"; last_error = res.error or "Sync failed."
-      if cb then cb({ ok = false, error = last_error }) end
-    end
+      local function finish_ok()
+        set_dirty(false, uid)
+        local ts = os.date("!%Y-%m-%d %H:%M UTC")
+        record_last_sync(ts, uid)
+        status = "synced"; last_error = ""
+        if cb then cb({ ok = true, syncedAt = ts }) end
+      end
+      if #rows > 0 then
+        authed_request("push_reports", "POST", "/rest/v1/battle_reports?on_conflict=user_id,id", rows, {
+          Prefer = "resolution=merge-duplicates,return=minimal",
+        }, function(rr)
+          if rr.ok then finish_ok()
+          else set_dirty(true, uid); status = "error"; last_error = rr.error or "Reports sync failed."; if cb then cb({ ok = false, error = last_error }) end end
+        end)
+      else
+        finish_ok()
+      end
+    end)
   end)
 end
 
@@ -365,52 +560,58 @@ function M.pull_snapshot(cb)
   end
   local uid = session.user.id
   status = "syncing"
-  return start_request("pull_state", "GET", "/rest/v1/player_game_state?user_id=eq." .. uid .. "&select=*&limit=1", nil, true, nil, function(res)
-    if not res.ok then
-      status = "error"; last_error = res.error or "Restore failed."
+  return authed_request("pull_profile", "GET", "/rest/v1/profiles?id=eq." .. uid .. "&select=*&limit=1", nil, nil, function(pr)
+    if not pr.ok then
+      status = "error"; last_error = pr.error or "Profile restore failed."
       if cb then cb({ ok = false, error = last_error }) end
       return
     end
-    local rows = type(res.data) == "table" and res.data or {}
-    local row = rows[1]
-    if not row then
-      status = "synced"; last_error = ""
-      if cb then cb({ ok = true, exists = false }) end
-      return
-    end
-    -- Also pull battle reports
-    start_request("pull_reports", "GET", "/rest/v1/battle_reports?user_id=eq." .. uid .. "&select=*&order=fought_at.desc&limit=60", nil, true, nil, function(rr)
-      local rep_list = {}
-      if rr.ok and type(rr.data) == "table" then
-        for _, it in ipairs(rr.data) do
+    local profile = (type(pr.data) == "table" and pr.data[1]) or nil
+    authed_request("pull_state", "GET", "/rest/v1/player_game_state?user_id=eq." .. uid .. "&select=*&limit=1", nil, nil, function(res)
+      if not res.ok then
+        status = "error"; last_error = res.error or "Restore failed."
+        if cb then cb({ ok = false, error = last_error }) end
+        return
+      end
+      local row = (type(res.data) == "table" and res.data[1]) or nil
+      authed_request("pull_reports", "GET", "/rest/v1/battle_reports?user_id=eq." .. uid .. "&select=*&order=fought_at.desc&limit=60", nil, nil, function(rr)
+        if not rr.ok then
+          status = "error"; last_error = rr.error or "Battle reports restore failed."
+          if cb then cb({ ok = false, error = last_error }) end
+          return
+        end
+        local rep_list = {}
+        for _, it in ipairs(type(rr.data) == "table" and rr.data or {}) do
           rep_list[#rep_list + 1] = (type(it.payload) == "table" and it.payload.id) and it.payload or it
         end
-      end
-      last_sync_at = os.date("!%Y-%m-%d %H:%M UTC")
-      write_file(LAST_SYNC_FILE, last_sync_at)
-      status = "synced"; last_error = ""
-      if cb then
-        cb({
-          ok = true,
-          exists = true,
-          snapshot = {
-            meta = row.meta or {},
-            accountSnapshot = row.account_snapshot or {},
-            customHeroes = row.custom_heroes or {},
-            saveSlots = row.save_slots or {},
-            audioPrefs = row.audio_prefs or {},
-            bugReports = row.bug_reports or {},
-            battleReports = rep_list,
-          },
-        })
-      end
+        local ts = os.date("!%Y-%m-%d %H:%M UTC")
+        record_last_sync(ts, uid)
+        status = "synced"; last_error = ""
+        local has_any = (row ~= nil) or (profile ~= nil) or (#rep_list > 0)
+        if cb then
+          cb({
+            ok = true,
+            exists = has_any,
+            snapshot = has_any and {
+              profile = profile,
+              meta = (row and row.meta) or {},
+              accountSnapshot = (row and row.account_snapshot) or {},
+              customHeroes = (row and row.custom_heroes) or {},
+              saveSlots = (row and row.save_slots) or {},
+              audioPrefs = (row and row.audio_prefs) or {},
+              bugReports = (row and row.bug_reports) or {},
+              battleReports = rep_list,
+            } or nil,
+          })
+        end
+      end)
     end)
   end)
 end
 
 function M.schedule_sync(snapshot_fn)
   if not cfg.is_configured() or not M.is_signed_in() then return end
-  set_dirty(true)
+  set_dirty(true, session.user.id)
   status = "pending"
   pending_snapshot_fn = snapshot_fn
   debounce_timer = cfg.sync_debounce_seconds or 2.0
@@ -419,7 +620,7 @@ end
 function M.update(dt)
   if debounce_timer then
     debounce_timer = debounce_timer - dt
-    if debounce_timer <= 0 and not active_req then
+    if debounce_timer <= 0 and not active_req and #req_queue == 0 then
       debounce_timer = nil
       local fn = pending_snapshot_fn
       pending_snapshot_fn = nil
@@ -430,7 +631,10 @@ function M.update(dt)
     end
   end
 
-  if not active_req then return end
+  if not active_req then
+    launch_next()
+    return
+  end
   local raw = active_req.channel:pop()
   if raw == nil then return end
   local req = active_req
@@ -443,6 +647,7 @@ function M.update(dt)
     parsed.error = (type(err_tbl) == "table" and (err_tbl.msg or err_tbl.error_description or err_tbl.message or err_tbl.error)) or ("HTTP " .. tostring(parsed.status or 0))
   end
   if req.callback then pcall(req.callback, parsed) end
+  launch_next()
 end
 
 return M
