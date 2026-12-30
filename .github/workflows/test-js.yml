@@ -1,0 +1,46 @@
+name: LongLast JavaScript Tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'js/**'
+      - 'tests/**'
+      - 'supabase/**'
+      - '.github/workflows/test-js.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'js/**'
+      - 'tests/**'
+      - 'supabase/**'
+      - '.github/workflows/test-js.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run JavaScript unit, security and UI smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run game unit and integration tests
+        run: node --experimental-default-type=module tests/run_tests.mjs
+
+      - name: Run Supabase security and sync audit
+        run: node --experimental-default-type=module tests/supabase_audit.test.mjs
+
+      - name: Run headless UI smoke tests
+        run: node --experimental-default-type=module tests/ui_smoke.mjs
