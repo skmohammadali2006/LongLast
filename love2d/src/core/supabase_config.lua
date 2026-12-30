@@ -3,7 +3,7 @@
 -- SECURITY: NEVER put a `service_role` or `sb_secret_` key in client code!
 local M = {
   url = "https://fwrjbabtgdatlfgxewby.supabase.co",
-  anon_key = "",       -- Paste your public `anon` / `sb_publishable_` key here (NEVER `service_role`!)
+  anon_key = "sb_publishable_RvN0riMNR2NZi1JcfM73ow_rEkURbYd",
   app_version = "1.0.0",
   timeout_seconds = 6,
   sync_debounce_seconds = 2.0,

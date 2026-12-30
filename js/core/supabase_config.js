@@ -5,7 +5,7 @@
  */
 export const SUPABASE_CONFIG = {
   url: 'https://fwrjbabtgdatlfgxewby.supabase.co',
-  anonKey: '',      // Paste your public `anon` / `sb_publishable_` key here (NEVER `service_role`!)
+  anonKey: 'sb_publishable_RvN0riMNR2NZi1JcfM73ow_rEkURbYd',
   appVersion: '1.0.0',
   requestTimeoutMs: 7000,
   syncDebounceMs: 1800,
