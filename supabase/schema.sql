@@ -709,7 +709,7 @@ begin
     'banked_coins', v_coins
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.merge_game_wallet_snapshot(p_user_id uuid, p_local_embers integer, p_local_gems integer, p_local_coins integer, p_base_embers integer DEFAULT NULL::integer, p_base_gems integer DEFAULT NULL::integer, p_base_coins integer DEFAULT NULL::integer)
@@ -731,7 +731,7 @@ begin
     coalesce(p_base_coins, p_local_coins)
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.fulfill_tebex_order(p_order_id uuid, p_transaction_id text, p_webhook_event_id text, p_paid_amount numeric, p_currency text, p_payload jsonb)
@@ -925,7 +925,7 @@ begin
     'banked_coins', v_new_coins
   );
 end;
-$function$
+$function$;
 
 
 revoke all on function private.merge_game_wallet_snapshot_internal(uuid,integer,integer,integer,integer,integer,integer) from public, anon;
