@@ -10,6 +10,8 @@
 
 #define LOG_TAG "LongLastHttps"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+#define MAX_PAYLOAD_BYTES (4 * 1024 * 1024)
+#define MAX_HEADERS_BYTES (64 * 1024)
 
 typedef void *(*fn_get_env)(void);
 typedef void *(*fn_get_act)(void);
@@ -108,6 +110,10 @@ static int ensure_jni_ready(JNIEnv **out_env, const char **out_err) {
 static char *copy_lstr(lua_State *L, int idx, size_t *out_len) {
     size_t len = 0;
     const char *s = lua_tolstring(L, idx, &len);
+    if (len > MAX_PAYLOAD_BYTES) {
+        if (out_len) *out_len = 0;
+        return NULL;
+    }
     char *copy = (char *)malloc(len + 1);
     if (!copy) {
         if (out_len) *out_len = 0;
@@ -119,33 +125,68 @@ static char *copy_lstr(lua_State *L, int idx, size_t *out_len) {
     return copy;
 }
 
+/* Pure C dynamic byte buffer: NEVER touches Lua stack during lua_next! */
+static int buf_append(char **buf, size_t *len, size_t *cap, const char *data, size_t add_len) {
+    if (*len + add_len + 1 > MAX_HEADERS_BYTES) return 0;
+    if (*len + add_len + 1 > *cap) {
+        size_t ncap = (*cap == 0) ? 256 : *cap;
+        while (ncap < *len + add_len + 1) ncap *= 2;
+        if (ncap > MAX_HEADERS_BYTES) ncap = MAX_HEADERS_BYTES;
+        char *nb = (char *)realloc(*buf, ncap);
+        if (!nb) return 0;
+        *buf = nb;
+        *cap = ncap;
+    }
+    if (add_len > 0) memcpy(*buf + *len, data, add_len);
+    *len += add_len;
+    (*buf)[*len] = '\0';
+    return 1;
+}
+
+static int has_crlf(const char *s, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        if (s[i] == '\n' || s[i] == '\r' || s[i] == '\0') return 1;
+    }
+    return 0;
+}
+
 static char *dup_headers(lua_State *L, int opts_idx, size_t *out_len) {
-    luaL_Buffer buf;
-    luaL_buffinit(L, &buf);
+    char *buf = (char *)malloc(256);
+    size_t len = 0;
+    size_t cap = buf ? 256 : 0;
+    if (!buf) {
+        if (out_len) *out_len = 0;
+        return NULL;
+    }
+    buf[0] = '\0';
+
     if (lua_istable(L, opts_idx)) {
         lua_getfield(L, opts_idx, "headers");
         if (lua_istable(L, -1)) {
+            int tbl = lua_gettop(L);
             lua_pushnil(L);
-            while (lua_next(L, -2) != 0) {
+            while (lua_next(L, tbl) != 0) {
                 if (lua_type(L, -2) == LUA_TSTRING && lua_type(L, -1) == LUA_TSTRING) {
-                    const char *k = lua_tostring(L, -2);
-                    const char *v = lua_tostring(L, -1);
-                    if (k && v && !strchr(k, '\n') && !strchr(k, '\r') && !strchr(v, '\n') && !strchr(v, '\r')) {
-                        luaL_addstring(&buf, k);
-                        luaL_addstring(&buf, ": ");
-                        luaL_addstring(&buf, v);
-                        luaL_addchar(&buf, '\n');
+                    size_t klen = 0, vlen = 0;
+                    const char *k = lua_tolstring(L, -2, &klen);
+                    const char *v = lua_tolstring(L, -1, &vlen);
+                    if (k && v && klen > 0 && !has_crlf(k, klen) && !has_crlf(v, vlen)) {
+                        if (!buf_append(&buf, &len, &cap, k, klen) ||
+                            !buf_append(&buf, &len, &cap, ": ", 2) ||
+                            !buf_append(&buf, &len, &cap, v, vlen) ||
+                            !buf_append(&buf, &len, &cap, "\n", 1)) {
+                            lua_pop(L, 2);
+                            break;
+                        }
                     }
                 }
-                lua_pop(L, 1);
+                lua_pop(L, 1); /* pop value, keep key for next lua_next */
             }
         }
-        lua_pop(L, 1);
+        lua_pop(L, 1); /* pop headers table (or nil) */
     }
-    luaL_pushresult(&buf);
-    char *copy = copy_lstr(L, -1, out_len);
-    lua_pop(L, 1);
-    return copy;
+    if (out_len) *out_len = len;
+    return buf;
 }
 
 static jbyteArray make_byte_array(JNIEnv *env, const char *data, size_t len) {
@@ -160,6 +201,7 @@ static jbyteArray make_byte_array(JNIEnv *env, const char *data, size_t len) {
 
 static int l_https_request(lua_State *L) {
     size_t url_len = 0, method_len = 0, body_len = 0, hdrs_len = 0;
+    lua_checkstack(L, 8);
     luaL_checkstring(L, 1);
     char *url = copy_lstr(L, 1, &url_len);
     char *method = NULL;
@@ -169,7 +211,7 @@ static int l_https_request(lua_State *L) {
 
     if (!url) {
         lua_pushinteger(L, 0);
-        lua_pushstring(L, "Out of memory");
+        lua_pushstring(L, "Out of memory or URL too large");
         return 2;
     }
 

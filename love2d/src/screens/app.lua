@@ -132,20 +132,8 @@ function M.init()
   posthog.init()
   supabase.init()
   supabase.set_snapshot_provider(build_cloud_snapshot)
-  -- Automatic cloud sync on startup whenever already signed in
-  if supabase.is_signed_in() then
-    local st = supabase.get_status()
-    if st.dirty then
-      local ok_s, snap = pcall(build_cloud_snapshot)
-      if ok_s and snap then pcall(supabase.push_snapshot, snap, nil) end
-    else
-      pcall(supabase.pull_snapshot, function(pr)
-        if pr and pr.ok and pr.exists and pr.snapshot then
-          pcall(apply_cloud_snapshot, pr.snapshot)
-        end
-      end)
-    end
-  end
+  ctx.bootSyncPending = supabase.is_signed_in()
+  ctx.bootSyncTimer = 0.6
   ctx.sv = slot_view.new()
   ctx.bv = battle_view.new()
   ctx.previewUnits = {
@@ -740,6 +728,26 @@ function M.update(dt)
       updater.start_check()
     end
     return
+  end
+
+  if ctx.bootSyncPending then
+    ctx.bootSyncTimer = (ctx.bootSyncTimer or 0.6) - dt
+    if ctx.bootSyncTimer <= 0 then
+      ctx.bootSyncPending = false
+      if supabase.is_signed_in() then
+        local st = supabase.get_status()
+        if st.dirty then
+          local ok_s, snap = pcall(build_cloud_snapshot)
+          if ok_s and snap then pcall(supabase.push_snapshot, snap, nil) end
+        else
+          pcall(supabase.pull_snapshot, function(pr)
+            if pr and pr.ok and pr.exists and pr.snapshot then
+              pcall(apply_cloud_snapshot, pr.snapshot)
+            end
+          end)
+        end
+      end
+    end
   end
 
   if ctx.screen == "menu" and not ctx.modal then

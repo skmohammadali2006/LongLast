@@ -17,14 +17,22 @@ public final class LongLastHttps {
 
     @Keep
     public static byte[][] requestBytes(byte[] urlBytes, byte[] methodBytes, byte[] headersBytes, byte[] bodyBytes, int timeoutMs) {
-        String urlStr = urlBytes != null ? new String(urlBytes, StandardCharsets.UTF_8) : "";
-        String method = methodBytes != null ? new String(methodBytes, StandardCharsets.UTF_8) : "";
-        String headersJoined = headersBytes != null ? new String(headersBytes, StandardCharsets.UTF_8) : "";
-        String[] res = requestInternal(urlStr, method, headersJoined, bodyBytes, timeoutMs);
-        return new byte[][] {
-            res[0].getBytes(StandardCharsets.UTF_8),
-            res[1].getBytes(StandardCharsets.UTF_8)
-        };
+        try {
+            String urlStr = urlBytes != null ? new String(urlBytes, StandardCharsets.UTF_8) : "";
+            String method = methodBytes != null ? new String(methodBytes, StandardCharsets.UTF_8) : "";
+            String headersJoined = headersBytes != null ? new String(headersBytes, StandardCharsets.UTF_8) : "";
+            String[] res = requestInternal(urlStr, method, headersJoined, bodyBytes, timeoutMs);
+            return new byte[][] {
+                (res[0] != null ? res[0] : "0").getBytes(StandardCharsets.UTF_8),
+                (res[1] != null ? res[1] : "").getBytes(StandardCharsets.UTF_8)
+            };
+        } catch (Throwable e) {
+            String msg = e.getClass().getSimpleName() + (e.getMessage() != null ? (": " + e.getMessage()) : "");
+            return new byte[][] {
+                "0".getBytes(StandardCharsets.UTF_8),
+                msg.getBytes(StandardCharsets.UTF_8)
+            };
+        }
     }
 
     @Keep
