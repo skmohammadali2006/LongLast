@@ -311,14 +311,24 @@ Deno.serve(async (req: Request) => {
       return json({ id: eventId, received: true, pending_mapping: true }, 200);
     }
 
-    if (customOrderId && customOrderId !== order.id) {
-      await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Order reference mismatch.", order.id);
+    if (!customOrderId || customOrderId !== order.id) {
+      await setOrderStatus(supabaseUrl, adminKey, order.id, "review", "Completed payment did not include the exact LongLast order reference.", transactionId);
+      await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Missing or mismatched LongLast order metadata.", order.id);
       return json({ id: eventId, received: true, pending_mapping: true }, 200);
     }
     const customUserId = cleanString(getBasketCustom(subject)?.longlast_user_id, 64);
-    if (customUserId && customUserId !== order.user_id) {
-      await setOrderStatus(supabaseUrl, adminKey, order.id, "review", "Webhook user reference did not match the stored order owner.", transactionId);
-      await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Order owner reference mismatch.", order.id);
+    if (!customUserId || customUserId !== order.user_id) {
+      await setOrderStatus(supabaseUrl, adminKey, order.id, "review", "Completed payment did not include the matching LongLast player reference.", transactionId);
+      await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Missing or mismatched LongLast player metadata.", order.id);
+      return json({ id: eventId, received: true, pending_mapping: true }, 200);
+    }
+    const eventBasketIdent = cleanString(
+      subject?.basket?.ident ?? subject?.basket_ident ?? subject?.basket_id,
+      160,
+    );
+    if (eventBasketIdent && eventBasketIdent !== order.basket_ident) {
+      await setOrderStatus(supabaseUrl, adminKey, order.id, "review", "Tebex basket identifier did not match the stored checkout basket.", transactionId);
+      await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Basket identifier mismatch.", order.id);
       return json({ id: eventId, received: true, pending_mapping: true }, 200);
     }
 
