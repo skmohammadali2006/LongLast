@@ -586,7 +586,7 @@ export function buildPurchaseRows(uid, purchaseHistory = [], fallbackIso = new D
   if (!Array.isArray(purchaseHistory)) return [];
   const validCats = new Set(['currency_pack', 'character', 'sword', 'emote', 'theme', 'bundle', 'other']);
   const validModes = new Set(['simulated_iap', 'play_billing', 'app_store', 'ember_store', 'tebex_headless']);
-  return purchaseHistory.slice(0, 100).map((p, idx) => {
+  return purchaseHistory.slice(0, 100).filter((p) => String(p?.mode || '') !== 'tebex_headless').map((p, idx) => {
     const productId = String(p?.productId || p?.id || 'item').slice(0, 64);
     const receiptId = String(p?.receiptId || `${productId}_${String(p?.at || fallbackIso)}_${idx}`).replace(/[\s]/g, '_').slice(0, 96);
     const cat = String(p?.category || 'currency_pack');
