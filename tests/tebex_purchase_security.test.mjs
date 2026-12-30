@@ -61,6 +61,8 @@ assert.match(checkoutSource, /package_id: String\(mapping\.package_id\), quantit
 assert.match(checkoutSource, /username: tebexUsername/, 'Tebex basket must be associated with the signed-in game username');
 assert.match(checkoutSource, /longlast_order_id: order\.id/, 'Checkout must bind the Tebex basket to a unique LongLast order');
 assert.match(checkoutSource, /apiType !== "single"/, 'Checkout must reject subscriptions');
+assert.match(checkoutSource, /apiPackageName !== mapping\.product_name/, 'Checkout must verify the Tebex package name');
+assert.match(checkoutSource, /basketPackage\?\.name/, 'Checkout must verify the final basket package name');
 assert.match(checkoutSource, /basketBasePrice/, 'Checkout must verify the final basket amount');
 assert.match(checkoutSource, /basketCurrency/, 'Checkout must verify the final basket currency');
 
@@ -69,6 +71,8 @@ assert.match(webhookSource, /crypto\.subtle\.digest\("SHA-256"/, 'Webhook must h
 assert.match(webhookSource, /customOrderId !== order\.id/, 'Webhook must require the exact matching order metadata');
 assert.match(webhookSource, /customUserId !== order\.user_id/, 'Webhook must require the matching player UUID');
 assert.match(webhookSource, /Number\(subject\?\.status\?\.id\) !== 1/, 'Webhook must require Tebex Complete status');
+assert.match(webhookSource, /subject\?\.payment_sequence === "oneoff"/, 'Webhook must require a one-time purchase');
+assert.match(webhookSource, /cleanString\(product\?\.name, 80\) === order\.product_name/, 'Webhook must verify the purchased product name');
 assert.match(webhookSource, /fulfill_tebex_order/, 'Webhook must use the atomic database fulfillment function');
 
 assert.match(bootstrapSchema, /paid_embers integer not null default 0/, 'Bootstrap schema must track paid currency separately');
