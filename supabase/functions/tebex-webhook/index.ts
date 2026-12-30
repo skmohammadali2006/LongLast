@@ -276,9 +276,11 @@ Deno.serve(async (req: Request) => {
       return json({ id: eventId, received: true }, 200);
     }
 
-    if (Number(subject?.status?.id) && Number(subject.status.id) !== 1) {
-      await setOrderStatus(supabaseUrl, adminKey, order.id, "review", "Tebex payment.completed event did not contain the completed payment status.", transactionId);
-      await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Payment status did not match completed.", order.id);
+    // Tebex documents payment status ID 1 as Complete. Missing or any other
+    // status is held for review rather than granting currency.
+    if (Number(subject?.status?.id) !== 1) {
+      await setOrderStatus(supabaseUrl, adminKey, order.id, "review", "Tebex payment.completed event did not contain status ID 1 (Complete).", transactionId);
+      await markEvent(supabaseUrl, adminKey, eventId, "pending_mapping", "Payment status did not match Complete (ID 1).", order.id);
       return json({ id: eventId, received: true, pending_mapping: true }, 200);
     }
 
