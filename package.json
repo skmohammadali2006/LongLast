@@ -1,0 +1,8 @@
+{
+  "name": "longlast",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run_tests.mjs && node tests/supabase_audit.test.mjs && node tests/tebex_purchase_security.test.mjs && node tests/ui_smoke.mjs"
+  }
+}
