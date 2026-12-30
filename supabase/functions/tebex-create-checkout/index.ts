@@ -176,14 +176,6 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Tebex package details do not match the LongLast store configuration." }, 409);
     }
 
-    const profiles = await adminRequest(
-      supabaseUrl, adminKey,
-      `/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=username&limit=1`,
-    );
-    const profile = Array.isArray(profiles) ? profiles[0] : null;
-    const username = cleanString(profile?.username || user?.user_metadata?.username || user?.email?.split("@")?.[0], 32);
-    if (!username) return json({ error: "Your LongLast profile is not ready. Reopen the game and try again." }, 409);
-
     const orderRows = await adminRequest(
       supabaseUrl, adminKey,
       "/rest/v1/tebex_orders?on_conflict=user_id,client_request_id",
