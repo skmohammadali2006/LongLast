@@ -2238,25 +2238,97 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "pack_checkout" then
     local pk = store_cat.find_pack(m.packId)
     if not pk then ctx.modal = { type = "store" }; return end
-    draw_modal_title("STORE CHECKOUT", mx, my + 12, mw)
+    draw_modal_title("TEBEX SECURE CHECKOUT", mx, my + 12, mw)
     ui_w.rect_bevel(mx + 90, my + 62, mw - 180, 126, { 0.06, 0.09, 0.16, 1 }, pk.color or P.gold, P.plumDark, pk.color or P.gold)
     hd.draw_ember_gem(mx + mw / 2, my + 92, 13, ctx.bv.time)
     love.graphics.setColor(1, 0.96, 0.80); love.graphics.printf(pk.name, mx + 90, my + 118, mw - 180, "center")
     love.graphics.setColor(0.82, 0.88, 0.96); love.graphics.printf(pk.desc, mx + 90, my + 138, mw - 180, "center")
     love.graphics.setColor(pk.color or P.gold); love.graphics.printf(pk.price, mx + 90, my + 162, mw - 180, "center")
-    love.graphics.setColor(P.inkSoft); love.graphics.printf("Billing Adapter Ready (Google Play / App Store).\nOffline preview simulates purchase with no real charge.", mx + 40, my + 204, mw - 80, "center")
+    love.graphics.setColor(P.inkSoft)
+    love.graphics.printf(supabase.is_signed_in()
+      and "Tebex securely processes payment. LongLast delivers rewards only after server verification."
+      or "Sign in to your LongLast account before purchasing.", mx + 40, my + 202, mw - 80, "center")
     ui_w.button(ctx.ui, "pk_no", mx + 170, my + 266, 130, 34, "Back", { style = "parch", onClick = function() ctx.modal = { type = "store" }; ctx.storeTab = "pack"; audio.play("click") end })
-    ui_w.button(ctx.ui, "pk_ok", mx + 340, my + 266, 160, 34, "Confirm " .. pk.price, { style = "gold", onClick = function()
-      local acc = ctx.account or accounts.get_active()
-      local ok, res = accounts.buy_pack(acc, pk.id, ctx.state and ctx.state.economy or nil)
-      if ok then
-        ctx.meta.embers = acc.embers
-        save.save_meta(ctx.meta)
-        if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
-        supabase.schedule_sync(build_cloud_snapshot)
-        audio.play("jackpot"); notify("Received " .. res.name .. "!")
-      end
-      ctx.modal = { type = "store" }; ctx.storeTab = "pack"
+    ui_w.button(ctx.ui, "pk_ok", mx + 340, my + 266, 160, 34, "Continue " .. pk.price, { style = "gold", onClick = function()
+      if not supabase.is_signed_in() then notify("Sign in to your LongLast account first."); return end
+      if ctx.checkoutBusy then return end
+      ctx.checkoutBusy = true
+      supabase.create_tebex_checkout(pk.id, function(res)
+        ctx.checkoutBusy = false
+        if not res or not res.ok then
+          notify((res and res.error) or "Could not start Tebex checkout.")
+          return
+        end
+        ctx.packOrder = {
+          packId = pk.id,
+          orderId = res.order_id,
+          checkoutUrl = res.checkout_url,
+          statusText = "Complete payment in Tebex, then select VERIFY PAYMENT.",
+        }
+        ctx.modal = { type = "pack_pending" }
+        local opened = false
+        if type(love) == "table" and love.system and love.system.openURL then
+          local ok = pcall(love.system.openURL, res.checkout_url)
+          opened = ok
+        end
+        if opened then notify("Tebex checkout opened. Rewards wait for payment verification.")
+        else notify("Checkout is ready. Use OPEN TEBEX CHECKOUT in this window.") end
+      end)
+    end })
+
+  elseif m.type == "pack_pending" then
+    local order = ctx.packOrder or {}
+    local pk = store_cat.find_pack(order.packId)
+    if not pk or not order.orderId then ctx.modal = { type = "store" }; return end
+    draw_modal_title("PAYMENT VERIFICATION", mx, my + 12, mw)
+    ui_w.rect_bevel(mx + 90, my + 62, mw - 180, 126, { 0.06, 0.09, 0.16, 1 }, pk.color or P.gold, P.plumDark, pk.color or P.gold)
+    hd.draw_ember_gem(mx + mw / 2, my + 92, 13, ctx.bv.time)
+    love.graphics.setColor(1, 0.96, 0.80); love.graphics.printf(pk.name, mx + 90, my + 118, mw - 180, "center")
+    love.graphics.setColor(pk.color or P.gold); love.graphics.printf(pk.price, mx + 90, my + 142, mw - 180, "center")
+    love.graphics.setColor(0.82, 0.88, 0.96); love.graphics.printf("Order " .. tostring(order.orderId):sub(1, 8) .. "…", mx + 90, my + 166, mw - 180, "center")
+    love.graphics.setColor(P.inkSoft); love.graphics.printf(order.statusText or "Payment verification pending.", mx + 34, my + 204, mw - 68, "center")
+    ui_w.button(ctx.ui, "pk_pending_back", mx + 90, my + 266, 150, 34, "Back to Store", { style = "parch", onClick = function() ctx.modal = { type = "store" }; ctx.storeTab = "pack" end })
+    ui_w.button(ctx.ui, "pk_open_checkout", mx + 250, my + 266, 150, 34, "Open Tebex", { style = "sky", onClick = function()
+      local url = tostring(order.checkoutUrl or "")
+      if url:match("^https://checkout%.tebex%.io/") or url:match("^https://pay%.tebex%.io/") then
+        if love.system and love.system.openURL then pcall(love.system.openURL, url) end
+      else notify("Checkout URL is unavailable. Reopen the store and create a new checkout.") end
+    end })
+    ui_w.button(ctx.ui, "pk_verify", mx + 410, my + 266, 150, 34, "Verify Payment", { style = "gold", onClick = function()
+      if ctx.checkoutBusy then return end
+      ctx.checkoutBusy = true
+      supabase.get_tebex_order_status(order.orderId, function(res)
+        ctx.checkoutBusy = false
+        if not res or not res.ok then
+          order.statusText = (res and res.error) or "Could not check the payment status."
+          notify(order.statusText)
+          return
+        end
+        local st = tostring(res.order.status or "")
+        if st == "fulfilled" then
+          supabase.pull_snapshot(function(pr)
+            if pr and pr.ok and pr.snapshot then
+              apply_cloud_snapshot(pr.snapshot)
+              ctx.packOrder = nil
+              ctx.modal = { type = "store" }; ctx.storeTab = "pack"
+              audio.play("jackpot")
+              notify("Payment confirmed. " .. pk.name .. " rewards delivered!")
+            else
+              order.statusText = "Payment confirmed. Cloud balance refresh is pending. Verify again shortly."
+              notify(order.statusText)
+            end
+          end)
+        elseif st == "failed" or st == "cancelled" then
+          order.statusText = "Payment did not complete. No rewards were issued."
+          notify(order.statusText)
+        elseif st == "refunded" or st == "disputed" or st == "review" then
+          order.statusText = "Payment requires support review. No further rewards were issued."
+          notify(order.statusText)
+        else
+          order.statusText = "Payment is not confirmed yet. Complete checkout and verify again."
+          notify(order.statusText)
+        end
+      end)
     end })
 
   elseif m.type == "hero_forge" then
