@@ -39,6 +39,7 @@ import {
   loadBattleReports, saveBattleReport, clearBattleReports,
 } from '../core/accounts.js';
 import { audio } from '../core/audio.js';
+import { initSentry, addBreadcrumb, captureError } from '../core/sentry_logger.js';
 import {
   isAuthGateDone, markAuthGateDone, isCloudSignedIn, getSyncStatus, onSyncStatusChange,
   cloudSignUp, cloudSignIn, cloudSignOut, cloudResetPassword, formatConfigError,
@@ -328,6 +329,7 @@ function applyCloudSnapshot(snap) {
 }
 
 registerSnapshotProvider(getCloudSnapshot);
+initSentry();
 retryPendingSync();
 
 onSyncStatusChange(() => {
@@ -1821,6 +1823,7 @@ function attachResizeObserver() {
 function render() {
   stopLoop();
   cleanupObserver();
+  addBreadcrumb('screen', `Entered ${screen}`, 'info');
 
   if (screen === 'splash') {
     applyAccountTheme();

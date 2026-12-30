@@ -2,6 +2,7 @@
 -- Fullscreen Edge-to-Edge Renderer: zero black pillar bars on 20:9 / ultrawide / tablet screens!
 -- Safe 960x540 layout stays crisp and centered while backgrounds & frames fill 100% of physical display.
 local app = require("src.screens.app")
+local sentry = require("src.core.sentry_logger")
 
 local VW, VH = 960, 540
 local scale = 1
@@ -36,7 +37,15 @@ function love.load()
     pcall(love.window.setFullscreen, true, "desktop")
   end
   recalc_viewport()
+  sentry.init()
   app.init()
+end
+
+local orig_errorhandler = love.errorhandler
+function love.errorhandler(msg)
+  local tb = (debug and debug.traceback) and debug.traceback("", 2) or ""
+  pcall(sentry.capture_error, tostring(msg or "Crash"), { traceback = tb:sub(1, 1200) })
+  if orig_errorhandler then return orig_errorhandler(msg) end
 end
 
 function love.resize()
