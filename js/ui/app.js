@@ -42,8 +42,8 @@ import { audio } from '../core/audio.js';
 import { initSentry, addBreadcrumb, captureError } from '../core/sentry_logger.js';
 import { initPostHog, trackScreen, captureEvent } from '../core/posthog_analytics.js';
 import {
-  isAuthGateDone, markAuthGateDone, isCloudSignedIn, getSyncStatus, onSyncStatusChange,
-  cloudSignUp, cloudSignIn, cloudSignOut, cloudResetPassword, formatConfigError,
+  isAuthGateDone, markAuthGateDone, isCloudSignedIn, isDirty, getSyncStatus, onSyncStatusChange,
+  cloudSignUp, cloudSignIn, cloudSignOut, cloudResetPassword, submitDeletionRequest, formatConfigError,
   registerSnapshotProvider, retryPendingSync,
   buildFullLocalSnapshot, pushFullSnapshot, pullFullSnapshot, writeRestoredRawStorage, scheduleCloudSync,
 } from '../core/supabase_sync.js';
@@ -3127,13 +3127,12 @@ function renderModal() {
           const lastStr = (lastDt && !Number.isNaN(lastDt.getTime())) ? `Last sync: ${lastDt.toLocaleString()}` : 'Not synced yet';
           return `<div class="cloud-sync-bar">
             <div style="min-width:0;flex:1;">
-              <b style="color:#f6cf5e;">${esc(cs.email)}</b> <span class="cloud-badge ${cls}">${esc(label)}</span>
+              <b style="color:#f6cf5e;">${esc(cs.email)}</b> <span class="cloud-badge ${cls}">${esc(label === 'SYNCED' ? 'AUTO-SYNC ON' : label)}</span>
               <div class="muted" style="font-size:9px;margin-top:2px;">${esc(lastStr)}</div>
             </div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              <button id="btnCloudSyncNow" class="btn-xs btn-spin">Sync</button>
-              <button id="btnCloudPull" class="btn-xs btn-sky">Restore</button>
-              <button id="btnCloudSignOut" class="btn-xs btn-fight">Sign Out</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btnCloudSignOut" class="btn-xs btn-parch">Log Out</button>
+              <button id="btnCloudDeleteReq" class="btn-xs btn-fight">Delete Account</button>
             </div>
           </div>`;
         })()}
@@ -3289,39 +3288,27 @@ function renderModal() {
     host.querySelectorAll('[data-hub]').forEach((b) => {
       b.onclick = () => { audio.click(); modal = { type: b.getAttribute('data-hub') }; renderModal(); };
     });
-    // Supabase Cloud Sync buttons
-    const cSync = host.querySelector('#btnCloudSyncNow');
-    if (cSync) cSync.onclick = async () => {
-      cSync.disabled = true; cSync.textContent = 'Syncing...';
-      const r = await pushFullSnapshot(getCloudSnapshot());
-      showToast(r.ok ? 'All progress synced to Supabase!' : (r.error || 'Sync failed.'));
-      renderModal();
-    };
-    const cPull = host.querySelector('#btnCloudPull');
-    if (cPull) cPull.onclick = async () => {
-      cPull.disabled = true; cPull.textContent = 'Loading...';
-      const r = await pullFullSnapshot();
-      if (r.ok && r.exists && r.snapshot) {
-        applyCloudSnapshot(r.snapshot);
-        audio.match();
-        showToast('Cloud save restored!');
-        if (screen === 'menu') render(); else renderModal();
-      } else {
-        showToast(r.ok ? 'No cloud save found yet.' : (r.error || 'Restore failed.'));
-        renderModal();
-      }
-    };
+    // Supabase Cloud Logout & Delete Account Request buttons (Auto-Sync replaces manual Sync/Restore!)
     const cOut = host.querySelector('#btnCloudSignOut');
     if (cOut) cOut.onclick = async () => {
-      cOut.disabled = true; cOut.textContent = 'Signing out...';
+      cOut.disabled = true; cOut.textContent = 'Logging out...';
+      try {
+        if (isDirty()) await pushFullSnapshot(getCloudSnapshot(), { silent: true });
+      } catch {}
       await cloudSignOut({ clearLocal: true });
       meta = loadMeta();
       account = signOutToGuest();
       account.cloudUserId = null;
       saveAccount(account);
       applyAccountTheme();
-      showToast('Signed out.');
+      showToast('Logged out.');
       if (screen === 'menu') render(); else renderModal();
+    };
+    const cDel = host.querySelector('#btnCloudDeleteReq');
+    if (cDel) cDel.onclick = () => {
+      audio.click();
+      modal = { type: 'delete_account' };
+      renderModal();
     };
     const pOpenAuth = host.querySelector('#btnProfOpenAuth');
     if (pOpenAuth) pOpenAuth.onclick = () => {
@@ -4574,6 +4561,57 @@ function renderModal() {
     </div></div>`;
     host.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { codexTab = b.getAttribute('data-ctab'); audio.click(); renderModal(); }; });
     host.querySelectorAll('[data-csel]').forEach((b) => { b.onclick = () => { codexSelectedId = b.getAttribute('data-csel'); audio.click(); renderModal(); }; });
+  } else if (modal.type === 'delete_account') {
+    const cs = getSyncStatus();
+    host.innerHTML = `<div class="modal" style="max-width:460px;">
+      <h3 style="color:#ff6b6b;">DELETE ACCOUNT REQUEST</h3>
+      <div class="muted" style="font-size:11px;margin-bottom:8px;">Submit a request to permanently delete <b>${esc(account.username)}</b> (${esc(cs.email || '')}) and its saved cloud data.</div>
+      <label class="muted" style="font-size:10px;display:block;margin-bottom:3px;">Reason</label>
+      <select id="delReasonSel" class="acc-input" style="width:100%;margin-bottom:8px;">
+        <option value="privacy">Privacy / Data removal</option>
+        <option value="switching_account">Switching to another account</option>
+        <option value="taking_break">Taking a break</option>
+        <option value="bugs">Bugs / technical issues</option>
+        <option value="other">Other</option>
+      </select>
+      <label class="muted" style="font-size:10px;display:block;margin-bottom:3px;">Details (optional)</label>
+      <textarea id="delDetailsInp" class="acc-input" rows="3" maxlength="1000" placeholder="Add any note..." style="width:100%;margin-bottom:8px;"></textarea>
+      <label class="muted" style="font-size:10px;display:block;margin-bottom:3px;">Type <b>DELETE</b> to confirm</label>
+      <input id="delConfirmInp" class="acc-input" type="text" maxlength="16" placeholder="DELETE" style="width:100%;margin-bottom:8px;" />
+      <div id="delStatusMsg" style="font-size:11px;min-height:16px;margin-bottom:8px;"></div>
+      <div style="display:flex;gap:8px;justify-content:space-between;">
+        <button id="delBackBtn" class="btn-xs btn-parch">Back</button>
+        <button id="delSubmitBtn" class="btn-xs btn-fight">Submit Delete Request</button>
+      </div>
+    </div>`;
+    host.querySelector('#delBackBtn').onclick = () => { modal = { type: 'account' }; renderModal(); };
+    const subBtn = host.querySelector('#delSubmitBtn');
+    const msgEl = host.querySelector('#delStatusMsg');
+    subBtn.onclick = async () => {
+      const cf = (host.querySelector('#delConfirmInp').value || '').trim().toUpperCase();
+      if (cf !== 'DELETE') {
+        msgEl.style.color = '#ff6b6b';
+        msgEl.textContent = 'Please type DELETE to confirm.';
+        return;
+      }
+      subBtn.disabled = true; subBtn.textContent = 'Submitting...';
+      msgEl.style.color = '#f6cf5e'; msgEl.textContent = 'Sending request...';
+      const r = await submitDeletionRequest(
+        host.querySelector('#delReasonSel').value,
+        host.querySelector('#delDetailsInp').value,
+        account.username
+      );
+      if (r.ok) {
+        msgEl.style.color = '#42d88a';
+        msgEl.textContent = 'Request submitted! It is now recorded in Supabase.';
+        subBtn.textContent = 'Request Sent';
+        showToast('Deletion request submitted!');
+      } else {
+        msgEl.style.color = '#ff6b6b';
+        msgEl.textContent = r.error || 'Could not submit request.';
+        subBtn.disabled = false; subBtn.textContent = 'Submit Delete Request';
+      }
+    };
   } else if (modal.type === 'pause') {
     host.innerHTML = `<div class="modal-bg" id="mBg"><div class="modal-box" style="max-width:320px;">
       <h2>Paused</h2>

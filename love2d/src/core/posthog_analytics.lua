@@ -112,6 +112,13 @@ local WORKER_CHAN = "longlast_ph_worker_v1"
 local ph_thread = nil
 local ph_chan = nil
 local ph_failed = false
+local cached_ph_tls = nil
+
+local function ph_has_tls()
+  if cached_ph_tls ~= nil then return cached_ph_tls end
+  cached_ph_tls = (pcall(require, "https") or pcall(package.loadlib, "libhttps.so", "luaopen_https") or pcall(require, "ssl.https")) and true or false
+  return cached_ph_tls
+end
 
 local function ensure_ph_worker()
   if ph_thread and ph_thread.isRunning and ph_thread:isRunning() and ph_chan then return true end
@@ -133,8 +140,7 @@ function M.capture(event_name, props)
   if events_sent >= M.max_events then return false end
   local name = tostring(event_name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 64)
   if name == "" then return false end
-  local has_tls = pcall(require, "https") or pcall(package.loadlib, "libhttps.so", "luaopen_https") or pcall(require, "ssl.https")
-  if not has_tls or type(love) ~= "table" or not love.thread then return false end
+  if not ph_has_tls() or type(love) ~= "table" or not love.thread then return false end
   events_sent = events_sent + 1
 
   local p = scrub_props(props)

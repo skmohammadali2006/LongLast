@@ -450,6 +450,32 @@ export async function cloudResetPassword(email) {
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 
+export async function submitDeletionRequest(reason = 'other', details = '', username = '') {
+  if (!isCloudSignedIn()) return { ok: false, error: 'Please sign in first.' };
+  const allowed = new Set(['privacy', 'switching_account', 'taking_break', 'bugs', 'other']);
+  const rKey = allowed.has(String(reason).toLowerCase()) ? String(reason).toLowerCase() : 'other';
+  const cleanDetails = String(details || '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 1000);
+  const rid = `del_${Date.now()}_${Math.floor(Math.random() * 1e6).toString(36)}`;
+  const row = {
+    id: rid,
+    user_id: _session.user.id,
+    email: String(_session.user.email || '').slice(0, 120),
+    username: sanitizeUsername(username, 'Forgemaster'),
+    reason: rKey,
+    details: cleanDetails,
+    status: 'pending',
+  };
+  const res = await sbFetch('/rest/v1/account_deletion_requests', {
+    method: 'POST',
+    useAuth: true,
+    headers: { Prefer: 'return=minimal' },
+    body: row,
+  });
+  if (res.ok) return { ok: true, id: rid };
+  if (res.status === 404) return { ok: false, error: 'Deletion table missing. Run latest schema.sql in Supabase.' };
+  return { ok: false, error: res.error || 'Could not submit deletion request.' };
+}
+
 function readJsonLocal(store, key, fallback) {
   try {
     const raw = store?.getItem(key);

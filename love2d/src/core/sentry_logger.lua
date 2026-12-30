@@ -101,6 +101,13 @@ local THREAD_SEND = [[
   end
 ]]
 
+local cached_s_tls = nil
+local function s_has_tls()
+  if cached_s_tls ~= nil then return cached_s_tls end
+  cached_s_tls = (pcall(require, "https") or pcall(package.loadlib, "libhttps.so", "luaopen_https") or pcall(require, "ssl.https")) and true or false
+  return cached_s_tls
+end
+
 local function send_envelope(event)
   if not endpoint then endpoint = M.parse_dsn(M.DSN) end
   if not endpoint then return false end
@@ -122,8 +129,7 @@ local function send_envelope(event)
   event.event_id = eid
   local body = header .. "\n" .. item .. "\n" .. json.encode(event)
 
-  local has_tls = pcall(require, "https") or pcall(package.loadlib, "libhttps.so", "luaopen_https") or pcall(require, "ssl.https")
-  if has_tls and type(love) == "table" and love.thread then
+  if s_has_tls() and type(love) == "table" and love.thread then
     local ok = pcall(function()
       local t = love.thread.newThread(THREAD_SEND)
       t:start(endpoint.envelope_url, body)

@@ -64,11 +64,15 @@ local ctx = {
   expandedReportId = nil,
   mpState = nil,
   selMapNodeId = nil,
-  textFocus = nil, -- { key = "rename"|"bio"|"heroName"|"authUser"|"authPass"|"pwCur"|"pwNew"|"armyCode"|"bugText"|"cloudEmail"|"cloudPass"|"cloudUser" }
-  inputs = { rename = "", bio = "", authUser = "", authPass = "", pwCur = "", pwNew = "", armyCode = "", heroName = "Dawn Warden", bugText = "", cloudEmail = "", cloudPass = "", cloudUser = "" },
+  textFocus = nil, -- { key = "rename"|"bio"|"heroName"|"authUser"|"authPass"|"pwCur"|"pwNew"|"armyCode"|"bugText"|"cloudEmail"|"cloudPass"|"cloudUser"|"delDetails"|"delConfirm" }
+  inputs = { rename = "", bio = "", authUser = "", authPass = "", pwCur = "", pwNew = "", armyCode = "", heroName = "Dawn Warden", bugText = "", cloudEmail = "", cloudPass = "", cloudUser = "", delDetails = "", delConfirm = "" },
   cloudMsg = nil,
   cloudMsgOk = false,
   cloudGateTab = "signin",
+  delReason = "privacy",
+  delMsg = nil,
+  delMsgOk = false,
+  delSubmitted = false,
   showPass = false,
   floatKb = false,
   kbShift = false,
@@ -104,6 +108,8 @@ local function has(list, id)
   return false
 end
 
+local build_cloud_snapshot, apply_cloud_snapshot
+
 function M.init()
   local check = registry.validate()
   if not check.ok then
@@ -125,6 +131,21 @@ function M.init()
   audio.init(ctx.meta.settings)
   posthog.init()
   supabase.init()
+  supabase.set_snapshot_provider(build_cloud_snapshot)
+  -- Automatic cloud sync on startup whenever already signed in
+  if supabase.is_signed_in() then
+    local st = supabase.get_status()
+    if st.dirty then
+      local ok_s, snap = pcall(build_cloud_snapshot)
+      if ok_s and snap then pcall(supabase.push_snapshot, snap, nil) end
+    else
+      pcall(supabase.pull_snapshot, function(pr)
+        if pr and pr.ok and pr.exists and pr.snapshot then
+          pcall(apply_cloud_snapshot, pr.snapshot)
+        end
+      end)
+    end
+  end
   ctx.sv = slot_view.new()
   ctx.bv = battle_view.new()
   ctx.previewUnits = {
@@ -140,10 +161,11 @@ local STAGE_BIOMES = {
   [13] = "sky_citadel", [16] = "sunken_sanctum", [19] = "obsidian_caldera", [22] = "starlight_nexus",
 }
 
-local INPUT_MAX = { rename = 18, authUser = 18, heroName = 18, authPass = 32, pwCur = 32, pwNew = 32, bio = 48, armyCode = 120, bugText = 240, cloudEmail = 80, cloudPass = 64, cloudUser = 18 }
+local INPUT_MAX = { rename = 18, authUser = 18, heroName = 18, authPass = 32, pwCur = 32, pwNew = 32, bio = 48, armyCode = 120, bugText = 240, cloudEmail = 80, cloudPass = 64, cloudUser = 18, delDetails = 240, delConfirm = 16 }
 local INPUT_LABELS = {
   rename = "Username", bio = "Bio", heroName = "Hero Name", armyCode = "Army Code",
   bugText = "Bug Report", cloudUser = "Username", cloudEmail = "Email", cloudPass = "Password",
+  delDetails = "Details", delConfirm = "Type DELETE",
 }
 
 local function set_text_focus(key)
@@ -297,7 +319,7 @@ local function draw_floating_kb(fx, fy, fw, fh)
   end
 end
 
-local function build_cloud_snapshot()
+build_cloud_snapshot = function()
   local acc = ctx.account or accounts.get_active()
   local slots = {}
   for s = 1, 3 do
@@ -324,7 +346,7 @@ local function build_cloud_snapshot()
   }
 end
 
-local function apply_cloud_snapshot(snap)
+apply_cloud_snapshot = function(snap)
   if type(snap) ~= "table" then return end
   if type(snap.meta) == "table" and next(snap.meta) ~= nil then
     for k, v in pairs(snap.meta) do ctx.meta[k] = v end
@@ -1772,7 +1794,9 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "account" then
     local acc = ctx.account or accounts.get_active()
     if ctx.accTab == "settings" then ctx.accTab = "hub" end
-    draw_modal_title("ACCOUNT  ·  " .. (acc.isGuest and "GUEST" or string.upper(acc.username)), mx, my + 8, mw)
+    local cs_hdr = supabase.get_status()
+    local disp_name = (not acc.isGuest and acc.username) or (cs_hdr.signedIn and (cs_hdr.email:match("^([^@]+)") or acc.username)) or "GUEST"
+    draw_modal_title("ACCOUNT  ·  " .. string.upper(tostring(disp_name)), mx, my + 8, mw)
     local atabs = { { "hub", "Hub" }, { "profile", "Profile" }, { "heroes", "Heroes" }, { "reports", "Reports" }, { "switch", "Accounts" } }
     for idx, t in ipairs(atabs) do
       ui_w.button(ctx.ui, "atab_" .. t[1], mx + 24 + (idx - 1) * 119, my + 36, 113, 26, t[2], { active = ctx.accTab == t[1], style = "parch", onClick = function() ctx.accTab = t[1]; set_text_focus(nil); audio.play("click") end })
@@ -1783,6 +1807,28 @@ local function draw_modal(fx, fy, fw, fh)
     }
     local fcol = frame_cols[acc.frameColor or 1] or frame_cols[1]
     local titles = { "Forge Knight", "Slot Master", "Boss Slayer", "Arcane Ace", "Mythic Hunter", "Arena Legend" }
+
+    local function do_logout()
+      pcall(function()
+        if supabase.is_signed_in() then
+          local st_now = supabase.get_status()
+          if st_now.dirty then
+            local ok_s, snap = pcall(build_cloud_snapshot)
+            if ok_s and snap then pcall(supabase.push_snapshot, snap, nil) end
+          end
+          supabase.sign_out(nil, { clear_local = true })
+        end
+        ctx.meta = save.load_meta()
+        local _, g = accounts.sign_out()
+        ctx.account = g or accounts.get_active()
+        ctx.meta.equippedSword = store_cat.get_sword(ctx.account.equippedSword)
+        P.apply_theme(store_cat.get_theme(ctx.account.equippedTheme))
+        ctx.inputs.rename = ctx.account.username or "Guest"
+        ctx.inputs.bio = ctx.account.bio or "Forge Challenger"
+        ctx.delMsg = nil; ctx.delSubmitted = false
+      end)
+      ctx.modal = nil; set_text_focus(nil); audio.play("click"); notify("Logged out")
+    end
 
     if ctx.accTab == "hub" or not ctx.accTab then
       ctx.accTab = "hub"
@@ -1810,42 +1856,34 @@ local function draw_modal(fx, fy, fw, fh)
       }
       for idx, c in ipairs(cards) do
         local cx_c = mx + 24 + ((idx - 1) % 2) * 300
-        local cy_c = my + 154 + math.floor((idx - 1) / 2) * 86
+        local cy_c = my + 152 + math.floor((idx - 1) / 2) * 84
         ui_w.rect_bevel(cx_c, cy_c, 290, 74, { 0.10, 0.14, 0.23, 1 }, c.col, P.plumDark, c.col)
         love.graphics.setColor(c.col); love.graphics.print(c.title, cx_c + 16, cy_c + 16)
         love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print(c.sub, cx_c + 16, cy_c + 40)
         ui_w.button(ctx.ui, "hub_" .. c.id, cx_c + 206, cy_c + 21, 72, 32, "OPEN", { style = "gold", onClick = function() ctx.modal = { type = c.id }; audio.play("click") end })
       end
-      -- Clean Sign In / Sign Up action bar (zero extra developer text in Guest account!)
-      local cs = supabase.get_status()
+      -- Clean Auto-Sync status bar + Log Out + Delete Account + Done (ZERO overlap!)
+      local cs = cs_hdr
       if cs.signedIn then
-        local cl_lbl = string.upper(cs.status or "SYNCED")
-        ui_w.rect_bevel(mx + 24, my + 328, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, { 0.24, 0.34, 0.50 }, P.plumDark, { 0.24, 0.34, 0.50 })
-        love.graphics.setColor(P.gold); love.graphics.print(cs.email .. "  [" .. cl_lbl .. "]", mx + 36, my + 336)
-        love.graphics.setColor(0.76, 0.84, 0.94); love.graphics.print(cs.lastSyncAt or "Not synced yet", mx + 36, my + 356)
-        ui_w.button(ctx.ui, "cl_sync", mx + mw - 270, my + 340, 78, 28, "Sync", { style = "gold", onClick = function()
-          supabase.push_snapshot(build_cloud_snapshot(), function(r) notify(r.ok and "Progress synced!" or (r.error or "Sync failed")) end)
+        local em_short = tostring(cs.email or "")
+        if #em_short > 26 then em_short = em_short:sub(1, 24) .. ".." end
+        local st_txt = (cs.status == "syncing" or cs.status == "pending") and "AUTO-SYNCING..." or (cs.status == "error" and "AUTO-SYNC RETRY" or "AUTO-SYNC ON")
+        local st_col = (cs.status == "error") and P.crimson or ((cs.status == "syncing" or cs.status == "pending") and P.gold or P.jade)
+        ui_w.rect_bevel(mx + 24, my + 322, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, { 0.24, 0.34, 0.50 }, P.plumDark, { 0.24, 0.34, 0.50 })
+        love.graphics.setColor(P.gold); love.graphics.print(em_short, mx + 34, my + 331)
+        love.graphics.setColor(st_col); love.graphics.print(st_txt .. (cs.lastSyncAt and (" · " .. cs.lastSyncAt) or ""), mx + 34, my + 351)
+        ui_w.button(ctx.ui, "cl_out", mx + 336, my + 334, 78, 28, "Log Out", { style = "parch", onClick = do_logout })
+        ui_w.button(ctx.ui, "cl_del", mx + 420, my + 334, 114, 28, "Delete Account", { style = "crimson", onClick = function()
+          ctx.delMsg = nil; ctx.delMsgOk = false; ctx.delSubmitted = false
+          ctx.inputs.delDetails = ""; ctx.inputs.delConfirm = ""
+          ctx.modal = { type = "delete_account" }; audio.play("click")
         end })
-        ui_w.button(ctx.ui, "cl_pull", mx + mw - 186, my + 340, 78, 28, "Restore", { style = "sky", onClick = function()
-          supabase.pull_snapshot(function(r)
-            if r.ok and r.exists then apply_cloud_snapshot(r.snapshot); notify("Progress restored!")
-            else notify(r.ok and "No saved data yet" or (r.error or "Restore failed")) end
-          end)
-        end })
-        ui_w.button(ctx.ui, "cl_out", mx + mw - 102, my + 340, 72, 28, "Out", { style = "crimson", onClick = function()
-          supabase.sign_out(nil, { clear_local = true })
-          ctx.meta = save.load_meta()
-          local _, g = accounts.sign_out()
-          ctx.account = g
-          ctx.meta.equippedSword = store_cat.get_sword(g.equippedSword)
-          P.apply_theme(store_cat.get_theme(g.equippedTheme))
-          ctx.inputs.rename = g.username
-          notify("Signed out")
-        end })
+        ui_w.button(ctx.ui, "m_close", mx + 540, my + 334, 68, 28, "Done", { style = "gold", onClick = function() set_text_focus(nil); ctx.modal = nil; ctx.paused = false end })
       else
-        ui_w.button(ctx.ui, "cl_auth", mx + 24, my + 336, mw - 48, 36, "Sign In / Sign Up", { style = "gold", onClick = function()
+        ui_w.button(ctx.ui, "cl_auth", mx + 24, my + 332, mw - 156, 36, "Sign In / Sign Up", { style = "gold", onClick = function()
           ctx.modal = nil; ctx.cloudMsg = nil; ctx.screen = "auth"; audio.play("click")
         end })
+        ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + 332, 96, 36, "Done", { style = "parch", onClick = function() set_text_focus(nil); ctx.modal = nil; ctx.paused = false end })
       end
 
     elseif ctx.accTab == "profile" then
@@ -1922,16 +1960,10 @@ local function draw_modal(fx, fy, fw, fh)
           end
         end })
       end
-      if not acc.isGuest then
-        ui_w.button(ctx.ui, "btn_lo", mx + mw - 124, my + 132, 100, 26, "Sign Out", { style = "crimson", onClick = function()
-          local _, g = accounts.sign_out()
-          ctx.account = g
-          ctx.meta.embers = math.max(0, math.floor(tonumber(g.embers) or 0))
-          ctx.meta.equippedSword = store_cat.get_sword(g.equippedSword)
-          save.save_meta(ctx.meta)
-          P.apply_theme(store_cat.get_theme(g.equippedTheme))
-          ctx.inputs.rename = g.username; notify("Signed out to Guest")
-        end })
+      if cs_hdr.signedIn then
+        ui_w.button(ctx.ui, "btn_lo", mx + mw - 124, my + 132, 100, 26, "Log Out", { style = "crimson", onClick = do_logout })
+      elseif not acc.isGuest then
+        ui_w.button(ctx.ui, "btn_lo", mx + mw - 124, my + 132, 100, 26, "Sign Out", { style = "crimson", onClick = do_logout })
       end
       ui_w.button(ctx.ui, "sw_auth_open", mx + 24, my + 170, mw - 48, 36, "Sign In / Sign Up", { style = "gold", onClick = function()
         ctx.modal = nil; ctx.cloudMsg = nil; ctx.screen = "auth"; audio.play("click")
@@ -2049,7 +2081,54 @@ local function draw_modal(fx, fy, fw, fh)
         end
       end
     end
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() set_text_focus(nil); ctx.modal = nil; ctx.paused = false end })
+    if ctx.accTab ~= "hub" then
+      ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() set_text_focus(nil); ctx.modal = nil; ctx.paused = false end })
+    end
+
+  elseif m.type == "delete_account" then
+    local acc = ctx.account or accounts.get_active()
+    local cs = supabase.get_status()
+    draw_modal_title("DELETE ACCOUNT REQUEST", mx, my + 10, mw)
+    love.graphics.setColor(P.crimson)
+    love.graphics.printf("Submit a request to permanently delete your account & saved cloud data.", mx + 24, my + 42, mw - 48, "center")
+    ui_w.rect_bevel(mx + 24, my + 66, mw - 48, 36, { 0.08, 0.11, 0.18, 1 }, P.crimson, P.plumDark, P.crimson)
+    love.graphics.setColor(P.goldLight)
+    love.graphics.printf("Account: " .. tostring(acc.username or "Player") .. "   ·   " .. tostring(cs.email or ""), mx + 36, my + 77, mw - 72, "center")
+    love.graphics.setColor(P.ink); love.graphics.print("Reason:", mx + 24, my + 120)
+    local reasons = {
+      { "privacy", "Privacy" }, { "switching_account", "Switch Acc" },
+      { "taking_break", "Break" }, { "bugs", "Bugs" }, { "other", "Other" },
+    }
+    for i, r in ipairs(reasons) do
+      ui_w.button(ctx.ui, "dr_" .. r[1], mx + 86 + (i - 1) * 106, my + 114, 100, 26, r[2], { active = (ctx.delReason == r[1]), style = "parch", onClick = function() ctx.delReason = r[1]; audio.play("click") end })
+    end
+    love.graphics.setColor(P.ink); love.graphics.print("Details (optional):", mx + 24, my + 158)
+    ui_w.button(ctx.ui, "in_del_det", mx + 24, my + 178, mw - 48, 34, (ctx.inputs.delDetails ~= "" and ctx.inputs.delDetails or "Tap to add details...") .. (ctx.textFocus == "delDetails" and "_" or ""), { active = ctx.textFocus == "delDetails", style = "parch", onClick = function() set_text_focus("delDetails") end })
+    love.graphics.setColor(P.ink); love.graphics.print("Type DELETE to confirm:", mx + 24, my + 228)
+    ui_w.button(ctx.ui, "in_del_cf", mx + 196, my + 222, 220, 30, (ctx.inputs.delConfirm or "") .. (ctx.textFocus == "delConfirm" and "_" or ""), { active = ctx.textFocus == "delConfirm", style = "parch", onClick = function() set_text_focus("delConfirm") end })
+    if ctx.delMsg then
+      love.graphics.setColor(ctx.delMsgOk and { 0.12, 0.50, 0.22, 1 } or P.crimson)
+      love.graphics.printf(tostring(ctx.delMsg), mx + 24, my + 266, mw - 48, "center")
+    end
+    ui_w.button(ctx.ui, "del_back", mx + 24, my + mh - 46, 110, 32, "Back", { style = "parch", onClick = function() set_text_focus(nil); ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end })
+    ui_w.button(ctx.ui, "del_sub", mx + 148, my + mh - 46, 220, 32, ctx.delSubmitted and "REQUEST SENT" or "Submit Delete Request", { style = "crimson", disabled = ctx.delSubmitted, onClick = function()
+      set_text_focus(nil)
+      local cf = tostring(ctx.inputs.delConfirm or ""):gsub("^%s+", ""):gsub("%s+$", ""):upper()
+      if cf ~= "DELETE" then ctx.delMsg = "Please type DELETE to confirm."; ctx.delMsgOk = false; return end
+      ctx.delMsg = "Submitting request..."; ctx.delMsgOk = true
+      pcall(supabase.submit_deletion_request, ctx.delReason, ctx.inputs.delDetails, acc.username, function(r)
+        if r and r.ok then
+          ctx.delSubmitted = true
+          ctx.delMsg = "Request submitted! We will process your account deletion."
+          ctx.delMsgOk = true
+          notify("Deletion request submitted!")
+        else
+          ctx.delMsg = (r and r.error) or "Failed to submit request."
+          ctx.delMsgOk = false
+        end
+      end)
+    end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 46, 96, 32, "Close", { style = "parch", onClick = function() set_text_focus(nil); ctx.modal = nil end })
 
   elseif m.type == "store" then
     local acc = ctx.account or accounts.get_active()

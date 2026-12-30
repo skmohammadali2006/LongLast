@@ -28,7 +28,9 @@ local last_sync_at = nil
 local dirty = false
 local gate_done = false
 local debounce_timer = nil
+local retry_timer = 10.0
 local pending_snapshot_fn = nil
+local cached_has_tls = nil
 local active_req = nil
 local req_queue = {}
 local worker_thread = nil
@@ -105,8 +107,10 @@ local function load_native_https()
 end
 
 function M.has_tls()
-  if load_native_https() then return true end
-  if pcall(require, "ssl.https") then return true end
+  if cached_has_tls ~= nil then return cached_has_tls end
+  if load_native_https() then cached_has_tls = true; return true end
+  if pcall(require, "ssl.https") then cached_has_tls = true; return true end
+  cached_has_tls = false
   return false
 end
 
@@ -563,9 +567,8 @@ function M.sign_out(cb, opts)
   req_queue = {}
   local old_tok = session and session.access_token or nil
   session_epoch = session_epoch + 1
-  active_req = nil
   if old_tok and cfg.is_configured() then
-    -- Send logout with captured token without retaining session locally
+    -- Send logout with captured token without retaining session locally (strict FIFO after any active request)
     enqueue_request("logout", "POST", "/auth/v1/logout", {}, false, { Authorization = "Bearer " .. old_tok }, nil, false)
   end
   save_session(nil)
@@ -577,6 +580,40 @@ function M.sign_out(cb, opts)
   status = cfg.is_configured() and "signed_out" or "unconfigured"
   last_error = ""
   if cb then cb({ ok = true }) end
+end
+
+function M.submit_deletion_request(reason, details, username, cb)
+  if not M.is_signed_in() then
+    if cb then cb({ ok = false, error = "Please sign in first." }) end
+    return false
+  end
+  local uid = session.user.id
+  local allowed = { privacy = true, switching_account = true, taking_break = true, bugs = true, other = true }
+  local r_key = tostring(reason or "other"):lower()
+  if not allowed[r_key] then r_key = "other" end
+  local det = tostring(details or ""):gsub("[%c]", " "):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 1000)
+  local un = sanitize_text(username, 48, "Forgemaster")
+  local rid = "del_" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
+  local row = {
+    id = rid,
+    user_id = uid,
+    email = tostring(session.user.email or ""):sub(1, 120),
+    username = un,
+    reason = r_key,
+    details = det,
+    status = "pending",
+  }
+  return authed_request("delete_request", "POST", "/rest/v1/account_deletion_requests", row, {
+    Prefer = "return=minimal",
+  }, function(res)
+    if res.ok then
+      if cb then cb({ ok = true, id = rid }) end
+    elseif res.status == 404 then
+      if cb then cb({ ok = false, error = "Deletion table missing. Run latest schema.sql in Supabase." }) end
+    else
+      if cb then cb({ ok = false, error = res.error or "Could not submit deletion request." }) end
+    end
+  end)
 end
 
 local function record_last_sync(ts, uid)
@@ -801,6 +838,12 @@ function M.schedule_sync(snapshot_fn)
   status = "pending"
   pending_snapshot_fn = snapshot_fn
   debounce_timer = cfg.sync_debounce_seconds or 2.0
+  retry_timer = 10.0
+end
+
+function M.set_snapshot_provider(snapshot_fn)
+  pending_snapshot_fn = pending_snapshot_fn or snapshot_fn
+  M._provider = snapshot_fn
 end
 
 function M.update(dt)
@@ -808,8 +851,18 @@ function M.update(dt)
     debounce_timer = debounce_timer - dt
     if debounce_timer <= 0 and not active_req and #req_queue == 0 then
       debounce_timer = nil
-      local fn = pending_snapshot_fn
+      local fn = pending_snapshot_fn or M._provider
       pending_snapshot_fn = nil
+      if fn then
+        local ok, snap = pcall(fn)
+        if ok and snap then M.push_snapshot(snap, nil) end
+      end
+    end
+  elseif dirty and M.is_signed_in() and not active_req and #req_queue == 0 then
+    retry_timer = retry_timer - dt
+    if retry_timer <= 0 then
+      retry_timer = 12.0
+      local fn = pending_snapshot_fn or M._provider
       if fn then
         local ok, snap = pcall(fn)
         if ok and snap then M.push_snapshot(snap, nil) end

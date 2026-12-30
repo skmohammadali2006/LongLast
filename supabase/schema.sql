@@ -375,3 +375,37 @@ create policy "bugs_select_own" on public.bug_reports
 drop policy if exists "bugs_insert_own" on public.bug_reports;
 create policy "bugs_insert_own" on public.bug_reports
   for insert to authenticated with check (auth.uid() = user_id);
+
+-- ============================================================================
+-- 8. Account Deletion Requests (user-submitted form, reviewed in Supabase!)
+--    Append-only for players: users can INSERT & SELECT their own requests only.
+--    ZERO anon access; players cannot alter or delete submitted requests.
+-- ============================================================================
+create table if not exists public.account_deletion_requests (
+  id text not null check (char_length(id) between 1 and 96),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  email text not null default '' check (char_length(email) <= 120),
+  username text not null default '' check (char_length(username) <= 48),
+  reason text not null default 'other' check (reason in ('privacy', 'switching_account', 'taking_break', 'bugs', 'other')),
+  details text not null default '' check (char_length(details) <= 1000),
+  status text not null default 'pending' check (status in ('pending', 'reviewing', 'completed', 'cancelled')),
+  requested_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+create index if not exists idx_deletion_requests_status_time
+  on public.account_deletion_requests (status, requested_at desc);
+
+revoke all on table public.account_deletion_requests from anon, public;
+grant select, insert on table public.account_deletion_requests to authenticated;
+
+alter table public.account_deletion_requests enable row level security;
+alter table public.account_deletion_requests force row level security;
+
+drop policy if exists "del_req_select_own" on public.account_deletion_requests;
+create policy "del_req_select_own" on public.account_deletion_requests
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "del_req_insert_own" on public.account_deletion_requests;
+create policy "del_req_insert_own" on public.account_deletion_requests
+  for insert to authenticated with check (auth.uid() = user_id);
