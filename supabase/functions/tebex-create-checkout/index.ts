@@ -169,11 +169,13 @@ Deno.serve(async (req: Request) => {
     const packageResponse = await readJson(await fetch(packageUrl, { headers: { Accept: "application/json" } }));
     const packageInfo = packageResponse?.data || packageResponse;
     const apiPackageId = String(packageInfo?.id ?? "");
+    const apiPackageName = cleanString(packageInfo?.name, 80);
     const apiPrice = Number(packageInfo?.base_price);
     const apiCurrency = String(packageInfo?.currency || "").toUpperCase();
     const apiType = String(packageInfo?.type || "").toLowerCase();
-    if (apiPackageId !== String(mapping.package_id) || !Number.isFinite(apiPrice) ||
-        Math.abs(apiPrice - amount) > 0.009 || apiCurrency !== currency || apiType !== "single") {
+    if (apiPackageId !== String(mapping.package_id) || apiPackageName !== mapping.product_name ||
+        !Number.isFinite(apiPrice) || Math.abs(apiPrice - amount) > 0.009 ||
+        apiCurrency !== currency || apiType !== "single") {
       return json({ error: "Tebex package details do not match the LongLast one-time purchase configuration." }, 409);
     }
 
@@ -256,7 +258,8 @@ Deno.serve(async (req: Request) => {
       const quantity = Number(basketPackage?.in_basket?.quantity ?? basketPackage?.quantity ?? basketPackage?.qty ?? 0);
       const basketCurrency = String(finalBasket?.currency || "").toUpperCase();
       const basketBasePrice = Number(finalBasket?.base_price);
-      if (packages.length !== 1 || !basketPackage || quantity !== 1 ||
+      if (packages.length !== 1 || !basketPackage ||
+          cleanString(basketPackage?.name, 80) !== mapping.product_name || quantity !== 1 ||
           basketCurrency !== currency || !Number.isFinite(basketBasePrice) ||
           Math.abs(basketBasePrice - amount) > 0.009) {
         throw new Error("Tebex basket does not match the selected LongLast package.");
