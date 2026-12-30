@@ -3,32 +3,32 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Contact Us — LongLast</title>
-  <meta name="description" content="Contact Habar Studio for LongLast player support, bug reports, billing/refund requests, or account deletion help." />
-  <meta name="theme-color" content="#0b0f19" />
+  <title>Contact — LongLast</title>
+  <meta name="description" content="Contact Habar Studio for LongLast support, bug reports, refunds, and account deletion." />
+  <meta name="theme-color" content="#0c0d10" />
   <link rel="icon" type="image/jpeg" href="assets/app_icon.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="site-header" id="top">
     <div class="container nav-inner">
-      <a class="brand" href="index.html" aria-label="LongLast Home">
-        <img src="assets/app_icon.jpg" alt="LongLast crest" class="brand-icon" />
+      <a class="brand" href="index.html">
+        <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon" />
         <span class="brand-name">LONG<span>LAST</span></span>
       </a>
       <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
       <nav class="nav-links" id="navLinks">
-        <a href="index.html#features">Features</a>
+        <a href="index.html#gameplay">Gameplay</a>
         <a href="index.html#arenas">Arenas</a>
+        <a href="index.html#bosses">Bosses</a>
         <a href="about.html">About</a>
-        <a href="contact.html" style="color:#f6cf5e;">Contact</a>
-        <a href="privacy.html">Privacy</a>
-        <a class="btn btn-sm btn-gold" href="index.html#download">Download APK</a>
+        <a href="contact.html" class="active">Contact</a>
+        <a class="btn btn-sm btn-gold" href="index.html#download">Download</a>
       </nav>
     </div>
   </header>
@@ -36,77 +36,69 @@
   <main>
     <section class="page-hero">
       <div class="container">
-        <span class="kicker">PLAYER SUPPORT</span>
+        <span class="eyebrow">Support</span>
         <h1>Contact Us</h1>
-        <p>Need help with your account, an in-app purchase, a bug report, or feedback? Reach out anytime — we review every message personally.</p>
-        <span class="page-meta">Typical Reply Time: 1–3 Business Days</span>
+        <p>Write to us about bugs, cloud sync problems, refunds, or account deletion. We usually reply within 1–3 business days.</p>
       </div>
     </section>
 
     <section class="doc-section">
       <div class="container contact-grid">
-        <aside class="contact-card">
-          <h2 style="font-family:'Cinzel',Georgia,serif;color:#ffe39d;margin-bottom:8px;">Support Channels</h2>
-          <p class="muted" style="margin-bottom:14px;">Choose the fastest option for your request.</p>
+        <aside class="contact-list">
           <div class="contact-item">
-            <span>Support Email</span>
+            <span>Email</span>
             <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a>
           </div>
           <div class="contact-item">
-            <span>Publisher / Studio</span>
-            <p style="margin:0;color:#e2e8f5;">Habar Studio — LongLast</p>
+            <span>Studio</span>
+            <p>Habar Studio</p>
           </div>
           <div class="contact-item">
-            <span>Bug Reports &amp; Code</span>
-            <a class="inline-link" href="https://github.com/skmohammadali2006/LongLast/issues" target="_blank" rel="noopener noreferrer">github.com/skmohammadali2006/LongLast/issues</a>
+            <span>Issues</span>
+            <a class="inline-link" href="https://github.com/skmohammadali2006/LongLast/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
           </div>
           <div class="contact-item">
             <span>Account Deletion</span>
-            <p style="margin:0;color:#cbd5e1;font-size:0.9rem;">Inside the game, open <strong>Account → Hub → Delete Account</strong>, or select <em>Account Deletion Request</em> in the form here.</p>
+            <p class="muted">You can also submit a request inside the game under <strong>Account → Hub → Delete Account</strong>.</p>
           </div>
           <div class="contact-item">
-            <span>In-App Purchase Refunds</span>
-            <p style="margin:0;color:#cbd5e1;font-size:0.9rem;">Include your Receipt ID (<code>pur_...</code>) and account email. Read our <a class="inline-link" href="refund-policy.html">Refund Policy</a> first.</p>
+            <span>Refunds</span>
+            <p class="muted">Include your receipt ID. See the <a class="inline-link" href="refund-policy.html">Refund Policy</a> for eligibility.</p>
           </div>
         </aside>
 
-        <div class="contact-card">
-          <h2 style="font-family:'Cinzel',Georgia,serif;color:#ffe39d;margin-bottom:8px;">Send a Message</h2>
-          <p class="muted" style="margin-bottom:18px;">Powered by Netlify Forms — spam-protected and routed straight to our inbox once deployed on Netlify.</p>
-          <form class="contact-form" name="longlast-contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/contact.html?sent=1">
-            <input type="hidden" name="form-name" value="longlast-contact" />
-            <p class="hidden"><label>Leave empty: <input name="bot-field" /></label></p>
-            <div class="field">
-              <label for="cName">Your Name / In-Game Username</label>
-              <input id="cName" name="name" type="text" maxlength="64" required placeholder="e.g. Forgemaster" />
-            </div>
-            <div class="field">
-              <label for="cEmail">Email Address</label>
-              <input id="cEmail" name="email" type="email" maxlength="120" required placeholder="you@example.com" />
-            </div>
-            <div class="field">
-              <label for="cTopic">Topic</label>
-              <select id="cTopic" name="topic">
-                <option value="general">General Support</option>
-                <option value="bug">Bug / Crash Report</option>
-                <option value="iap_refund">In-App Purchase / Refund Request</option>
-                <option value="account_sync">Account / Cloud Sync Issue</option>
-                <option value="account_deletion">Account Deletion Request</option>
-                <option value="feedback">Feedback / Partnership</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="cReceipt">Receipt ID / Order Number (optional, for refunds)</label>
-              <input id="cReceipt" name="receipt_id" type="text" maxlength="96" placeholder="pur_... or GPA.XXXX-XXXX" />
-            </div>
-            <div class="field">
-              <label for="cMsg">Message</label>
-              <textarea id="cMsg" name="message" rows="5" maxlength="2000" required placeholder="Describe your question, device model, or issue..."></textarea>
-            </div>
-            <div id="contactFormMsg" class="form-msg" aria-live="polite"></div>
-            <button type="submit" class="btn btn-lg btn-gold">Send Message</button>
-          </form>
-        </div>
+        <form class="contact-form" name="longlast-contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/contact.html?sent=1">
+          <input type="hidden" name="form-name" value="longlast-contact" />
+          <p class="hidden"><label>Leave empty: <input name="bot-field" /></label></p>
+          <div class="field">
+            <label for="cName">Name or username</label>
+            <input id="cName" name="name" type="text" maxlength="64" required />
+          </div>
+          <div class="field">
+            <label for="cEmail">Email</label>
+            <input id="cEmail" name="email" type="email" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="cTopic">Topic</label>
+            <select id="cTopic" name="topic">
+              <option value="general">General question</option>
+              <option value="bug">Bug or crash report</option>
+              <option value="iap_refund">In-app purchase / refund</option>
+              <option value="account_sync">Account or cloud save</option>
+              <option value="account_deletion">Account deletion request</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cReceipt">Receipt ID (optional)</label>
+            <input id="cReceipt" name="receipt_id" type="text" maxlength="96" placeholder="pur_... or GPA.XXXX-XXXX" />
+          </div>
+          <div class="field">
+            <label for="cMsg">Message</label>
+            <textarea id="cMsg" name="message" rows="5" maxlength="2000" required></textarea>
+          </div>
+          <div id="contactFormMsg" class="form-msg" aria-live="polite"></div>
+          <div><button type="submit" class="btn btn-lg btn-gold">Send Message</button></div>
+        </form>
       </div>
     </section>
   </main>
@@ -114,37 +106,36 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-grid">
-        <div class="footer-brand">
+        <div>
           <div class="brand">
             <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon sm" />
             <span class="brand-name">LONG<span>LAST</span></span>
           </div>
-          <p class="muted" style="margin-top:10px;max-width:300px;">Tactical 3×3 slot-based auto-battler defense built natively for Android with LÖVE2D 11.5 and secure cloud sync.</p>
+          <p class="muted" style="margin-top:8px;max-width:280px;">3×3 slot auto-battler for Android by Habar Studio.</p>
         </div>
         <div class="footer-col">
           <h4>Game</h4>
-          <a href="index.html#features">Features</a>
-          <a href="index.html#heroes">Heroes</a>
+          <a href="index.html#gameplay">Gameplay</a>
           <a href="index.html#arenas">Arenas</a>
           <a href="index.html#bosses">Bosses</a>
-          <a href="index.html#download">Download APK</a>
+          <a href="index.html#download">Download</a>
         </div>
         <div class="footer-col">
-          <h4>Company</h4>
+          <h4>Studio</h4>
           <a href="about.html">About Us</a>
           <a href="contact.html">Contact Us</a>
           <a href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
         <div class="footer-col">
-          <h4>Legal</h4>
+          <h4>Policies</h4>
           <a href="privacy.html">Privacy Policy</a>
           <a href="terms.html">Terms &amp; Conditions</a>
           <a href="refund-policy.html">Refund Policy</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <p class="muted">© <span id="year">2026</span> LongLast · Habar Studio. All rights reserved.</p>
-        <p class="muted">Support: <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a></p>
+        <p class="muted">© <span id="year">2026</span> Habar Studio</p>
+        <p class="muted"><a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a></p>
       </div>
     </div>
   </footer>
@@ -152,7 +143,7 @@
   <script>
     if (new URLSearchParams(window.location.search).get('sent') === '1') {
       const m = document.getElementById('contactFormMsg');
-      if (m) m.textContent = 'Thank you! Your message has been received. We will reply within 1–3 business days.';
+      if (m) m.textContent = 'Message sent. We will reply within 1–3 business days.';
     }
   </script>
 </body>

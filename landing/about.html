@@ -3,32 +3,32 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>About Us — LongLast</title>
-  <meta name="description" content="Learn about LongLast, Habar Studio, our design philosophy, core technologies, and roadmap." />
-  <meta name="theme-color" content="#0b0f19" />
+  <title>About — LongLast</title>
+  <meta name="description" content="About LongLast and Habar Studio." />
+  <meta name="theme-color" content="#0c0d10" />
   <link rel="icon" type="image/jpeg" href="assets/app_icon.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="site-header" id="top">
     <div class="container nav-inner">
-      <a class="brand" href="index.html" aria-label="LongLast Home">
-        <img src="assets/app_icon.jpg" alt="LongLast crest" class="brand-icon" />
+      <a class="brand" href="index.html">
+        <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon" />
         <span class="brand-name">LONG<span>LAST</span></span>
       </a>
       <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
       <nav class="nav-links" id="navLinks">
-        <a href="index.html#features">Features</a>
+        <a href="index.html#gameplay">Gameplay</a>
         <a href="index.html#arenas">Arenas</a>
-        <a href="about.html" style="color:#f6cf5e;">About</a>
+        <a href="index.html#bosses">Bosses</a>
+        <a href="about.html" class="active">About</a>
         <a href="contact.html">Contact</a>
-        <a href="privacy.html">Privacy</a>
-        <a class="btn btn-sm btn-gold" href="index.html#download">Download APK</a>
+        <a class="btn btn-sm btn-gold" href="index.html#download">Download</a>
       </nav>
     </div>
   </header>
@@ -36,66 +36,47 @@
   <main>
     <section class="page-hero">
       <div class="container">
-        <span class="kicker">HABAR STUDIO</span>
-        <h1>About LongLast</h1>
-        <p>An independent roguelite 3×3 slot-based tactical auto-battler defense game engineered from the ground up for crisp mobile performance and deep replayability.</p>
-        <span class="page-meta">Version 1.0.0 · Native Android (LÖVE2D 11.5)</span>
+        <span class="eyebrow">Habar Studio</span>
+        <h1>About Us</h1>
+        <p>LongLast is an independent Android game made by Habar Studio.</p>
       </div>
     </section>
 
     <section class="doc-section">
       <div class="container">
-        <div class="info-grid">
-          <article class="card">
-            <div class="card-icon gold">⚔</div>
-            <h3>Our Mission</h3>
-            <p>Deliver fast, strategic, tactile mobile battles with meaningful build choices, zero intrusive ads, and player progress that stays safely yours across devices.</p>
-          </article>
-          <article class="card">
-            <div class="card-icon cyan">⚙</div>
-            <h3>Native Performance</h3>
-            <p>Built on native LÖVE2D 11.5 (Lua + C/JNI TLS bridge) with zero WebView wrappers — smooth landscape rendering across <code>arm64-v8a</code>, <code>armeabi-v7a</code>, and <code>x86_64</code>.</p>
-          </article>
-          <article class="card">
-            <div class="card-icon jade">🛡</div>
-            <h3>Clean &amp; Transparent</h3>
-            <p>Offline Guest play works right out of the box. Optional cloud accounts use strict Row Level Security, zero ad SDKs, and an in-game account deletion request form.</p>
-          </article>
-        </div>
+        <article class="doc-body">
+          <h2>What LongLast Is</h2>
+          <p>LongLast is a single-player and local pass-and-play tactical auto-battler where your draft happens on a 3×3 slot machine. Pull the lever, lock useful tiles, nudge bad reels, merge matching heroes, and watch your squad clash in real time.</p>
+          <p>It runs as a native Android app with landscape lock, touch and floating keyboard controls, offline Guest play, and optional automatic cloud saves so you keep your heroes, swords, skill tree, and match history if you switch phones.</p>
 
-        <div class="doc-body">
-          <h2>The Story Behind LongLast</h2>
-          <p><strong>LongLast</strong> started with a simple question: <em>what if drafting your fantasy army felt as thrilling as pulling a mechanical lever — and every single match mattered on a real-time battlefield?</em></p>
-          <p>Created independently by <strong>Habar Studio</strong>, LongLast combines slot-based tactical drafting (locks, nudges, 2×2 rotations, wild boosts, and risk-reward curses) with unit absorption, evolution paths, elemental arenas, branching open-loop maps, forged swords, custom-built heroes, and permanent skill-tree progression.</p>
-
-          <h2>What's Inside the Game</h2>
+          <h2>What's Included</h2>
           <ul>
-            <li><strong>8 Elemental Arenas:</strong> Sunlit Glade, Deep Cavern, Redrock Canyon, Frostveil Citadel, Sky Citadel, Sunken Sanctum, Obsidian Caldera, and Starlight Nexus — each with its own 10-node branching map.</li>
-            <li><strong>5 World Bosses &amp; Escalating Infinite Mode:</strong> Telegraphed abilities, phase transformations, and endless levels that scale 10–20% harder every stage.</li>
-            <li><strong>Hero Forge &amp; 12-Node Skill Tree:</strong> Customize avatars, frames, badges, forged swords, battle emotes, and custom heroes saved persistently to your profile.</li>
-            <li><strong>20 Real CC0 Foley SFX:</strong> Multi-variation sword clashes, blade slashes, fire blasts, shield blocks, boss roars, and coin/gem loot audio.</li>
-            <li><strong>Play Offline or Auto-Sync Online:</strong> Start immediately as a Guest. Sign up anytime to automatically back up and sync heroes, purchases, skill trees, saves, and full battle reports via Supabase.</li>
+            <li>8 arenas with 10-node branching maps: Sunlit Glade, Deep Cavern, Redrock Canyon, Frostveil Citadel, Sky Citadel, Sunken Sanctum, Obsidian Caldera, and Starlight Nexus.</li>
+            <li>5 world bosses, Boss Rush, Daily Challenge, Local 2P Duel, and Infinite Mode (each level scales 10–20% harder).</li>
+            <li>12-node permanent skill tree across Economy, Combat, and Tactics.</li>
+            <li>Hero Forge for building custom fighters, plus forged swords, battle emotes, and UI themes.</li>
+            <li>No forced ads.</li>
           </ul>
 
-          <h2>Technology Stack</h2>
+          <h2>How We Build It</h2>
           <div class="doc-table-wrap">
             <table class="doc-table">
               <thead>
-                <tr><th>Layer</th><th>Technology</th><th>Purpose</th></tr>
+                <tr><th>Part</th><th>Tool</th></tr>
               </thead>
               <tbody>
-                <tr><td>Native Android Game</td><td>LÖVE2D 11.5 (Lua) + native <code>libhttps.so</code></td><td>60 FPS edge-to-edge rendering, touch &amp; TLS 1.2/1.3 networking</td></tr>
-                <tr><td>Cloud Auth &amp; Database</td><td>Supabase (PostgreSQL + FORCE RLS)</td><td>Accounts, saves, purchase ledger, inventory &amp; battle history</td></tr>
-                <tr><td>Crash &amp; Error Diagnostics</td><td>Sentry</td><td>Anonymous Lua error diagnostics to fix bugs faster</td></tr>
-                <tr><td>Product Analytics</td><td>PostHog (EU Cloud)</td><td>Zero-PII screen &amp; gameplay health metrics</td></tr>
-                <tr><td>CI / Signed Releases</td><td>GitHub Actions + Release Keystore</td><td>Verified signed APKs ready for seamless updates</td></tr>
+                <tr><td>Game Engine</td><td>LÖVE2D (Lua) native Android APK</td></tr>
+                <tr><td>Accounts &amp; Saves</td><td>Supabase</td></tr>
+                <tr><td>Crash Reporting</td><td>Sentry</td></tr>
+                <tr><td>Anonymous Usage Metrics</td><td>PostHog (EU)</td></tr>
+                <tr><td>Web Hosting</td><td>Netlify</td></tr>
               </tbody>
             </table>
           </div>
 
-          <h2>Get in Touch</h2>
-          <p>Questions, feedback, partnership inquiries, or bug reports? Visit our <a class="inline-link" href="contact.html">Contact Us</a> page or browse the source and releases on <a class="inline-link" href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
-        </div>
+          <h2>Contact</h2>
+          <p>Send feedback, bug reports, or billing questions through our <a class="inline-link" href="contact.html">Contact page</a>, email <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a>, or open an issue on <a class="inline-link" href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+        </article>
       </div>
     </section>
   </main>
@@ -103,37 +84,36 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-grid">
-        <div class="footer-brand">
+        <div>
           <div class="brand">
             <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon sm" />
             <span class="brand-name">LONG<span>LAST</span></span>
           </div>
-          <p class="muted" style="margin-top:10px;max-width:300px;">Tactical 3×3 slot-based auto-battler defense built natively for Android with LÖVE2D 11.5 and secure cloud sync.</p>
+          <p class="muted" style="margin-top:8px;max-width:280px;">3×3 slot auto-battler for Android by Habar Studio.</p>
         </div>
         <div class="footer-col">
           <h4>Game</h4>
-          <a href="index.html#features">Features</a>
-          <a href="index.html#heroes">Heroes</a>
+          <a href="index.html#gameplay">Gameplay</a>
           <a href="index.html#arenas">Arenas</a>
           <a href="index.html#bosses">Bosses</a>
-          <a href="index.html#download">Download APK</a>
+          <a href="index.html#download">Download</a>
         </div>
         <div class="footer-col">
-          <h4>Company</h4>
+          <h4>Studio</h4>
           <a href="about.html">About Us</a>
           <a href="contact.html">Contact Us</a>
           <a href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
         <div class="footer-col">
-          <h4>Legal</h4>
+          <h4>Policies</h4>
           <a href="privacy.html">Privacy Policy</a>
           <a href="terms.html">Terms &amp; Conditions</a>
           <a href="refund-policy.html">Refund Policy</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <p class="muted">© <span id="year">2026</span> LongLast · Habar Studio. All rights reserved.</p>
-        <p class="muted">Support: <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a></p>
+        <p class="muted">© <span id="year">2026</span> Habar Studio</p>
+        <p class="muted"><a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a></p>
       </div>
     </div>
   </footer>
