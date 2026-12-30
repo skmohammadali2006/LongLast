@@ -159,7 +159,8 @@ local function build_cloud_snapshot()
     saveSlots = slots,
     audioPrefs = audio.get_state(),
     bugReports = accounts.load_bugs(),
-    battleReports = save.load_battle_reports(acc.id),
+    -- Include ALL local battle reports (including Guest history) when migrating/syncing!
+    battleReports = save.load_battle_reports(nil),
   }
 end
 
@@ -1653,26 +1654,25 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print(c.sub, cx_c + 16, cy_c + 40)
         ui_w.button(ctx.ui, "hub_" .. c.id, cx_c + 206, cy_c + 21, 72, 32, "OPEN", { style = "gold", onClick = function() ctx.modal = { type = c.id }; audio.play("click") end })
       end
-      -- Supabase Cloud Sync strip
+      -- Clean Sign In / Sign Up action bar (zero extra developer text in Guest account!)
       local cs = supabase.get_status()
-      local cl_lbl = not cs.configured and "SETUP NEEDED" or (cs.signedIn and string.upper(cs.status or "SYNCED") or "OFFLINE / GUEST")
-      ui_w.rect_bevel(mx + 24, my + 328, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, { 0.24, 0.34, 0.50 }, P.plumDark, { 0.24, 0.34, 0.50 })
-      love.graphics.setColor(P.gold); love.graphics.print("SUPABASE CLOUD  [" .. cl_lbl .. "]", mx + 36, my + 336)
-      love.graphics.setColor(0.76, 0.84, 0.94)
-      love.graphics.print(cs.signedIn and (cs.email .. "  ·  " .. (cs.lastSyncAt or "Not synced")) or (cs.configured and "Sign in to sync across devices" or "Set URL & key in supabase_config.lua"), mx + 36, my + 356)
       if cs.signedIn then
+        local cl_lbl = string.upper(cs.status or "SYNCED")
+        ui_w.rect_bevel(mx + 24, my + 328, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, { 0.24, 0.34, 0.50 }, P.plumDark, { 0.24, 0.34, 0.50 })
+        love.graphics.setColor(P.gold); love.graphics.print(cs.email .. "  [" .. cl_lbl .. "]", mx + 36, my + 336)
+        love.graphics.setColor(0.76, 0.84, 0.94); love.graphics.print(cs.lastSyncAt or "Not synced yet", mx + 36, my + 356)
         ui_w.button(ctx.ui, "cl_sync", mx + mw - 270, my + 340, 78, 28, "Sync", { style = "gold", onClick = function()
-          supabase.push_snapshot(build_cloud_snapshot(), function(r) notify(r.ok and "Synced to Supabase!" or (r.error or "Sync failed")) end)
+          supabase.push_snapshot(build_cloud_snapshot(), function(r) notify(r.ok and "Progress synced!" or (r.error or "Sync failed")) end)
         end })
         ui_w.button(ctx.ui, "cl_pull", mx + mw - 186, my + 340, 78, 28, "Restore", { style = "sky", onClick = function()
           supabase.pull_snapshot(function(r)
-            if r.ok and r.exists then apply_cloud_snapshot(r.snapshot); notify("Cloud save restored!")
-            else notify(r.ok and "No cloud save yet" or (r.error or "Restore failed")) end
+            if r.ok and r.exists then apply_cloud_snapshot(r.snapshot); notify("Progress restored!")
+            else notify(r.ok and "No saved data yet" or (r.error or "Restore failed")) end
           end)
         end })
         ui_w.button(ctx.ui, "cl_out", mx + mw - 102, my + 340, 72, 28, "Out", { style = "crimson", onClick = function() supabase.sign_out(); notify("Signed out") end })
       else
-        ui_w.button(ctx.ui, "cl_auth", mx + mw - 178, my + 340, 146, 28, "Sign In / Sign Up", { style = "sky", onClick = function()
+        ui_w.button(ctx.ui, "cl_auth", mx + 24, my + 336, mw - 48, 36, "Sign In / Sign Up", { style = "gold", onClick = function()
           ctx.modal = nil; ctx.cloudMsg = nil; ctx.screen = "auth"; audio.play("click")
         end })
       end
@@ -2424,8 +2424,11 @@ function M.draw(mx, my, fx, fy, fw, fh)
         supabase.sign_up(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, ctx.inputs.cloudUser, function(r)
           if not r.ok then ctx.cloudMsg = r.error or "Sign up failed."; ctx.cloudMsgOk = false; return end
           if r.needsConfirmation then ctx.cloudMsg = r.message; ctx.cloudMsgOk = true; ctx.cloudGateTab = "signin"; return end
+          -- Preserve Guest username if none typed & auto-sync ALL local Guest progress!
+          local un = tostring(ctx.inputs.cloudUser or ""):gsub("^%s+", ""):gsub("%s+$", "")
+          if #un > 0 and ctx.account then ctx.account.username = un:sub(1, 18); accounts.save(ctx.account) end
           supabase.push_snapshot(build_cloud_snapshot(), nil)
-          notify("Cloud account ready!"); ctx.screen = "menu"; audio.play("evolve")
+          notify("Account created & progress synced!"); ctx.screen = "menu"; audio.play("evolve")
         end)
       else
         supabase.sign_in(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, function(r)

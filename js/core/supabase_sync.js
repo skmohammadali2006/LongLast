@@ -68,9 +68,9 @@ export function toSafeIso(val, fallbackIso = new Date().toISOString()) {
 export function formatConfigError(cfg = SUPABASE_CONFIG) {
   const issue = getConfigIssue(cfg);
   if (issue === 'secret_key_blocked') return 'SECURITY BLOCK: Never use a service_role or sb_secret_ key in client code! Use the public anon/publishable key.';
-  if (issue === 'invalid_url') return 'Invalid Supabase URL. Must be https://your-project.supabase.co';
-  if (issue === 'invalid_key') return 'Invalid Supabase anon/publishable key.';
-  return 'Supabase is not configured yet. Add your URL & public anon key in js/core/supabase_config.js, or tap Play Offline / Guest.';
+  if (issue === 'invalid_url') return 'Invalid server URL.';
+  if (issue === 'invalid_key') return 'Invalid API key.';
+  return 'Service unavailable right now. Please try again later.';
 }
 
 function minimalSession(raw) {

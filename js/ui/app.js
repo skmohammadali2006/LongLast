@@ -272,7 +272,8 @@ function getCloudSnapshot() {
     meta,
     account,
     customHeroes: loadCustomHeroes(),
-    battleReports: loadBattleReports(account?.id),
+    // Include ALL local battle reports (including Guest history) when syncing/migrating!
+    battleReports: loadBattleReports(null),
     audioPrefs: { sfxEnabled: audio.sfxEnabled, musicEnabled: audio.musicEnabled, volume: audio.volume },
   });
 }
@@ -1903,20 +1904,36 @@ function render() {
         authTab = 'signin';
         return;
       }
+      if (isUp) {
+        // Brand-new account: auto-sync ALL existing local Guest progress straight to cloud!
+        if (uname.trim()) { account.username = uname.trim().slice(0, 18); }
+        const st = getSyncStatus();
+        if (st.userId) account.cloudUserId = st.userId;
+        saveAccount(account);
+        const upRes = await pushFullSnapshot(getCloudSnapshot(), { silent: true });
+        showToast(upRes.ok ? 'Account created & progress synced!' : 'Account created! Sync pending.');
+        audio.levelUp();
+        screen = 'menu';
+        render();
+        return;
+      }
       // On sign-in: pull existing cloud save safely! NEVER overwrite cloud if pull failed!
       const pulled = await pullFullSnapshot();
       if (!pulled.ok) {
-        if (btn) { btn.disabled = false; btn.textContent = isUp ? 'SIGN UP' : 'SIGN IN'; }
-        setMsg(`Signed in, but could not check cloud save: ${pulled.error}. Tap Restore later from Account Hub.`);
+        if (btn) { btn.disabled = false; btn.textContent = 'SIGN IN'; }
+        setMsg(`Signed in, but could not load saved data: ${pulled.error}`);
         return;
       }
       if (pulled.exists && pulled.snapshot) {
         applyCloudSnapshot(pulled.snapshot);
-        showToast('Cloud progress restored!');
+        showToast('Progress restored!');
       } else {
-        if (uname) { account.username = uname.trim().slice(0, 18) || account.username; saveAccount(account); }
+        // New confirmed account with empty cloud: auto-migrate ALL local Guest data!
+        const st = getSyncStatus();
+        if (st.userId) account.cloudUserId = st.userId;
+        saveAccount(account);
         await pushFullSnapshot(getCloudSnapshot(), { silent: true });
-        showToast('Cloud account synced!');
+        showToast('Signed in & progress synced!');
       }
       audio.levelUp();
       screen = 'menu';
@@ -3078,23 +3095,24 @@ function renderModal() {
         </div>
         ${(() => {
           const cs = getSyncStatus();
-          const label = !cs.configured ? 'SETUP NEEDED' : cs.signedIn ? (cs.status || 'SYNCED').toUpperCase() : 'OFFLINE / GUEST';
-          const cls = !cs.configured ? '' : cs.status === 'synced' ? 'synced' : cs.status === 'error' ? 'error' : (cs.status === 'syncing' || cs.status === 'pending') ? 'syncing' : '';
+          if (!cs.signedIn) {
+            return `<div style="margin-top:8px;">
+              <button id="btnCloudOpenAuth" class="btn-spin" style="width:100%;height:34px;font-size:12px;font-weight:900;letter-spacing:0.4px;">Sign In / Sign Up</button>
+            </div>`;
+          }
+          const label = (cs.status || 'SYNCED').toUpperCase();
+          const cls = cs.status === 'synced' ? 'synced' : cs.status === 'error' ? 'error' : (cs.status === 'syncing' || cs.status === 'pending') ? 'syncing' : '';
           const lastDt = cs.lastSyncAt ? new Date(cs.lastSyncAt) : null;
           const lastStr = (lastDt && !Number.isNaN(lastDt.getTime())) ? `Last sync: ${lastDt.toLocaleString()}` : 'Not synced yet';
           return `<div class="cloud-sync-bar">
             <div style="min-width:0;flex:1;">
-              <b style="color:#f6cf5e;">SUPABASE CLOUD</b> <span class="cloud-badge ${cls}">${esc(label)}</span>
-              <div class="muted" style="font-size:9px;margin-top:2px;">${cs.signedIn ? `${esc(cs.email)} · ${esc(lastStr)}` : (cs.configured ? 'Sign in to back up & sync across devices.' : 'Paste URL & anon key in supabase_config.js')}</div>
+              <b style="color:#f6cf5e;">${esc(cs.email)}</b> <span class="cloud-badge ${cls}">${esc(label)}</span>
+              <div class="muted" style="font-size:9px;margin-top:2px;">${esc(lastStr)}</div>
             </div>
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              ${cs.signedIn ? `
-                <button id="btnCloudSyncNow" class="btn-xs btn-spin">Sync Now</button>
-                <button id="btnCloudPull" class="btn-xs btn-sky">Restore</button>
-                <button id="btnCloudSignOut" class="btn-xs btn-fight">Sign Out</button>
-              ` : `
-                <button id="btnCloudOpenAuth" class="btn-xs btn-sky">${cs.configured ? 'Sign In / Sign Up' : 'Cloud Login'}</button>
-              `}
+              <button id="btnCloudSyncNow" class="btn-xs btn-spin">Sync</button>
+              <button id="btnCloudPull" class="btn-xs btn-sky">Restore</button>
+              <button id="btnCloudSignOut" class="btn-xs btn-fight">Sign Out</button>
             </div>
           </div>`;
         })()}

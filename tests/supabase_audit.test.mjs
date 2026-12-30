@@ -114,4 +114,22 @@ assert.equal(snap.accountSnapshot.embers, 0);
 assert.deepEqual(snap.accountSnapshot.ownedItems, ['sword_iron']);
 assert.equal(snap.customHeroes.length, 12);
 
-console.log('✓ Supabase Security & Sync Audit Test Suite PASSED (9/9 groups verified)!');
+// 10. Guest -> Sign Up migration captures ALL local data (slots, heroes, reports, meta, audio, bugs)!
+const gStore = makeMemStorage();
+gStore.setItem('fateforge_meta_v2', JSON.stringify({ embers: 340, unlocks: ['start_gold'], wins: 5, bestWave: 9 }));
+gStore.setItem('fateforge_custom_heroes_v1', JSON.stringify([{ id: 'ch_1', name: 'GuestKnight' }]));
+gStore.setItem('fateforge_battle_reports_v1', JSON.stringify([{ id: 'br_g1', accountId: 'guest', wave: 3, outcome: 'win' }]));
+gStore.setItem('fateforge_slot_1_v2', JSON.stringify({ schemaVersion: 2, run: { wave: 4 } }));
+gStore.setItem('fateforge_bug_reports_v1', JSON.stringify([{ text: 'test bug' }]));
+gStore.setItem('fateforge_audio_prefs_v1', JSON.stringify({ sfxEnabled: true, musicEnabled: false, volume: 0.7 }));
+const gSnap = buildFullLocalSnapshot({ account: { id: 'guest', username: 'Traveler', embers: 340, ownedItems: ['sword_ember', 'hero_ironclad'] } }, gStore);
+assert.equal(gSnap.meta.embers, 340);
+assert.equal(gSnap.meta.wins, 5);
+assert.equal(gSnap.customHeroes[0].name, 'GuestKnight');
+assert.equal(gSnap.battleReports[0].id, 'br_g1');
+assert.equal(gSnap.saveSlots.slot1.run.wave, 4);
+assert.equal(gSnap.bugReports[0].text, 'test bug');
+assert.equal(gSnap.audioPrefs.musicEnabled, false);
+assert.deepEqual(gSnap.accountSnapshot.ownedItems, ['sword_ember', 'hero_ironclad']);
+
+console.log('✓ Supabase Security & Sync Audit Test Suite PASSED (10/10 groups verified)!');

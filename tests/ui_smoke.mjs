@@ -72,7 +72,11 @@ assert.ok(els.get('modalHost').innerHTML.includes('SKILL TREE'), 'Account Hub mu
 assert.ok(els.get('modalHost').innerHTML.includes('HERO FORGE'), 'Account Hub must expose Hero Forge');
 assert.ok(els.get('modalHost').innerHTML.includes('COLLECTION'), 'Account Hub must expose Collection');
 assert.ok(els.get('modalHost').innerHTML.includes('STORE'), 'Account Hub must expose Store');
-assert.ok(els.get('modalHost').innerHTML.includes('SUPABASE CLOUD'), 'Account Hub must expose Supabase Cloud Sync bar');
+assert.ok(els.get('modalHost').innerHTML.includes('Sign In / Sign Up'), 'Guest Account Hub must expose clean Sign In / Sign Up button');
+assert.ok(!els.get('modalHost').innerHTML.includes('SUPABASE CLOUD'), 'Guest Account Hub must NOT show SUPABASE CLOUD text');
+assert.ok(!els.get('modalHost').innerHTML.includes('SETUP NEEDED'), 'Guest Account Hub must NOT show SETUP NEEDED text');
+assert.ok(!els.get('modalHost').innerHTML.includes('Cloud Login'), 'Guest Account Hub must NOT show Cloud Login text');
+assert.ok(!els.get('modalHost').innerHTML.includes('OFFLINE / GUEST'), 'Guest Account Hub must NOT show OFFLINE / GUEST text');
 assert.ok(!els.get('modalHost').innerHTML.includes('data-acctab="settings"'), 'Account modal must NOT contain Settings tab');
 els.get('mClose').onclick();
 
