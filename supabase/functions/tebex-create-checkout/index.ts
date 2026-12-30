@@ -237,7 +237,7 @@ Deno.serve(async (req: Request) => {
       const finalBasket = finalResponse?.data || finalResponse || addedBasket;
       const packages = Array.isArray(finalBasket?.packages) ? finalBasket.packages : [];
       const basketPackage = packages.find((p: any) => String(p?.id) === String(mapping.package_id));
-      const quantity = Number(basketPackage?.in_basket?.quantity ?? basketPackage?.quantity ?? 0);
+      const quantity = Number(basketPackage?.in_basket?.quantity ?? basketPackage?.quantity ?? basketPackage?.qty ?? 0);
       const basketCurrency = String(finalBasket?.currency || "").toUpperCase();
       const basketBasePrice = Number(finalBasket?.base_price);
       if (packages.length !== 1 || !basketPackage || quantity !== 1 ||
