@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20261231-0338">
+  <link rel="stylesheet" href="/styles.css?v=20261231-0415">
 </head>
 <body>
   <div class="topbar">
@@ -183,22 +183,13 @@
           </div>
           <p class="section-intro">Travel across branching maps filled with battles, elite encounters, shrines, treasure caches and forge shops.</p>
         </div>
-        <div class="arena-showcase">
-          <div class="arena-image-frame">
-            <img id="arenaImage" src="/assets/bg_meadow.jpg" alt="Sunlit Glade arena">
-            <div class="arena-image-shade"></div>
-            <div class="arena-copy">
-              <span id="arenaTag">ARENA 01 / 08</span>
-              <h3 id="arenaName">Sunlit Glade</h3>
-              <p id="arenaDescription">Meadow roads with goblin ambushes, shrines, and merchant supply caches.</p>
-            </div>
-            <div class="arena-arrows">
-              <button class="round-control" id="arenaPrev" aria-label="Previous arena">‹</button>
-              <button class="round-control" id="arenaNext" aria-label="Next arena">›</button>
-            </div>
-          </div>
-          <div class="arena-tabs" id="arenaTabs" aria-label="Choose an arena"></div>
+        <div class="gallery-controls swipe-controls">
+          <p>Swipe to explore every world, or use the arrows.</p>
+          <button class="round-control" id="arenaPrev" aria-label="Previous arenas">‹</button>
+          <button class="round-control" id="arenaNext" aria-label="Next arenas">›</button>
         </div>
+        <div class="arena-track" id="arenaTrack" aria-label="Swipeable LongLast arena gallery"></div>
+        <div class="gallery-foot"><span>8 ARENAS IN THE WORLD</span><span>SWIPE OR USE THE ARROWS TO EXPLORE</span></div>
       </div>
     </section>
 
@@ -210,9 +201,14 @@
             <p class="section-eyebrow">THEY ARE WAITING</p>
             <h2>Stand against the <em>bosses.</em></h2>
           </div>
-          <p class="section-intro">Learn each encounter, protect your frontline and bring the right squad to the fight.</p>
+          <div class="gallery-controls">
+            <p>Study every encounter before you face it.</p>
+            <button class="round-control" id="bossPrev" aria-label="Previous bosses">‹</button>
+            <button class="round-control" id="bossNext" aria-label="Next bosses">›</button>
+          </div>
         </div>
-        <div class="boss-grid" id="bossGrid"></div>
+        <div class="boss-track" id="bossTrack" aria-label="Swipeable LongLast boss gallery"></div>
+        <div class="gallery-foot"><span>4 BOSS ENCOUNTERS</span><span>SWIPE OR USE THE ARROWS TO EXPLORE</span></div>
       </div>
     </section>
 
