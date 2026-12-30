@@ -110,7 +110,7 @@ begin
     'banked_coins', v_coins
   );
 end;
-$function$
+$function$;
 
 
 revoke all on function private.merge_game_wallet_snapshot_internal(uuid,integer,integer,integer,integer,integer,integer) from public, anon;
