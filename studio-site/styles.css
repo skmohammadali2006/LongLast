@@ -124,7 +124,16 @@ a{color:inherit;text-decoration:none}img{display:block;max-width:100%}button{fon
 
 /* Arena showcase */
 .arena-section{background:#13151a}
-.arena-showcase{border:1px solid rgba(217,173,84,.3);background:#090a0d}
+.swipe-controls{justify-content:flex-end;margin:0 0 18px}
+.arena-track,.boss-track{display:flex;gap:13px;overflow-x:auto;padding:7px 3px 17px;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#765c32 #17191f;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+.arena-card{position:relative;flex:0 0 min(470px,78vw);height:330px;scroll-snap-align:start;overflow:hidden;border:1px solid rgba(217,173,84,.28);background:#090a0d}
+.arena-card>img{width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.arena-card:hover>img{transform:scale(1.045)}
+.arena-card-shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,6,8,.94),rgba(5,6,8,.12) 75%)}
+.arena-card-info{position:absolute;left:23px;right:20px;bottom:22px}
+.arena-card-info span{color:var(--gold-light);font-size:8px;font-weight:900;letter-spacing:.19em}
+.arena-card-info h3{margin:8px 0 5px;font:800 27px/1.1 var(--font-head)}
+.arena-card-info p{max-width:380px;margin:0;color:#d7d2c9;font-size:10px;line-height:1.65}
 .arena-image-frame{height:470px;position:relative;overflow:hidden;background:#14161a}
 .arena-image-frame>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .25s}
 .arena-image-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,6,8,.82),rgba(5,6,8,.1) 76%),linear-gradient(0deg,rgba(5,6,8,.58),transparent 60%)}
@@ -139,7 +148,8 @@ a{color:inherit;text-decoration:none}img{display:block;max-width:100%}button{fon
 
 /* Boss gallery */
 .bosses-section{background:#0b0c0f}
-.boss-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.boss-track{margin-top:4px}
+.boss-card{flex:0 0 245px;scroll-snap-align:start;background:#17191f;border:1px solid rgba(255,255,255,.12);overflow:hidden}
 .boss-card{background:#17191f;border:1px solid rgba(255,255,255,.12);overflow:hidden}
 .boss-art{height:260px;position:relative;overflow:hidden;background:linear-gradient(180deg,#e6f2fa,#c2def1);border-bottom:1px solid #d1e4f1}
 .boss-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;padding:8px 4px 0}
@@ -195,7 +205,6 @@ a{color:inherit;text-decoration:none}img{display:block;max-width:100%}button{fon
   .experience-grid{grid-template-columns:1fr 1fr;grid-template-rows:260px 230px 230px}
   .experience-card-large{grid-row:span 1}
   .experience-card-wide{grid-column:span 2}
-  .boss-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .systems-layout{gap:45px}
 }
 @media(max-width:680px){
@@ -249,14 +258,13 @@ a{color:inherit;text-decoration:none}img{display:block;max-width:100%}button{fon
   .character-art{height:218px}
   .character-info h3{font-size:15px}
   .gallery-foot{font-size:6px}
-  .arena-image-frame{height:390px}
-  .arena-copy{left:19px;right:65px;bottom:28px}
-  .arena-copy h3{font-size:31px}
-  .arena-copy p{font-size:10px}
-  .arena-arrows{right:13px;bottom:13px}
-  .arena-tab{min-width:100px;padding:13px 9px;font-size:7px}
-  .boss-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .arena-card{flex-basis:84vw;height:270px}
+  .arena-card-info{left:16px;right:15px;bottom:16px}
+  .arena-card-info h3{font-size:23px}
+  .arena-card-info p{font-size:9px}
+  .boss-card{flex-basis:190px}
   .boss-art{height:205px}
+  .boss-track,.arena-track{gap:9px}
   .boss-info{padding:12px}
   .boss-info h3{font-size:14px}
   .boss-info p{font-size:8px}
