@@ -18,8 +18,10 @@ local SESSION_FILE = "longlast_supabase_session_v1.json"
 local GATE_FILE = "longlast_auth_gate_v1.json"
 local DIRTY_FILE = "longlast_sync_dirty_v1.json"
 local LAST_SYNC_FILE = "longlast_last_sync_v1.json"
+local OWNER_FILE = "longlast_data_owner_v1.txt"
 
 local session = nil
+local session_epoch = 0
 local status = cfg.is_configured() and "signed_out" or "unconfigured"
 local last_error = ""
 local last_sync_at = nil
@@ -150,6 +152,32 @@ function M.init()
   load_persisted()
 end
 
+function M.get_data_owner()
+  local o = read_file(OWNER_FILE)
+  return (o and #o > 0) and o or "guest"
+end
+
+function M.set_data_owner(owner)
+  write_file(OWNER_FILE, tostring(owner or "guest"))
+end
+
+function M.can_migrate_local_to(uid)
+  local o = M.get_data_owner()
+  return o == "" or o == "guest" or o == uid
+end
+
+function M.clear_cloud_local_cache()
+  remove_file("fateforge_meta_v2.json")
+  remove_file("fateforge_battle_reports_v2.json")
+  remove_file("fateforge_custom_heroes_v1.json")
+  remove_file("fateforge_bug_reports_v1.json")
+  for s = 1, 3 do
+    remove_file("fateforge_slot_" .. s .. "_v2.json")
+    remove_file("fateforge_slot_" .. s .. "_v2.bak.json")
+  end
+  M.set_data_owner("guest")
+end
+
 function M.is_auth_gate_done() return gate_done or session ~= nil end
 
 function M.mark_auth_gate_done(mode)
@@ -193,18 +221,22 @@ local THREAD_HTTP = [[
   local req = json.decode(req_json)
   local function respond(tbl) out:push(json.encode(tbl)) end
 
-  -- 1. Prefer lua-https (LÖVE 12 / bundled lua-https)
+  -- 1. Prefer lua-https (LÖVE 12 / bundled lua-https; uses OS TLS trust store!)
   local ok_lh, lhttps = pcall(require, "https")
   if ok_lh and lhttps and lhttps.request then
     local opts = { method = req.method or "GET", headers = req.headers or {} }
     if req.body and #req.body > 0 then opts.data = req.body end
-    local code, body = lhttps.request(req.url, opts)
+    local ok_call, code, body = pcall(lhttps.request, req.url, opts)
+    if not ok_call then
+      respond({ ok = false, offline = true, status = 0, error = tostring(code or "HTTPS error") })
+      return
+    end
     local ncode = tonumber(code) or 0
     respond({ ok = ncode >= 200 and ncode < 300, status = ncode, body = body or "" })
     return
   end
 
-  -- 2. Fallback to LuaSec (ssl.https) enforcing TLS 1.2+
+  -- 2. Fallback to LuaSec (ssl.https) enforcing TLS 1.2+ with peer verification when supported
   local ok_ssl, https = pcall(require, "ssl.https")
   local ok_ltn, ltn12 = pcall(require, "ltn12")
   if ok_ssl and ok_ltn and https and https.request then
@@ -217,16 +249,21 @@ local THREAD_HTTP = [[
       hdrs["Content-Length"] = tostring(#req.body)
       src = ltn12.source.string(req.body)
     end
-    local r, code = https.request({
+    local ok_call, r, code = pcall(https.request, {
       url = req.url,
       method = req.method or "GET",
       headers = hdrs,
       source = src,
       sink = ltn12.sink.table(chunks),
       protocol = "tlsv1_2",
+      verify = "peer",
       options = "all",
       redirect = true,
     })
+    if not ok_call then
+      respond({ ok = false, offline = true, status = 0, error = tostring(r or "TLS error") })
+      return
+    end
     local ncode = tonumber(code) or 0
     local body = table.concat(chunks)
     if r then
@@ -290,7 +327,7 @@ local function enqueue_request(kind, method, path, body_tbl, use_auth, extra_hea
   req_queue[#req_queue + 1] = {
     kind = kind, method = method, path = path, body_tbl = body_tbl,
     use_auth = use_auth and true or false, headers = headers,
-    callback = cb, allow_retry = allow_retry ~= false,
+    callback = cb, allow_retry = allow_retry ~= false, epoch = session_epoch,
   }
   launch_next()
   return true
@@ -370,8 +407,11 @@ function M.sign_up(email, password, username, cb)
     if res.ok and res.data and res.data.access_token then
       local saved = minimal_session(res.data)
       if not saved then status = "error"; last_error = "Invalid session"; if cb then cb({ ok = false, error = last_error }) end; return end
+      if not M.can_migrate_local_to(saved.user.id) then M.clear_cloud_local_cache() end
+      session_epoch = session_epoch + 1
       set_dirty(false)
       save_session(saved)
+      M.set_data_owner(saved.user.id)
       M.mark_auth_gate_done("signed_in")
       last_sync_at = nil; status = "synced"; last_error = ""
       if cb then cb({ ok = true, session = session, needsConfirmation = false }) end
@@ -404,10 +444,13 @@ function M.sign_in(email, password, cb)
       local saved = minimal_session(res.data)
       if not saved then status = "error"; last_error = "Invalid session"; if cb then cb({ ok = false, error = last_error }) end; return end
       if not session or session.user.id ~= saved.user.id then
+        if not M.can_migrate_local_to(saved.user.id) then M.clear_cloud_local_cache() end
         set_dirty(false)
         last_sync_at = nil
       end
+      session_epoch = session_epoch + 1
       save_session(saved)
+      M.set_data_owner(saved.user.id)
       M.mark_auth_gate_done("signed_in")
       status = "synced"; last_error = ""
       if cb then cb({ ok = true, session = session }) end
@@ -429,17 +472,23 @@ function M.reset_password(email, cb)
   end, false)
 end
 
-function M.sign_out(cb)
+function M.sign_out(cb, opts)
   debounce_timer = nil
   pending_snapshot_fn = nil
   req_queue = {}
-  if session and session.access_token and cfg.is_configured() then
-    enqueue_request("logout", "POST", "/auth/v1/logout", {}, true, nil, nil, false)
+  local old_tok = session and session.access_token or nil
+  session_epoch = session_epoch + 1
+  active_req = nil
+  if old_tok and cfg.is_configured() then
+    -- Send logout with captured token without retaining session locally
+    enqueue_request("logout", "POST", "/auth/v1/logout", {}, false, { Authorization = "Bearer " .. old_tok }, nil, false)
   end
   save_session(nil)
   set_dirty(false)
   last_sync_at = nil
   remove_file(LAST_SYNC_FILE)
+  if opts and opts.clear_local then M.clear_cloud_local_cache()
+  else M.set_data_owner("guest") end
   status = cfg.is_configured() and "signed_out" or "unconfigured"
   last_error = ""
   if cb then cb({ ok = true }) end
@@ -639,6 +688,11 @@ function M.update(dt)
   if raw == nil then return end
   local req = active_req
   active_req = nil
+  -- Drop stale in-flight responses if user signed out or switched accounts mid-request!
+  if req.epoch ~= session_epoch then
+    launch_next()
+    return
+  end
   local parsed = json.decode(raw) or { ok = false, error = "Bad response" }
   if parsed.ok and type(parsed.body) == "string" and #parsed.body > 0 then
     parsed.data = json.decode(parsed.body)

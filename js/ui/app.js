@@ -1892,6 +1892,7 @@ function render() {
       const btn = document.getElementById('gateSubmit');
       if (btn) { btn.disabled = true; btn.textContent = isUp ? 'SIGNING UP...' : 'SIGNING IN...'; }
       setMsg('');
+      const preSwitchUser = account.cloudUserId || null;
       const res = isUp ? await cloudSignUp(email, pass, uname) : await cloudSignIn(email, pass);
       if (!res.ok) {
         if (btn) { btn.disabled = false; btn.textContent = isUp ? 'SIGN UP' : 'SIGN IN'; }
@@ -1904,11 +1905,17 @@ function render() {
         authTab = 'signin';
         return;
       }
+      const nextSt = getSyncStatus();
+      // Reset in-memory state if switching from Cloud User A -> Cloud User B (prevents leak!)
+      if (preSwitchUser && nextSt.userId && preSwitchUser !== nextSt.userId) {
+        meta = loadMeta();
+        account = signOutToGuest();
+        applyAccountTheme();
+      }
       if (isUp) {
         // Brand-new account: auto-sync ALL existing local Guest progress straight to cloud!
         if (uname.trim()) { account.username = uname.trim().slice(0, 18); }
-        const st = getSyncStatus();
-        if (st.userId) account.cloudUserId = st.userId;
+        if (nextSt.userId) account.cloudUserId = nextSt.userId;
         saveAccount(account);
         const upRes = await pushFullSnapshot(getCloudSnapshot(), { silent: true });
         showToast(upRes.ok ? 'Account created & progress synced!' : 'Account created! Sync pending.');
@@ -3159,28 +3166,11 @@ function renderModal() {
             <button id="btnBioSave" class="btn-xs btn-sky" style="height:auto;padding:0 10px;">Save</button>
           </div>
         </div>
-        ${!account.isGuest ? `
-          <div class="form-field">
-            <label>Change Password</label>
-            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:4px;">
-              <input id="pwCur" type="password" placeholder="Current" />
-              <input id="pwNew" type="password" placeholder="New" />
-              <button id="btnPwSave" class="btn-xs btn-parch" style="height:auto;padding:0 8px;">Update</button>
-            </div>
+        ${!isCloudSignedIn() ? `
+          <div style="margin:8px 0;">
+            <button id="btnProfOpenAuth" class="btn-spin" style="width:100%;height:32px;font-size:11.5px;font-weight:900;">Sign In / Sign Up</button>
           </div>
-        ` : `
-          <div style="background:rgba(14,19,30,0.6);border:2px solid #2b3854;padding:8px;margin-bottom:8px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
-              <button id="tabSignIn" class="btn-xs ${authTab === 'signin' ? 'btn-active' : 'btn-parch'}">Sign In</button>
-              <button id="tabSignUp" class="btn-xs ${authTab === 'signup' ? 'btn-active' : 'btn-parch'}">Sign Up</button>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:5px;">
-              <input id="authUser" type="text" maxlength="18" placeholder="Username" />
-              <input id="authPass" type="password" maxlength="32" placeholder="Password" />
-            </div>
-            <button id="btnAuthSubmit" class="btn-spin" style="width:100%;height:30px;font-size:11px;">${authTab === 'signup' ? 'Create Account' : 'Sign In'}</button>
-          </div>
-        `}
+        ` : ''}
         ${savedAccounts.length ? `
           <div class="muted" style="font-size:10px;font-weight:900;margin:6px 0 3px;">Switch Account on Device</div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
@@ -3309,9 +3299,19 @@ function renderModal() {
     };
     const cOut = host.querySelector('#btnCloudSignOut');
     if (cOut) cOut.onclick = async () => {
-      await cloudSignOut();
-      showToast('Signed out of Supabase Cloud.');
-      renderModal();
+      cOut.disabled = true; cOut.textContent = 'Signing out...';
+      await cloudSignOut({ clearLocal: true });
+      meta = loadMeta();
+      account = signOutToGuest();
+      account.cloudUserId = null;
+      saveAccount(account);
+      applyAccountTheme();
+      showToast('Signed out.');
+      if (screen === 'menu') render(); else renderModal();
+    };
+    const pOpenAuth = host.querySelector('#btnProfOpenAuth');
+    if (pOpenAuth) pOpenAuth.onclick = () => {
+      audio.click(); modal = null; authTab = 'signin'; screen = 'auth'; render();
     };
     const cOpen = host.querySelector('#btnCloudOpenAuth');
     if (cOpen) cOpen.onclick = () => {
@@ -3321,18 +3321,21 @@ function renderModal() {
     host.querySelectorAll('[data-pick-av]').forEach((b) => {
       b.onclick = () => {
         updateAccountProfile(account, { avatar: b.getAttribute('data-pick-av') });
+        scheduleCloudSync(getCloudSnapshot);
         audio.click(); renderModal(); if (screen === 'menu') render();
       };
     });
     host.querySelectorAll('[data-pick-frame]').forEach((b) => {
       b.onclick = () => {
         updateAccountProfile(account, { frameColor: Number(b.getAttribute('data-pick-frame')) });
+        scheduleCloudSync(getCloudSnapshot);
         audio.click(); renderModal(); if (screen === 'menu') render();
       };
     });
     host.querySelectorAll('[data-pick-badge]').forEach((b) => {
       b.onclick = () => {
         updateAccountProfile(account, { titleBadge: b.getAttribute('data-pick-badge') });
+        scheduleCloudSync(getCloudSnapshot);
         audio.click(); renderModal();
       };
     });
@@ -3340,11 +3343,12 @@ function renderModal() {
     if (rBtn) rBtn.onclick = () => {
       const res = renameAccount(account, host.querySelector('#renameInput').value);
       if (!res.ok) { showToast(res.reason); return; }
-      account = res.account; audio.match(); showToast(`Username updated to ${account.username}!`); renderModal(); if (screen === 'menu') render();
+      account = res.account; scheduleCloudSync(getCloudSnapshot); audio.match(); showToast(`Username updated to ${account.username}!`); renderModal(); if (screen === 'menu') render();
     };
     const bBtn = host.querySelector('#btnBioSave');
     if (bBtn) bBtn.onclick = () => {
       updateAccountProfile(account, { bio: host.querySelector('#bioInput').value });
+      scheduleCloudSync(getCloudSnapshot);
       audio.click(); showToast('Profile title saved!'); renderModal();
     };
     const pBtn = host.querySelector('#btnPwSave');

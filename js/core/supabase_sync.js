@@ -18,10 +18,12 @@ const SESSION_KEY = 'longlast_supabase_session_v1';
 const GATE_KEY = 'longlast_auth_gate_done_v1';
 const DIRTY_KEY = 'longlast_sync_dirty_v1';
 const LAST_SYNC_KEY = 'longlast_last_sync_at_v1';
+const DATA_OWNER_KEY = 'longlast_data_owner_v1';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 let _session = null;
+let _sessionEpoch = 0;
 let _status = isSupabaseConfigured() ? 'signed_out' : 'unconfigured';
 let _lastError = '';
 let _lastSyncAt = null;
@@ -124,6 +126,50 @@ function saveSession(rawSession) {
   } catch { /* ignore */ }
 }
 
+export function getDataOwner(customStorage = null) {
+  const store = getStore(customStorage);
+  try { return store?.getItem(DATA_OWNER_KEY) || 'guest'; } catch { return 'guest'; }
+}
+
+export function setDataOwner(owner = 'guest', customStorage = null) {
+  const store = getStore(customStorage);
+  if (!store) return;
+  try { store.setItem(DATA_OWNER_KEY, String(owner || 'guest')); } catch { /* ignore */ }
+}
+
+export function clearCloudOwnedLocalCache(customStorage = null) {
+  const store = getStore(customStorage);
+  if (!store) return;
+  const keys = [
+    'fateforge_meta_v2',
+    'fateforge_save_v2',
+    'fateforge_save_v2_backup',
+    'fateforge_slot_1_v2',
+    'fateforge_slot_1_v2_bak',
+    'fateforge_slot_2_v2',
+    'fateforge_slot_2_v2_bak',
+    'fateforge_slot_3_v2',
+    'fateforge_slot_3_v2_bak',
+    'fateforge_custom_heroes_v1',
+    'fateforge_battle_reports_v1',
+    'fateforge_bug_reports_v1',
+  ];
+  for (const k of keys) {
+    try { store.removeItem(k); } catch { /* ignore */ }
+  }
+  setDataOwner('guest', store);
+}
+
+export function isGuestOwnedData(customStorage = null) {
+  const owner = getDataOwner(customStorage);
+  return !owner || owner === 'guest';
+}
+
+export function canMigrateLocalToUser(userId, customStorage = null) {
+  const owner = getDataOwner(customStorage);
+  return !owner || owner === 'guest' || owner === userId;
+}
+
 export function isAuthGateDone(customStorage = null) {
   const store = getStore(customStorage);
   if (!store) return false;
@@ -219,7 +265,11 @@ async function sbFetch(path, opts = {}) {
   if (typeof fetch !== 'function') {
     return { ok: false, offline: true, status: 0, error: 'Network unavailable.' };
   }
-  const url = `${normalizeBaseUrl()}${path}`;
+  const base = normalizeBaseUrl();
+  if (!base.startsWith('https://')) {
+    return { ok: false, offline: false, status: 0, error: 'Insecure URL blocked.' };
+  }
+  const url = `${base}${path}`;
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), opts.timeoutMs || SUPABASE_CONFIG.requestTimeoutMs) : null;
   try {
@@ -263,12 +313,14 @@ function isTokenExpiringSoon() {
 export async function refreshCloudSession() {
   if (_refreshPromise) return _refreshPromise;
   if (!_session?.refresh_token) return { ok: false, error: 'No refresh token.' };
+  const epoch = _sessionEpoch;
   _refreshPromise = (async () => {
     const res = await sbFetch('/auth/v1/token?grant_type=refresh_token', {
       method: 'POST',
       useAuth: false,
       body: { refresh_token: _session.refresh_token },
     });
+    if (epoch !== _sessionEpoch) return { ok: false, error: 'Session changed.' };
     if (!res.ok || !res.data?.access_token) {
       if (res.status === 400 || res.status === 401) {
         saveSession(null);
@@ -308,9 +360,13 @@ export async function cloudSignUp(email, password, username = '') {
   if (!res.ok) return { ok: false, error: res.error };
   if (res.data?.access_token) {
     const saved = minimalSession(res.data);
-    if (!saved) return { ok: false, error: 'Invalid session returned by Supabase.' };
+    if (!saved) return { ok: false, error: 'Invalid session returned by server.' };
+    // Prevent leaking another signed-in cloud user's local cache into this new account!
+    if (!canMigrateLocalToUser(saved.user.id)) clearCloudOwnedLocalCache();
+    _sessionEpoch++;
     setDirty(false);
     saveSession(saved);
+    setDataOwner(saved.user.id);
     markAuthGateDone('signed_in');
     _lastSyncAt = null;
     _status = 'synced';
@@ -341,13 +397,16 @@ export async function cloudSignIn(email, password) {
   });
   if (!res.ok || !res.data?.access_token) return { ok: false, error: res.error || 'Invalid email or password.' };
   const saved = minimalSession(res.data);
-  if (!saved) return { ok: false, error: 'Invalid session returned by Supabase.' };
-  // Clear previous user's dirty queue so User B never overwrites User A's cloud save!
+  if (!saved) return { ok: false, error: 'Invalid session returned by server.' };
+  // Clear previous user's dirty queue & prevent cross-account cache bleed!
   if (_session?.user?.id !== saved.user.id) {
+    if (!canMigrateLocalToUser(saved.user.id)) clearCloudOwnedLocalCache();
     setDirty(false);
     _lastSyncAt = null;
   }
+  _sessionEpoch++;
   saveSession(saved);
+  setDataOwner(saved.user.id);
   markAuthGateDone('signed_in');
   _status = 'synced';
   _lastError = '';
@@ -355,9 +414,14 @@ export async function cloudSignIn(email, password) {
   return { ok: true, session: _session, user: _session.user };
 }
 
-export async function cloudSignOut() {
+export async function cloudSignOut({ clearLocal = false } = {}) {
   if (_syncTimer) { clearTimeout(_syncTimer); _syncTimer = null; }
   _rerunRequested = false;
+  // Best-effort flush of dirty changes before signing out so User A never loses progress!
+  if (_session?.access_token && isSupabaseConfigured() && isDirty() && _snapshotProvider) {
+    try { await pushFullSnapshot(_snapshotProvider(), { silent: true }); } catch { /* ignore */ }
+  }
+  _sessionEpoch++;
   if (_session?.access_token && isSupabaseConfigured()) {
     await sbFetch('/auth/v1/logout', { method: 'POST' }).catch(() => {});
   }
@@ -366,6 +430,8 @@ export async function cloudSignOut() {
   _lastSyncAt = null;
   const store = getStore();
   try { store?.removeItem(LAST_SYNC_KEY); } catch { /* ignore */ }
+  if (clearLocal) clearCloudOwnedLocalCache(store);
+  else setDataOwner('guest', store);
   _status = isSupabaseConfigured() ? 'signed_out' : 'unconfigured';
   _lastError = '';
   emitStatus();
@@ -487,6 +553,8 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
   emitStatus();
 
   const uid = _session.user.id;
+  const epoch = _sessionEpoch;
+  if (!isValidUuid(uid)) return { ok: false, error: 'Invalid user ID.' };
   try {
     const acc = snapshot.accountSnapshot || {};
     const nowIso = new Date().toISOString();
@@ -564,6 +632,7 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
       if (!repRes.ok) throw new Error(repRes.error);
     }
 
+    if (epoch !== _sessionEpoch) return { ok: false, error: 'Session changed.' };
     setDirty(false, null, uid);
     recordLastSync(nowIso, uid);
     _status = 'synced';
@@ -571,6 +640,7 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
     emitStatus();
     return { ok: true, syncedAt: nowIso };
   } catch (err) {
+    if (epoch !== _sessionEpoch) return { ok: false, error: 'Session changed.' };
     setDirty(true, null, uid);
     _status = 'error';
     _lastError = String(err?.message || err || 'Sync failed.');

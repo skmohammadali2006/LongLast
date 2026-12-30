@@ -19,6 +19,10 @@ import {
   writeRestoredRawStorage,
   isDirty,
   setDirty,
+  getDataOwner,
+  setDataOwner,
+  canMigrateLocalToUser,
+  clearCloudOwnedLocalCache,
   formatConfigError,
 } from '../js/core/supabase_sync.js';
 
@@ -132,4 +136,18 @@ assert.equal(gSnap.bugReports[0].text, 'test bug');
 assert.equal(gSnap.audioPrefs.musicEnabled, false);
 assert.deepEqual(gSnap.accountSnapshot.ownedItems, ['sword_ember', 'hero_ironclad']);
 
-console.log('✓ Supabase Security & Sync Audit Test Suite PASSED (10/10 groups verified)!');
+// 11. Cross-account data isolation: Guest -> User A allowed; User A -> User B blocked & wiped!
+const oStore = makeMemStorage();
+setDataOwner('guest', oStore);
+assert.equal(canMigrateLocalToUser('11111111-1111-1111-1111-111111111111', oStore), true, 'Guest data must migrate on Sign Up');
+setDataOwner('11111111-1111-1111-1111-111111111111', oStore);
+oStore.setItem('fateforge_meta_v2', JSON.stringify({ embers: 999 }));
+oStore.setItem('fateforge_battle_reports_v1', JSON.stringify([{ id: 'a_rep' }]));
+assert.equal(canMigrateLocalToUser('11111111-1111-1111-1111-111111111111', oStore), true, 'Same user keeps local data');
+assert.equal(canMigrateLocalToUser('22222222-2222-2222-2222-222222222222', oStore), false, 'User B MUST NOT inherit User A local cache');
+clearCloudOwnedLocalCache(oStore);
+assert.equal(oStore.getItem('fateforge_meta_v2'), null);
+assert.equal(oStore.getItem('fateforge_battle_reports_v1'), null);
+assert.equal(getDataOwner(oStore), 'guest');
+
+console.log('✓ Supabase Security & Sync Audit Test Suite PASSED (11/11 groups verified)!');

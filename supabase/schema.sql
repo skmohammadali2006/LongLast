@@ -1,15 +1,16 @@
 -- ============================================================================
 -- LongLast — Hardened Supabase Postgres Schema & Row Level Security (RLS)
+-- File: supabase/schema.sql
 -- Run this entire script inside: Supabase Dashboard -> SQL Editor -> New Query
--- Safe to re-run (idempotent).
+-- Safe to re-run (fully idempotent).
 -- ============================================================================
 
 -- 1. User Profiles (mirrors account identity, cosmetics, currencies & XP)
---    NOTE: `email` is private to the owning user via strict RLS (`auth.uid() = id`).
---    NEVER add a public SELECT policy to `public.profiles`.
+--    NOTE: `email` is strictly private to the owning user (`auth.uid() = id`).
+--    NEVER add a public SELECT policy on `public.profiles`.
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
-  email text,
+  email text check (email is null or char_length(email) <= 254),
   username text not null default 'Forgemaster' check (char_length(username) between 1 and 24),
   avatar text not null default 'vanguard' check (char_length(avatar) between 1 and 40),
   frame_color integer not null default 1 check (frame_color between 1 and 6),
@@ -28,8 +29,8 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- 2. Complete Game State Snapshot (EVERY local save field synced for cross-device restore!)
---    JSONB size checks prevent accidental or malicious oversized blob uploads.
+-- 2. Complete Game State Snapshot (ALL local save fields for cross-device restore)
+--    JSONB type & byte-size CHECK constraints prevent oversized blob DoS.
 create table if not exists public.player_game_state (
   user_id uuid primary key references auth.users (id) on delete cascade,
   schema_version integer not null default 2 check (schema_version between 1 and 99),
@@ -43,7 +44,7 @@ create table if not exists public.player_game_state (
   updated_at timestamptz not null default now()
 );
 
--- 3. Persistent Battle Report History (every single battle record synced per user!)
+-- 3. Persistent Battle Report History (every battle record per user)
 create table if not exists public.battle_reports (
   id text not null check (char_length(id) between 1 and 80),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -69,15 +70,31 @@ create index if not exists idx_battle_reports_user_time
   on public.battle_reports (user_id, fought_at desc);
 
 -- ============================================================================
--- Automatic updated_at Trigger (locked search_path per Supabase Security Advisor)
+-- Triggers: updated_at + immutable ownership + safe auth.users bootstrap
+-- (locked search_path = public, pg_temp prevents schema-shadowing attacks!)
 -- ============================================================================
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
-set search_path = public
+set search_path = public, pg_temp
 as $$
 begin
   new.updated_at = now();
+  return new;
+end;
+$$;
+
+create or replace function public.prevent_owner_change()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_table_name = 'profiles' and new.id is distinct from old.id then
+    raise exception 'Cannot change profile owner id';
+  elsif tg_table_name in ('player_game_state', 'battle_reports') and new.user_id is distinct from old.user_id then
+    raise exception 'Cannot change row owner user_id';
+  end if;
   return new;
 end;
 $$;
@@ -87,19 +104,31 @@ create trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
 
+drop trigger if exists trg_profiles_owner_lock on public.profiles;
+create trigger trg_profiles_owner_lock
+  before update on public.profiles
+  for each row execute function public.prevent_owner_change();
+
 drop trigger if exists trg_game_state_updated_at on public.player_game_state;
 create trigger trg_game_state_updated_at
   before update on public.player_game_state
   for each row execute function public.set_updated_at();
 
--- ============================================================================
--- Auto-create profile & empty game state row on new auth.users Sign Up
--- ============================================================================
+drop trigger if exists trg_game_state_owner_lock on public.player_game_state;
+create trigger trg_game_state_owner_lock
+  before update on public.player_game_state
+  for each row execute function public.prevent_owner_change();
+
+drop trigger if exists trg_reports_owner_lock on public.battle_reports;
+create trigger trg_reports_owner_lock
+  before update on public.battle_reports
+  for each row execute function public.prevent_owner_change();
+
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   safe_name text;
@@ -129,7 +158,8 @@ begin
 end;
 $$;
 
--- Restrict trigger function execution
+revoke all on function public.set_updated_at() from public, anon, authenticated;
+revoke all on function public.prevent_owner_change() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
@@ -138,7 +168,7 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ============================================================================
--- Strict Privileges & Row Level Security (ZERO anon access!)
+-- Strict Grants + FORCE Row Level Security (ZERO anon/public access!)
 -- ============================================================================
 revoke all on table public.profiles from anon, public;
 revoke all on table public.player_game_state from anon, public;
@@ -149,8 +179,11 @@ grant select, insert, update, delete on table public.player_game_state to authen
 grant select, insert, update, delete on table public.battle_reports to authenticated;
 
 alter table public.profiles enable row level security;
+alter table public.profiles force row level security;
 alter table public.player_game_state enable row level security;
+alter table public.player_game_state force row level security;
 alter table public.battle_reports enable row level security;
+alter table public.battle_reports force row level security;
 
 -- profiles policies
 drop policy if exists "profiles_select_own" on public.profiles;

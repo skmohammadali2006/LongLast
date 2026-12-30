@@ -1670,7 +1670,16 @@ local function draw_modal(fx, fy, fw, fh)
             else notify(r.ok and "No saved data yet" or (r.error or "Restore failed")) end
           end)
         end })
-        ui_w.button(ctx.ui, "cl_out", mx + mw - 102, my + 340, 72, 28, "Out", { style = "crimson", onClick = function() supabase.sign_out(); notify("Signed out") end })
+        ui_w.button(ctx.ui, "cl_out", mx + mw - 102, my + 340, 72, 28, "Out", { style = "crimson", onClick = function()
+          supabase.sign_out(nil, { clear_local = true })
+          ctx.meta = save.load_meta()
+          local _, g = accounts.sign_out()
+          ctx.account = g
+          ctx.meta.equippedSword = store_cat.get_sword(g.equippedSword)
+          P.apply_theme(store_cat.get_theme(g.equippedTheme))
+          ctx.inputs.rename = g.username
+          notify("Signed out")
+        end })
       else
         ui_w.button(ctx.ui, "cl_auth", mx + 24, my + 336, mw - 48, 36, "Sign In / Sign Up", { style = "gold", onClick = function()
           ctx.modal = nil; ctx.cloudMsg = nil; ctx.screen = "auth"; audio.play("click")
@@ -1705,7 +1714,7 @@ local function draw_modal(fx, fy, fw, fh)
           love.graphics.setColor(1, 1, 1)
           love.graphics.draw(asp.img, asp.quad, ax + 23 - asp.w * af / 2, ay + 20 - asp.h * af / 2, 0, af, af)
         end
-        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 40, function() accounts.update_profile(acc, { avatar = av }); audio.play("click") end)
+        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 40, function() accounts.update_profile(acc, { avatar = av }); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end)
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Frame:", mx + 24, my + 186)
@@ -1714,24 +1723,24 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(col); love.graphics.rectangle("fill", fx_c, fy_c, 34, 22)
         love.graphics.setColor((acc.frameColor or 1) == idx and { 1, 1, 1 } or P.plumDark)
         love.graphics.setLineWidth((acc.frameColor or 1) == idx and 3 or 1); love.graphics.rectangle("line", fx_c, fy_c, 34, 22)
-        ui_w.hitbox(ctx.ui, "fc_" .. idx, fx_c, fy_c, 34, 22, function() accounts.update_profile(acc, { frameColor = idx }); audio.play("click") end)
+        ui_w.hitbox(ctx.ui, "fc_" .. idx, fx_c, fy_c, 34, 22, function() accounts.update_profile(acc, { frameColor = idx }); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end)
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Badge:", mx + 24, my + 216)
       for idx, tt in ipairs(titles) do
-        ui_w.button(ctx.ui, "tb_" .. idx, mx + 90 + ((idx - 1) % 3) * 168, my + 210 + math.floor((idx - 1) / 3) * 26, 160, 22, tt, { active = (acc.titleBadge or "Forge Knight") == tt, style = "parch", onClick = function() accounts.update_profile(acc, { titleBadge = tt }); audio.play("click") end })
+        ui_w.button(ctx.ui, "tb_" .. idx, mx + 90 + ((idx - 1) % 3) * 168, my + 210 + math.floor((idx - 1) / 3) * 26, 160, 22, tt, { active = (acc.titleBadge or "Forge Knight") == tt, style = "parch", onClick = function() accounts.update_profile(acc, { titleBadge = tt }); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end })
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Name:", mx + 24, my + 276)
       ui_w.button(ctx.ui, "in_ren", mx + 90, my + 270, 320, 26, (ctx.inputs.rename or "") .. (ctx.textFocus == "rename" and "_" or ""), { active = ctx.textFocus == "rename", style = "parch", onClick = function() set_text_focus("rename") end })
       ui_w.button(ctx.ui, "btn_ren", mx + 418, my + 270, 108, 26, "Save Name", { style = "gold", onClick = function()
         local ok, res = accounts.rename(acc, ctx.inputs.rename)
-        if ok then ctx.account = res; notify("Renamed to " .. res.username); set_text_focus(nil) else notify(res) end
+        if ok then ctx.account = res; supabase.schedule_sync(build_cloud_snapshot); notify("Renamed to " .. res.username); set_text_focus(nil) else notify(res) end
       end })
       love.graphics.setColor(P.ink); love.graphics.print("Bio:", mx + 24, my + 310)
       ui_w.button(ctx.ui, "in_bio", mx + 90, my + 304, 320, 26, (ctx.inputs.bio or "") .. (ctx.textFocus == "bio" and "_" or ""), { active = ctx.textFocus == "bio", style = "parch", onClick = function() set_text_focus("bio") end })
       ui_w.button(ctx.ui, "btn_bio", mx + 418, my + 304, 108, 26, "Save Bio", { style = "sky", onClick = function()
-        accounts.update_profile(acc, { bio = ctx.inputs.bio }); set_text_focus(nil); notify("Bio updated!")
+        accounts.update_profile(acc, { bio = ctx.inputs.bio }); supabase.schedule_sync(build_cloud_snapshot); set_text_focus(nil); notify("Bio updated!")
       end })
 
     elseif ctx.accTab == "switch" then
@@ -1762,40 +1771,9 @@ local function draw_modal(fx, fy, fw, fh)
           ctx.inputs.rename = g.username; notify("Signed out to Guest")
         end })
       end
-      love.graphics.setColor(P.ink); love.graphics.print("Create Account / Sign In:", mx + 24, my + 148)
-      ui_w.button(ctx.ui, "in_au", mx + 24, my + 170, 200, 30, (ctx.inputs.authUser ~= "" and ctx.inputs.authUser or "Username") .. (ctx.textFocus == "authUser" and "_" or ""), { active = ctx.textFocus == "authUser", style = "parch", onClick = function() set_text_focus("authUser") end })
-      ui_w.button(ctx.ui, "in_ap", mx + 234, my + 170, 160, 30, (ctx.inputs.authPass ~= "" and string.rep("*", #ctx.inputs.authPass) or "Password") .. (ctx.textFocus == "authPass" and "_" or ""), { active = ctx.textFocus == "authPass", style = "parch", onClick = function() set_text_focus("authPass") end })
-      ui_w.button(ctx.ui, "btn_su", mx + 404, my + 170, 100, 30, "Sign Up", { style = "gold", onClick = function()
-        local ok, res = accounts.sign_up(ctx.inputs.authUser, ctx.inputs.authPass)
-        if ok then
-          ctx.account = res
-          ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
-          ctx.meta.equippedSword = store_cat.get_sword(res.equippedSword)
-          save.save_meta(ctx.meta)
-          P.apply_theme(store_cat.get_theme(res.equippedTheme))
-          ctx.inputs.rename = res.username; set_text_focus(nil); notify("Created " .. res.username)
-        else notify(res) end
+      ui_w.button(ctx.ui, "sw_auth_open", mx + 24, my + 170, mw - 48, 36, "Sign In / Sign Up", { style = "gold", onClick = function()
+        ctx.modal = nil; ctx.cloudMsg = nil; ctx.screen = "auth"; audio.play("click")
       end })
-      ui_w.button(ctx.ui, "btn_si", mx + 510, my + 170, 106, 30, "Sign In", { style = "sky", onClick = function()
-        local ok, res = accounts.sign_in(ctx.inputs.authUser, ctx.inputs.authPass)
-        if ok then
-          ctx.account = res
-          ctx.meta.embers = math.max(0, math.floor(tonumber(res.embers) or 0))
-          ctx.meta.equippedSword = store_cat.get_sword(res.equippedSword)
-          save.save_meta(ctx.meta)
-          P.apply_theme(store_cat.get_theme(res.equippedTheme))
-          ctx.inputs.rename = res.username; set_text_focus(nil); notify("Signed in " .. res.username)
-        else notify(res) end
-      end })
-      if not acc.isGuest then
-        love.graphics.setColor(P.ink); love.graphics.print("Change Password:", mx + 24, my + 220)
-        ui_w.button(ctx.ui, "in_pwc", mx + 24, my + 242, 180, 28, (ctx.inputs.pwCur ~= "" and string.rep("*", #ctx.inputs.pwCur) or "Current Pass") .. (ctx.textFocus == "pwCur" and "_" or ""), { active = ctx.textFocus == "pwCur", style = "parch", onClick = function() set_text_focus("pwCur") end })
-        ui_w.button(ctx.ui, "in_pwn", mx + 214, my + 242, 180, 28, (ctx.inputs.pwNew ~= "" and string.rep("*", #ctx.inputs.pwNew) or "New Pass") .. (ctx.textFocus == "pwNew" and "_" or ""), { active = ctx.textFocus == "pwNew", style = "parch", onClick = function() set_text_focus("pwNew") end })
-        ui_w.button(ctx.ui, "btn_pw", mx + 404, my + 242, 140, 28, "Update Pass", { style = "gold", onClick = function()
-          local ok, err = accounts.change_password(acc, ctx.inputs.pwCur, ctx.inputs.pwNew)
-          if ok then ctx.inputs.pwCur = ""; ctx.inputs.pwNew = ""; set_text_focus(nil); notify("Password changed!") else notify(err) end
-        end })
-      end
 
     elseif ctx.accTab == "heroes" then
       local owned_sh = {}
