@@ -568,3 +568,151 @@ code {
   .modes-table td:last-child { display: block; padding-top: 0; }
   .footer-grid { grid-template-columns: 1fr; }
 }
+
+/* Character Swipe Card Deck */
+.swipe-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 44px;
+  align-items: center;
+}
+.deck-stage {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  height: 410px;
+  margin: 0 auto;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.swipe-card {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-gold);
+  background: var(--panel);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  cursor: grab;
+  will-change: transform, opacity;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+}
+.swipe-card.dragging {
+  cursor: grabbing;
+  transition: none;
+}
+.swipe-card img {
+  width: 100%;
+  height: 312px;
+  object-fit: cover;
+  pointer-events: none;
+}
+.swipe-card-body {
+  padding: 14px 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.swipe-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.swipe-card-top strong {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.12rem;
+  color: var(--text);
+}
+.swipe-card-top span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+}
+.swipe-card-body p {
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.deck-info h3 {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.deck-role {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+.deck-desc {
+  color: var(--muted);
+  font-size: 0.96rem;
+  max-width: 440px;
+  margin-bottom: 22px;
+}
+.deck-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.deck-btn {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  width: 42px;
+  height: 42px;
+  border-radius: 4px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.deck-btn:hover { border-color: var(--gold); color: var(--gold); }
+.deck-count {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 56px;
+  text-align: center;
+}
+.deck-hint {
+  margin-top: 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.deck-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 20px;
+}
+.deck-pill {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  padding: 5px 10px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.deck-pill:hover { color: var(--text); border-color: #464b5c; }
+.deck-pill.active { background: var(--gold); border-color: var(--gold); color: #12100a; font-weight: 700; }
+
+@media (max-width: 820px) {
+  .swipe-wrap { grid-template-columns: 1fr; gap: 28px; text-align: center; }
+  .deck-desc { margin-left: auto; margin-right: auto; }
+  .deck-controls, .deck-pills { justify-content: center; }
+}

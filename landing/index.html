@@ -28,11 +28,11 @@
       </button>
       <nav class="nav-links" id="navLinks">
         <a href="#gameplay">Gameplay</a>
+        <a href="#heroes">Characters</a>
         <a href="#arenas">Arenas</a>
-        <a href="#bosses">Bosses</a>
         <a href="about.html">About</a>
         <a href="contact.html">Contact</a>
-        <a class="btn btn-sm btn-gold" href="#download">Download</a>
+        <a class="btn btn-sm btn-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
       </nav>
     </div>
   </header>
@@ -45,8 +45,8 @@
         <h1 class="hero-title">LONG<span>LAST</span></h1>
         <p class="hero-sub">Pull the 3×3 slot lever to draft your squad, fuse matching heroes, and hold the line through escalating waves and five world bosses.</p>
         <div class="hero-cta">
-          <a class="btn btn-lg btn-gold" href="#download">Download Android APK</a>
-          <a class="btn btn-lg btn-outline" href="#arenas">See the Arenas</a>
+          <a class="btn btn-lg btn-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
+          <a class="btn btn-lg btn-outline" href="#heroes">Meet the Characters</a>
         </div>
         <div class="hero-facts">Android · Offline Guest &amp; Cloud Sync · 8 Arenas · 5 Bosses · Infinite Mode</div>
       </div>
@@ -101,19 +101,26 @@
       </div>
     </section>
 
-    <section class="section">
+    <section class="section" id="heroes">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Roster</span>
-          <h2>Core Heroes</h2>
+          <h2>Characters</h2>
         </div>
-        <div class="roster-grid">
-          <div class="unit-card"><img src="assets/vanguard.jpg" alt="Vanguard" loading="lazy" /><div class="unit-meta"><strong>Vanguard</strong><span>Frontline</span></div></div>
-          <div class="unit-card"><img src="assets/ironclad.jpg" alt="Ironclad" loading="lazy" /><div class="unit-meta"><strong>Ironclad</strong><span>Tank</span></div></div>
-          <div class="unit-card"><img src="assets/skirmisher.jpg" alt="Skirmisher" loading="lazy" /><div class="unit-meta"><strong>Skirmisher</strong><span>Ranger</span></div></div>
-          <div class="unit-card"><img src="assets/arcanist.jpg" alt="Arcanist" loading="lazy" /><div class="unit-meta"><strong>Arcanist</strong><span>Fire Mage</span></div></div>
-          <div class="unit-card"><img src="assets/sunweaver.jpg" alt="Sunweaver" loading="lazy" /><div class="unit-meta"><strong>Sunweaver</strong><span>Healer</span></div></div>
-          <div class="unit-card"><img src="assets/knight.jpg" alt="Sky Knight" loading="lazy" /><div class="unit-meta"><strong>Sky Knight</strong><span>Elite</span></div></div>
+        <div class="swipe-wrap">
+          <div class="deck-stage" id="deckStage" tabindex="0" aria-label="Swipeable character cards"></div>
+          <div class="deck-info">
+            <span class="deck-role" id="deckRole">Frontline</span>
+            <h3 id="deckName">Vanguard</h3>
+            <p class="deck-desc" id="deckDesc">Balanced sword duelist built to hold the center row and scale with forged blades.</p>
+            <div class="deck-controls">
+              <button type="button" class="deck-btn" id="deckPrev" aria-label="Previous character">‹</button>
+              <span class="deck-count" id="deckCount">1 / 11</span>
+              <button type="button" class="deck-btn" id="deckNext" aria-label="Next character">›</button>
+            </div>
+            <p class="deck-hint">Swipe or drag the card left/right.</p>
+            <div class="deck-pills" id="deckPills"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -175,13 +182,12 @@
         <div class="dl-row">
           <img src="assets/app_icon.jpg" alt="LongLast icon" class="dl-icon" />
           <div>
-            <h2>Get LongLast for Android</h2>
-            <p>Signed landscape APK. Play immediately as a Guest or sign in with email to keep your saves, heroes, and purchase history synced.</p>
+            <h2>Get LongLast on itch.io</h2>
+            <p>Play on Android. Start immediately as a Guest or sign in with email to keep your saves, heroes, and purchase history synced.</p>
             <div class="dl-actions">
-              <a class="btn btn-lg btn-gold" href="https://github.com/skmohammadali2006/LongLast/actions" target="_blank" rel="noopener noreferrer">Download Latest APK</a>
-              <a class="btn btn-lg btn-outline" href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a class="btn btn-lg btn-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
             </div>
-            <p class="dl-note">Enable "Install unknown apps" once in Android settings when installing outside Google Play.</p>
+            <p class="dl-note">Enable "Install unknown apps" once in Android settings when installing directly.</p>
           </div>
         </div>
       </div>
@@ -236,7 +242,7 @@
           <h4>Studio</h4>
           <a href="about.html">About Us</a>
           <a href="contact.html">Contact Us</a>
-          <a href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://itch.io" target="_blank" rel="noopener noreferrer">itch.io</a>
         </div>
         <div class="footer-col">
           <h4>Policies</h4>
