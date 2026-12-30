@@ -19,6 +19,7 @@ local GATE_FILE = "longlast_auth_gate_v1.json"
 local DIRTY_FILE = "longlast_sync_dirty_v1.json"
 local LAST_SYNC_FILE = "longlast_last_sync_v1.json"
 local OWNER_FILE = "longlast_data_owner_v1.txt"
+local WALLET_BASELINE_FILE = "longlast_wallet_baseline_v1.json"
 
 local session = nil
 local session_epoch = 0
@@ -476,6 +477,94 @@ local function authed_request(kind, method, path, body_tbl, extra_headers, cb)
   dispatch(true)
   return true
 end
+local function read_wallet_baseline(uid)
+  local raw = read_file(WALLET_BASELINE_FILE)
+  local saved = raw and json.decode(raw) or nil
+  if type(saved) ~= "table" or saved.userId ~= uid then return nil end
+  local emb, gems, coins = tonumber(saved.embers), tonumber(saved.bankedGems), tonumber(saved.bankedCoins)
+  if not emb or not gems or not coins then return nil end
+  return { embers = emb, bankedGems = gems, bankedCoins = coins }
+end
+
+local function save_wallet_baseline(uid, wallet)
+  if not uid or type(wallet) ~= "table" then return end
+  write_file(WALLET_BASELINE_FILE, json.encode({
+    userId = tostring(uid),
+    embers = tonumber(wallet.embers) or 0,
+    bankedGems = tonumber(wallet.bankedGems) or 0,
+    bankedCoins = tonumber(wallet.bankedCoins) or 0,
+    at = os.time(),
+  }))
+end
+
+local function new_request_uuid()
+  local seed = tostring(os.time()) .. tostring(math.floor((os.clock() or 0) * 1000000)) .. tostring(math.random(100000, 999999))
+  local h = 0
+  for i = 1, #seed do h = (h * 33 + seed:byte(i)) % 4294967296 end
+  local a = string.format("%08x", h)
+  local b = string.format("%04x", math.random(0, 65535))
+  local c = string.format("4%03x", math.random(0, 4095))
+  local d = string.format("%x%03x", math.random(8, 11), math.random(0, 4095))
+  local e = string.format("%012x", math.random(0, 0x7fffffff) * 2048 + math.random(0, 2047))
+  return a .. "-" .. b .. "-" .. c .. "-" .. d .. "-" .. e
+end
+
+function M.create_tebex_checkout(product_id, cb)
+  if not M.is_signed_in() then
+    if cb then cb({ ok = false, status = 401, error = "Sign in to your LongLast account before purchasing." }) end
+    return false
+  end
+  local pid = tostring(product_id or "")
+  if not pid:match("^[%w_]+$") or #pid < 3 or #pid > 64 then
+    if cb then cb({ ok = false, error = "Invalid store package." }) end
+    return false
+  end
+  return authed_request("tebex_checkout", "POST", "/functions/v1/tebex-create-checkout", {
+    product_id = pid,
+    request_id = new_request_uuid(),
+  }, nil, function(res)
+    if not res.ok then
+      if cb then cb({ ok = false, error = res.error or "Could not create Tebex checkout." }) end
+      return
+    end
+    local data = res.data
+    local url = type(data) == "table" and tostring(data.checkout_url or "") or ""
+    local order_id = type(data) == "table" and tostring(data.order_id or "") or ""
+    local safe_url = url:match("^https://checkout%.tebex%.io/") or url:match("^https://pay%.tebex%.io/")
+    if not safe_url or not M.is_valid_uuid(order_id) then
+      if cb then cb({ ok = false, error = "Tebex returned an invalid checkout session." }) end
+      return
+    end
+    if cb then cb({ ok = true, checkout_url = url, order_id = order_id }) end
+  end)
+end
+
+function M.get_tebex_order_status(order_id, cb)
+  if not M.is_signed_in() then
+    if cb then cb({ ok = false, status = 401, error = "Sign in again to check your order." }) end
+    return false
+  end
+  local oid = tostring(order_id or "")
+  if not M.is_valid_uuid(oid) then
+    if cb then cb({ ok = false, error = "Invalid order reference." }) end
+    return false
+  end
+  local path = "/rest/v1/tebex_orders?id=eq." .. oid ..
+    "&select=id,status,product_name,expected_amount,expected_currency,embers_delta,gems_delta,coins_delta,created_at,paid_at,fulfilled_at&limit=1"
+  return authed_request("tebex_order_status", "GET", path, nil, nil, function(res)
+    if not res.ok then
+      if cb then cb({ ok = false, error = res.error or "Could not check the order status." }) end
+      return
+    end
+    local row = type(res.data) == "table" and res.data[1] or nil
+    if not row then
+      if cb then cb({ ok = false, error = "Order not found for this account." }) end
+      return
+    end
+    if cb then cb({ ok = true, order = row }) end
+  end)
+end
+
 
 function M.sign_up(email, password, username, cb)
   local em = tostring(email or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
@@ -640,9 +729,6 @@ function M.push_snapshot(snapshot, cb)
     bio = sanitize_text(acc.bio, 80, "Forge Challenger"),
     level = math.max(1, math.floor(tonumber(acc.level) or 1)),
     xp = math.max(0, math.floor(tonumber(acc.xp) or 0)),
-    embers = math.max(0, math.floor(tonumber(acc.embers) or 0)),
-    banked_gems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)),
-    banked_coins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)),
     equipped_theme = sanitize_text(acc.equippedTheme, 40, "theme_plum"),
     equipped_sword = sanitize_text(acc.equippedSword, 40, "sword_iron"),
     active_custom_hero_id = acc.activeCustomHeroId,
@@ -668,7 +754,30 @@ function M.push_snapshot(snapshot, cb)
       if cb then cb({ ok = false, error = last_error }) end
       return
     end
-    authed_request("push_state", "POST", "/rest/v1/player_game_state?on_conflict=user_id", state_payload, {
+    local baseline = read_wallet_baseline(uid) or {
+      embers = math.max(0, math.floor(tonumber(acc.embers) or 0)),
+      bankedGems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)),
+      bankedCoins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)),
+    }
+    authed_request("merge_wallet", "POST", "/rest/v1/rpc/merge_game_wallet_snapshot", {
+      p_user_id = uid,
+      p_local_embers = math.max(0, math.floor(tonumber(acc.embers) or 0)),
+      p_local_gems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)),
+      p_local_coins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)),
+      p_base_embers = baseline.embers,
+      p_base_gems = baseline.bankedGems,
+      p_base_coins = baseline.bankedCoins,
+    }, nil, function(wr)
+      if not wr.ok or type(wr.data) ~= "table" then
+        set_dirty(true, uid); status = "error"; last_error = (wr and wr.error) or "Wallet sync failed."
+        if cb then cb({ ok = false, error = last_error }) end
+        return
+      end
+      acc.embers = math.max(0, math.floor(tonumber(wr.data.embers) or 0))
+      acc.bankedGems = math.max(0, math.floor(tonumber(wr.data.banked_gems) or 0))
+      acc.bankedCoins = math.max(0, math.floor(tonumber(wr.data.banked_coins) or 0))
+      save_wallet_baseline(uid, acc)
+      authed_request("push_state", "POST", "/rest/v1/player_game_state?on_conflict=user_id", state_payload, {
       Prefer = "resolution=merge-duplicates,return=minimal",
     }, function(res)
       if not res.ok then
@@ -715,7 +824,7 @@ function M.push_snapshot(snapshot, cb)
             local cat = tostring(p.category or "currency_pack")
             if cat ~= "currency_pack" and cat ~= "character" and cat ~= "sword" and cat ~= "emote" and cat ~= "theme" and cat ~= "bundle" then cat = "other" end
             local md = tostring(p.mode or "simulated_iap")
-            if md ~= "simulated_iap" and md ~= "play_billing" and md ~= "app_store" and md ~= "ember_store" then md = "simulated_iap" end
+            if md ~= "simulated_iap" and md ~= "play_billing" and md ~= "app_store" and md ~= "ember_store" and md ~= "tebex_headless" then md = "simulated_iap" end
             p_rows[#p_rows + 1] = {
               id = rid, user_id = uid, product_id = pid,
               product_name = tostring(p.name or pid):sub(1, 80),
@@ -808,6 +917,14 @@ function M.pull_snapshot(cb)
           rep_list[#rep_list + 1] = (type(it.payload) == "table" and it.payload.id) and it.payload or it
         end
         local ts = os.date("!%Y-%m-%d %H:%M UTC")
+        if profile then
+          local wallet = {
+            embers = tonumber(profile.embers) or 0,
+            bankedGems = tonumber(profile.banked_gems) or 0,
+            bankedCoins = tonumber(profile.banked_coins) or 0,
+          }
+          save_wallet_baseline(uid, wallet)
+        end
         record_last_sync(ts, uid)
         status = "synced"; last_error = ""
         local has_any = (row ~= nil) or (profile ~= nil) or (#rep_list > 0)
@@ -818,7 +935,16 @@ function M.pull_snapshot(cb)
             snapshot = has_any and {
               profile = profile,
               meta = (row and row.meta) or {},
-              accountSnapshot = (row and row.account_snapshot) or {},
+              accountSnapshot = (function()
+                local a = {}
+                for k, v in pairs((row and row.account_snapshot) or {}) do a[k] = v end
+                if profile then
+                  a.embers = tonumber(profile.embers) or 0
+                  a.bankedGems = tonumber(profile.banked_gems) or 0
+                  a.bankedCoins = tonumber(profile.banked_coins) or 0
+                end
+                return a
+              end)(),
               customHeroes = (row and row.custom_heroes) or {},
               saveSlots = (row and row.save_slots) or {},
               audioPrefs = (row and row.audio_prefs) or {},
