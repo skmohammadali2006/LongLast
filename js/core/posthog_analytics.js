@@ -9,7 +9,7 @@
  */
 
 export const POSTHOG_CONFIG = {
-  apiKey: '', // Paste your `phc_...` public project token here
+  apiKey: 'phc_nVXe2HgW37Nh2QUWDK2wpHUR2gSrYYiFwNr8GTXPhE3v',
   host: 'https://eu.i.posthog.com',
   projectId: '426058',
   appVersion: '1.0.0',

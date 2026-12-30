@@ -8,7 +8,7 @@
 local json = require("src.core.json")
 
 local M = {
-  api_key = "", -- Paste your `phc_...` public project token here
+  api_key = "phc_nVXe2HgW37Nh2QUWDK2wpHUR2gSrYYiFwNr8GTXPhE3v",
   host = "https://eu.i.posthog.com",
   project_id = "426058",
   app_version = "1.0.0",
