@@ -99,8 +99,8 @@ jobs:
           love-package: "game.love"
           needs-microphone: "false"
           product-name: "longlast-love2d"
-          version-string: "1.0.0"
-          version-code: "1"
+          version-string: "1.0.1"
+          version-code: "2"
           output-folder: "dist"
 
       - name: Build SIGNED Release LÖVE2D 11.5 Android APK
@@ -116,8 +116,8 @@ jobs:
           love-package: "game.love"
           needs-microphone: "false"
           product-name: "longlast-love2d"
-          version-string: "1.0.0"
-          version-code: "1"
+          version-string: "1.0.1"
+          version-code: "2"
           output-folder: "dist"
           keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           keystore-alias: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
