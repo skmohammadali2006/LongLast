@@ -28,3 +28,6 @@ npm-debug.log*
 pnpm-debug.log*
 .env
 .env.*
+
+# Generated local/Netlify landing page assets copy
+landing/assets/

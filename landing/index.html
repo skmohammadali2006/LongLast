@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LongLast — Tactical 3×3 Slot Auto-Battler Defense</title>
+  <meta name="description" content="Spin the 3×3 battle slot, forge synergies, evolve heroes, and conquer 8 elemental arenas across endless escalating waves in LongLast." />
+  <meta property="og:title" content="LongLast — Tactical 3×3 Slot Auto-Battler" />
+  <meta property="og:description" content="Spin. Forge. Conquer. Command 6 heroes across 8 arenas, 5 bosses, infinite waves, and real-time cloud sync on Android." />
+  <meta property="og:image" content="assets/splash_cover.jpg" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#0b0f19" />
+  <link rel="icon" type="image/jpeg" href="assets/app_icon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="LongLast Home">
+        <img src="assets/app_icon.jpg" alt="LongLast crest" class="brand-icon" />
+        <span class="brand-name">LONG<span>LAST</span></span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="nav-links" id="navLinks">
+        <a href="#features">Features</a>
+        <a href="#heroes">Heroes</a>
+        <a href="#arenas">Arenas</a>
+        <a href="#bosses">Bosses</a>
+        <a href="#faq">FAQ</a>
+        <a class="btn btn-sm btn-gold" href="#download">Download APK</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-bg" style="background-image:url('assets/splash_cover.jpg')"></div>
+      <div class="hero-scrim"></div>
+      <canvas id="emberCanvas" aria-hidden="true"></canvas>
+      <div class="container hero-content">
+        <div class="hero-badge">NATIVE ANDROID · LÖVE2D 11.5 · CLOUD SYNC</div>
+        <h1 class="hero-title">LONG<span>LAST</span></h1>
+        <p class="hero-sub">
+          A roguelite <strong>3×3 slot-based tactical auto-battler</strong> where every pull drafts your army,
+          every match sparks explosive synergies, and every wave tests how long your squad can stand.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-lg btn-gold" href="#download">
+            <span>Download for Android</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5"/><path d="M5 20h14"/></svg>
+          </a>
+          <a class="btn btn-lg btn-ghost" href="#arenas">Explore the 8 Arenas</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><strong>8</strong><span>Arenas</span></div>
+          <div class="stat"><strong>5</strong><span>World Bosses</span></div>
+          <div class="stat"><strong>12</strong><span>Skill Perks</span></div>
+          <div class="stat"><strong>∞</strong><span>Endless Waves</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOWCASE STRIP -->
+    <section class="section showcase">
+      <div class="container reveal">
+        <div class="showcase-frame">
+          <img src="assets/cover_art.jpg" alt="LongLast heroes and enemies facing off" loading="lazy" />
+          <div class="showcase-caption">
+            <div>
+              <span class="kicker">TACTICAL SLOT DEFENSE</span>
+              <h2>Spin the Reel. Command the Line.</h2>
+            </div>
+            <p>Lock key tiles, trigger nudges &amp; 2×2 rotations, absorb fodder into champions, and unleash real-time sword clashes and fire blasts.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">CORE GAMEPLAY</span>
+          <h2>Built for Deep Replayability</h2>
+          <p>Every run mixes slot-machine risk-reward with real tactical positioning, permanent progression, and automatic cloud saves.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="card reveal">
+            <div class="card-icon gold">⚔</div>
+            <h3>3×3 Slot Drafting</h3>
+            <p>Spin the physical lever to draft Vanguard, Arcanist, Skirmisher, Knight &amp; more. Use Locks, Nudge, Rotate, Boost, and Wild3 tactically.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon cyan">✦</div>
+            <h3>Absorb &amp; Evolution</h3>
+            <p>Fuse duplicate units, imprint personality traits &amp; elements, and evolve champions into mythic forms with upgraded abilities.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon ember">🔥</div>
+            <h3>Real-Time Combat &amp; Audio</h3>
+            <p>Crisp sword clashes, sweeping fire blasts, shield blocks, boss roars, and 20 real CC0 foley sound effects engineered for impact.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon jade">🌳</div>
+            <h3>12-Node Skill Tree &amp; Forge</h3>
+            <p>Spend earned Embers across Economy, Combat, and Tactics branches. Craft and save your own custom heroes in the Hero Forge.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon violet">🗺</div>
+            <h3>Branching World Maps</h3>
+            <p>Chart open-loop paths through battles, elites, shrines, treasure caches, and forge shops across 8 distinct elemental arenas.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon sky">☁</div>
+            <h3>Automatic Cloud Sync</h3>
+            <p>Sign in with email to auto-sync heroes, swords, skill trees, purchases, saves, and full battle history across every device.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEROES -->
+    <section class="section section-alt" id="heroes">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">YOUR SQUAD</span>
+          <h2>Assemble &amp; Customize Champions</h2>
+          <p>Equip forged swords, pick battle emotes, deploy custom-forged heroes, and choose how many fighters march into each wave.</p>
+        </div>
+        <div class="roster-grid">
+          <div class="roster-card reveal">
+            <div class="roster-img"><img src="assets/vanguard.jpg" alt="Vanguard" loading="lazy" /></div>
+            <h4>Vanguard</h4>
+            <span>Frontline Duelist</span>
+          </div>
+          <div class="roster-card reveal">
+            <div class="roster-img"><img src="assets/ironclad.jpg" alt="Ironclad" loading="lazy" /></div>
+            <h4>Ironclad</h4>
+            <span>Heavy Shield Tank</span>
+          </div>
+          <div class="roster-card reveal">
+            <div class="roster-img"><img src="assets/skirmisher.jpg" alt="Skirmisher" loading="lazy" /></div>
+            <h4>Skirmisher</h4>
+            <span>Swift Bow Ranger</span>
+          </div>
+          <div class="roster-card reveal">
+            <div class="roster-img"><img src="assets/arcanist.jpg" alt="Arcanist" loading="lazy" /></div>
+            <h4>Arcanist</h4>
+            <span>Flame Spellcaster</span>
+          </div>
+          <div class="roster-card reveal">
+            <div class="roster-img"><img src="assets/sunweaver.jpg" alt="Sunweaver" loading="lazy" /></div>
+            <h4>Sunweaver</h4>
+            <span>Radiant Healer</span>
+          </div>
+          <div class="roster-card reveal">
+            <div class="roster-img"><img src="assets/knight.jpg" alt="Knight" loading="lazy" /></div>
+            <h4>Sky Knight</h4>
+            <span>Elite Champion</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE ARENAS -->
+    <section class="section" id="arenas">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">8 BATTLEGROUNDS</span>
+          <h2>Conquer Every Realm</h2>
+          <p>Each arena brings its own branching map, atmospheric art, escalating enemies, and boss encounter.</p>
+        </div>
+        <div class="arena-tabs reveal" id="arenaTabs" role="tablist" aria-label="Arenas"></div>
+        <div class="arena-stage reveal">
+          <img id="arenaImg" src="assets/bg_meadow.jpg" alt="Sunlit Glade arena" />
+          <div class="arena-overlay">
+            <span class="kicker" id="arenaTag">ARENA 1 · CAMPAIGN</span>
+            <h3 id="arenaTitle">Sunlit Glade</h3>
+            <p id="arenaDesc">Open meadows hiding goblin ambushes, ancient shrines, and merchant supply caches.</p>
+            <div class="arena-meta" id="arenaMeta">10 Map Nodes · Boss Finale · Escalating Difficulty</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOSSES -->
+    <section class="section section-alt" id="bosses">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">WORLD BOSSES</span>
+          <h2>Face Five Relentless Titans</h2>
+          <p>Survive telegraphed abilities, phase transformations, and massive arena pressure to claim bonus Embers and bragging rights.</p>
+        </div>
+        <div class="boss-grid">
+          <article class="boss-card reveal">
+            <img src="assets/gatebreaker.jpg" alt="Gatebreaker" loading="lazy" />
+            <div class="boss-info">
+              <h4>Gatebreaker</h4>
+              <span>Siege Juggernaut</span>
+            </div>
+          </article>
+          <article class="boss-card reveal">
+            <img src="assets/mirror_queen.jpg" alt="Mirror Queen" loading="lazy" />
+            <div class="boss-info">
+              <h4>Mirror Queen</h4>
+              <span>Illusion Sovereign</span>
+            </div>
+          </article>
+          <article class="boss-card reveal">
+            <img src="assets/time_warden.jpg" alt="Time Warden" loading="lazy" />
+            <div class="boss-info">
+              <h4>Time Warden</h4>
+              <span>Chrono Sentinel</span>
+            </div>
+          </article>
+          <article class="boss-card reveal">
+            <img src="assets/reel_eater.jpg" alt="Reel Eater" loading="lazy" />
+            <div class="boss-info">
+              <h4>Reel Eater</h4>
+              <span>Slot Devourer</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME MODES & MODALS -->
+    <section class="section" id="modes">
+      <div class="container">
+        <div class="modes-box reveal">
+          <div>
+            <span class="kicker">WAYS TO PLAY</span>
+            <h2>Play Solo, Endless, or Pass-&amp;-Play</h2>
+            <p>Jump in immediately as a Guest or sign in to auto-sync your progress securely across phones and future updates.</p>
+          </div>
+          <ul class="modes-list">
+            <li><strong>Campaign</strong> — 12 escalating waves across 8 arenas &amp; boss finales.</li>
+            <li><strong>Infinite Mode</strong> — Endless levels growing 10–20% tougher every stage.</li>
+            <li><strong>Boss Rush</strong> — Back-to-back gauntlets against all 5 world bosses.</li>
+            <li><strong>Local 2P Duel</strong> — Pass-and-play drafts &amp; async Army Code challenges.</li>
+            <li><strong>Forge Treasury</strong> — Gems, Coins, Health Bandages &amp; revive system.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD -->
+    <section class="section download-sec" id="download">
+      <div class="container">
+        <div class="download-card reveal">
+          <img src="assets/app_icon.jpg" alt="LongLast app icon" class="dl-icon" />
+          <div>
+            <span class="kicker">ANDROID APK · LÖVE2D 11.5</span>
+            <h2>Ready to Enter the Arena?</h2>
+            <p>Built as a native LÖVE2D Android APK (no WebView wrapper) with full landscape lock, touch &amp; floating keyboard support, and encrypted TLS cloud sync.</p>
+            <div class="dl-actions">
+              <a class="btn btn-lg btn-gold" href="https://github.com/skmohammadali2006/LongLast/actions" target="_blank" rel="noopener noreferrer">Get Latest APK Build</a>
+              <a class="btn btn-lg btn-ghost" href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">View GitHub Repo</a>
+            </div>
+            <p class="dl-note">Install tip: enable “Install unknown apps” once on Android, then update seamlessly using signed v1.0.0+ releases.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section-alt" id="faq">
+      <div class="container faq-wrap">
+        <div class="section-head reveal">
+          <span class="kicker">FAQ</span>
+          <h2>Quick Answers</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details open>
+            <summary>Can I play LongLast offline without an account?</summary>
+            <p>Yes. Tap <strong>Play Offline / Guest</strong> to play immediately. If you sign up later, all your Guest progress, heroes, and battle history automatically sync to your cloud account.</p>
+          </details>
+          <details>
+            <summary>How does cloud sync work?</summary>
+            <p>LongLast uses automatic Supabase cloud sync secured with Row Level Security. Changes sync in the background after battles, upgrades, purchases, and profile edits — no manual buttons needed.</p>
+          </details>
+          <details>
+            <summary>What Android devices are supported?</summary>
+            <p>The native APK bundles <code>arm64-v8a</code>, <code>armeabi-v7a</code>, and <code>x86_64</code> libraries with full edge-to-edge landscape rendering for phones and tablets.</p>
+          </details>
+          <details>
+            <summary>How can I request account deletion?</summary>
+            <p>Open <strong>Account → Hub → Delete Account</strong> inside the game to submit a deletion request form directly to our Supabase queue.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon sm" />
+        <span class="brand-name">LONG<span>LAST</span></span>
+      </div>
+      <p class="muted">© <span id="year">2026</span> LongLast · Crafted by Habar Studio. All rights reserved.</p>
+      <div class="footer-links">
+        <a href="#features">Features</a>
+        <a href="#arenas">Arenas</a>
+        <a href="#download">Download</a>
+        <a href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
