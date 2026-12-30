@@ -274,34 +274,11 @@ function M.owns(acc, item_id)
 end
 
 function M.buy_pack(acc, pack_id, active_eco)
+  -- Real-money rewards must only be granted by the verified Tebex webhook.
+  -- Keep this legacy entrypoint fail-closed so no local UI can mint paid currency.
   local pk = store_cat.find_pack(pack_id)
   if not pk or not acc then return false, "Pack not found" end
-  acc.embers = math.max(0, math.floor(tonumber(acc.embers) or 0)) + (pk.embers or 0)
-  if active_eco then
-    active_eco.gems = math.max(0, math.floor(tonumber(active_eco.gems) or 0)) + (pk.gems or 0)
-    active_eco.coins = math.max(0, math.floor(tonumber(active_eco.coins) or 0)) + (pk.coins or 0)
-  else
-    acc.bankedGems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)) + (pk.gems or 0)
-    acc.bankedCoins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)) + (pk.coins or 0)
-  end
-  acc.purchaseHistory = acc.purchaseHistory or {}
-  local rid = "pur_" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
-  table.insert(acc.purchaseHistory, 1, {
-    receiptId = rid,
-    id = pk.id,
-    productId = pk.id,
-    name = pk.name,
-    category = (pk.kind == "bundle") and "bundle" or "currency_pack",
-    price = pk.price,
-    at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
-    embers = pk.embers or 0,
-    gems = pk.gems or 0,
-    coins = pk.coins or 0,
-    mode = "simulated_iap",
-  })
-  while #acc.purchaseHistory > 100 do table.remove(acc.purchaseHistory) end
-  M.save(acc)
-  return true, pk
+  return false, "Paid packs must be purchased through secure Tebex checkout."
 end
 
 function M.buy_item(acc, item_id)
