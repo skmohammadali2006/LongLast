@@ -2845,26 +2845,29 @@ function M.draw(mx, my, fx, fy, fw, fh)
       end
       ui_w.hitbox(ctx.ui, "t_acc", fx + 4, fy + 4, 60, 58, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
 
-      -- Top-right LIVE Ember Counter Pill (covers baked artwork number so spend/earn updates immediately!)
+      -- Top-right LIVE Ember Counter Pill (covers full baked pill + '+' badge so zero overlap/ghosting!)
       do
         local live_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
         if ctx.account then ctx.account.embers = live_emb end
-        local ex = fx + fw * 0.822
-        local ey = fy + fh * 0.015
-        local ew = fw * 0.118
-        local eh = fh * 0.068
-        ui_w.rect_bevel(ex, ey, ew, eh, { 0.09, 0.07, 0.05, 0.98 }, { 0.92, 0.72, 0.24, 1 }, { 0.30, 0.20, 0.06, 1 }, { 0.82, 0.62, 0.18, 1 })
-        hd.draw_ember_gem(ex + 16, ey + eh / 2, 8, ctx.bv.time)
+        local ex = fx + fw * 0.816
+        local ey = fy + fh * 0.012
+        local ew = fw * 0.138
+        local eh = fh * 0.074
+        -- Subtle outer dark mask hides any baked glow/edge bleed behind the pill
+        love.graphics.setColor(0.05, 0.04, 0.03, 0.98)
+        love.graphics.rectangle("fill", ex - 2, ey - 1, ew + 4, eh + 2, 4, 4)
+        ui_w.rect_bevel(ex, ey, ew, eh, { 0.09, 0.07, 0.05, 1.0 }, { 0.92, 0.72, 0.24, 1 }, { 0.30, 0.20, 0.06, 1 }, { 0.82, 0.62, 0.18, 1 })
+        hd.draw_ember_gem(ex + 18, ey + eh / 2, 8.5, ctx.bv.time)
         love.graphics.setColor(1.0, 0.92, 0.64, 1)
-        love.graphics.printf(tostring(live_emb), ex + 26, ey + math.floor((eh - love.graphics.getFont():getHeight()) / 2), ew - 50, "center")
+        love.graphics.printf(tostring(live_emb), ex + 28, ey + math.floor((eh - love.graphics.getFont():getHeight()) / 2), ew - 56, "center")
         love.graphics.setColor(0.96, 0.78, 0.26, 1)
-        love.graphics.circle("fill", ex + ew - 14, ey + eh / 2, 8)
+        love.graphics.circle("fill", ex + ew - 16, ey + eh / 2, 9)
         love.graphics.setColor(0.10, 0.07, 0.02, 1)
-        love.graphics.printf("+", ex + ew - 22, ey + math.floor((eh - love.graphics.getFont():getHeight()) / 2), 16, "center")
+        love.graphics.printf("+", ex + ew - 25, ey + math.floor((eh - love.graphics.getFont():getHeight()) / 2), 18, "center")
         ui_w.hitbox(ctx.ui, "t_emb", ex, ey, ew, eh, function() ctx.modal = { type = "ember_details" }; audio.play("click") end)
       end
       -- Clean transparent hitboxes aligned directly to the spotless homepage artwork's Settings & PLAY > controls
-      ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.945, fy + fh * 0.015, fw * 0.047, fh * 0.072, function() ctx.modal = { type = "settings" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.956, fy + fh * 0.012, fw * 0.038, fh * 0.074, function() ctx.modal = { type = "settings" }; audio.play("click") end)
       ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.786, fy + fh * 0.882, fw * 0.200, fh * 0.090, function() audio.set_track("prep"); audio.stop_music(); ctx.modal = { type = "run_select" }; audio.play("click") end)
     end
     draw_modal(fx, fy, fw, fh)

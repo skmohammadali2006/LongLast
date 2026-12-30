@@ -124,16 +124,31 @@ jobs:
           keystore-store-password: ${{ secrets.ANDROID_KEYSTORE_STOREPASSWORD }}
           keystore-key-password: ${{ secrets.ANDROID_KEYSTORE_KEYPASSWORD }}
 
+      - name: Remove debug APK (keep signed release APK only)
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "Before cleanup:"
+          ls -lh dist/
+          rm -f dist/*-debug.apk
+          echo "After cleanup (release only):"
+          ls -lh dist/
+          test "$(ls dist/*-release.apk | wc -l)" -eq 1
+
       - name: Verify native libhttps.so packaged in APK
         run: |
-          APK="$(ls dist/*.apk | head -n 1)"
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            APK="$(ls dist/*-release.apk | head -n 1)"
+          else
+            APK="$(ls dist/*.apk | head -n 1)"
+          fi
+          echo "Checking APK: $APK"
           unzip -l "$APK" | grep -i "libhttps" || (echo "ERROR: libhttps.so missing from APK!" && exit 1)
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: longlast-love2d-android-apk
-          path: dist/*.apk
+          path: ${{ env.HAS_KEYSTORE == 'true' && 'dist/*-release.apk' || 'dist/*.apk' }}
           retention-days: 30
 
       - name: Push signed release APK to itch.io via butler (on v* tags when secrets set)
@@ -143,7 +158,7 @@ jobs:
           ITCH_TARGET: ${{ secrets.ITCH_TARGET }}
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          APK="$(ls dist/*.apk | head -n 1)"
+          APK="$(ls dist/*-release.apk | head -n 1)"
           echo "Downloading itch.io butler..."
           curl -fsSL -o butler.zip "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default"
           unzip -q butler.zip -d /tmp/butler
