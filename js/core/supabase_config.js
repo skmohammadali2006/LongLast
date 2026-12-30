@@ -4,8 +4,8 @@
  * SECURITY: NEVER put a `service_role` or `sb_secret_` key in client code!
  */
 export const SUPABASE_CONFIG = {
-  url: '',          // e.g. 'https://xxxxxxxxxxxx.supabase.co'
-  anonKey: '',      // e.g. 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' or 'sb_publishable_...'
+  url: 'https://fwrjbabtgdatlfgxewby.supabase.co',
+  anonKey: '',      // Paste your public `anon` / `sb_publishable_` key here (NEVER `service_role`!)
   appVersion: '1.0.0',
   requestTimeoutMs: 7000,
   syncDebounceMs: 1800,

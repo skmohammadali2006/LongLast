@@ -2,8 +2,8 @@
 -- Paste your Supabase Project URL and public anon/publishable key below.
 -- SECURITY: NEVER put a `service_role` or `sb_secret_` key in client code!
 local M = {
-  url = "",            -- e.g. "https://xxxxxxxxxxxx.supabase.co"
-  anon_key = "",       -- e.g. "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." or "sb_publishable_..."
+  url = "https://fwrjbabtgdatlfgxewby.supabase.co",
+  anon_key = "",       -- Paste your public `anon` / `sb_publishable_` key here (NEVER `service_role`!)
   app_version = "1.0.0",
   timeout_seconds = 6,
   sync_debounce_seconds = 2.0,
