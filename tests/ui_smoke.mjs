@@ -58,13 +58,19 @@ const tickFrames = (n = 40, stepMs = 25) => {
 
 await import('../js/ui/app.js');
 
-// 0. Splash -> Minimalist PLAY-only Title Screen -> Account (Hub/Profile/Reports) & standalone Settings
+// 0. Splash -> First-Launch Auth Gate -> Offline/Guest -> Minimalist PLAY-only Title Screen -> Account (Hub/Profile/Reports) & standalone Settings
 els.get('splashSkip').onclick();
+assert.ok(els.get('app').innerHTML.includes('LONGLAST CLOUD'), 'First launch must show Login / Sign Up Auth Gate');
+assert.equal(typeof els.get('gateTabUp').onclick, 'function');
+els.get('gateTabUp').onclick();
+assert.ok(els.get('app').innerHTML.includes('CREATE ACCOUNT'), 'Create Account tab must render');
+els.get('gateGuest').onclick();
 els.get('btnAccount').onclick();
 assert.ok(els.get('modalHost').innerHTML.includes('SKILL TREE'), 'Account Hub must expose Skill Tree');
 assert.ok(els.get('modalHost').innerHTML.includes('HERO FORGE'), 'Account Hub must expose Hero Forge');
 assert.ok(els.get('modalHost').innerHTML.includes('COLLECTION'), 'Account Hub must expose Collection');
 assert.ok(els.get('modalHost').innerHTML.includes('STORE'), 'Account Hub must expose Store');
+assert.ok(els.get('modalHost').innerHTML.includes('SUPABASE CLOUD'), 'Account Hub must expose Supabase Cloud Sync bar');
 assert.ok(!els.get('modalHost').innerHTML.includes('data-acctab="settings"'), 'Account modal must NOT contain Settings tab');
 els.get('mClose').onclick();
 

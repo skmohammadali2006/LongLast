@@ -39,6 +39,11 @@ import {
   loadBattleReports, saveBattleReport, clearBattleReports,
 } from '../core/accounts.js';
 import { audio } from '../core/audio.js';
+import {
+  isAuthGateDone, markAuthGateDone, isCloudSignedIn, getSyncStatus, onSyncStatusChange,
+  cloudSignUp, cloudSignIn, cloudSignOut, cloudResetPassword,
+  buildFullLocalSnapshot, pushFullSnapshot, pullFullSnapshot, writeRestoredRawStorage, scheduleCloudSync,
+} from '../core/supabase_sync.js';
 import { CURRENT_VERSION, checkForUpdate } from '../core/updater.js';
 import { GAME_VERSION, LEGAL_TABS, SUPPORT_EMAIL, getLegalHtml, saveBugReport } from '../data/legal.js';
 import { EMOTES, getEmoteById, getOwnedEmotes, emoteSvg } from '../data/emotes.js';
@@ -79,6 +84,7 @@ const syncEmbersTo = (val) => {
   meta.embers = n;
   if (account) { account.embers = n; saveAccount(account); }
   saveMeta(meta);
+  scheduleCloudSync(getCloudSnapshot);
 };
 
 const root = document.getElementById('app');
@@ -259,10 +265,63 @@ function recordDiscovery(kind, id) {
 }
 function getRng() { return RngService.restore(state.rngSnap); }
 function syncRng(rng) { state.rngSnap = rng.snapshot(); }
+function getCloudSnapshot() {
+  return buildFullLocalSnapshot({
+    meta,
+    account,
+    customHeroes: loadCustomHeroes(),
+    battleReports: loadBattleReports(account?.id),
+    audioPrefs: { sfxEnabled: audio.sfxEnabled, musicEnabled: audio.musicEnabled, volume: audio.volume },
+  });
+}
+
+function applyCloudSnapshot(snap) {
+  if (!snap) return false;
+  writeRestoredRawStorage(snap);
+  meta = loadMeta();
+  const a = snap.accountSnapshot || {};
+  const p = snap.profile || {};
+  if (Object.keys(a).length || Object.keys(p).length) {
+    account.username = a.username || p.username || account.username;
+    account.avatar = a.avatar || p.avatar || account.avatar;
+    account.frameColor = a.frameColor || p.frame_color || account.frameColor;
+    account.titleBadge = a.titleBadge || p.title_badge || account.titleBadge;
+    account.bio = a.bio || p.bio || account.bio;
+    account.level = Math.max(1, Number(a.level ?? p.level ?? account.level) || 1);
+    account.xp = Math.max(0, Number(a.xp ?? p.xp ?? account.xp) || 0);
+    account.embers = Math.max(0, Number(a.embers ?? p.embers ?? meta.embers ?? account.embers) || 0);
+    account.bankedGems = Math.max(0, Number(a.bankedGems ?? p.banked_gems ?? 0) || 0);
+    account.bankedCoins = Math.max(0, Number(a.bankedCoins ?? p.banked_coins ?? 0) || 0);
+    if (Array.isArray(a.ownedItems)) account.ownedItems = [...a.ownedItems];
+    if (a.equippedTheme || p.equipped_theme) account.equippedTheme = a.equippedTheme || p.equipped_theme;
+    if (a.equippedSword || p.equipped_sword) account.equippedSword = a.equippedSword || p.equipped_sword;
+    if (a.activeCustomHeroId !== undefined) account.activeCustomHeroId = a.activeCustomHeroId;
+    if (a.starterHeroId !== undefined) account.starterHeroId = a.starterHeroId;
+    if (Array.isArray(a.purchaseHistory)) account.purchaseHistory = [...a.purchaseHistory];
+    if (a.stats) account.stats = { ...account.stats, ...a.stats };
+    if (a.prefs) account.prefs = { ...account.prefs, ...a.prefs };
+    meta.embers = Math.max(meta.embers || 0, account.embers || 0);
+    saveMeta(meta);
+    saveAccount(account);
+  }
+  if (snap.audioPrefs && typeof snap.audioPrefs === 'object') {
+    if (typeof snap.audioPrefs.sfxEnabled === 'boolean') audio.setSfx(snap.audioPrefs.sfxEnabled);
+    if (typeof snap.audioPrefs.musicEnabled === 'boolean') audio.setMusic(snap.audioPrefs.musicEnabled);
+    if (typeof snap.audioPrefs.volume === 'number') audio.setVolume(snap.audioPrefs.volume);
+  }
+  applyAccountTheme();
+  return true;
+}
+
+onSyncStatusChange(() => {
+  if (modal?.type === 'account' && accountTab === 'hub') renderModal();
+});
+
 function persist() {
   if (state && screen !== 'results' && account?.prefs?.autoSave !== false) {
     saveRun({ ...state, savedScreen: screen === 'combat' ? 'prep' : screen });
   }
+  scheduleCloudSync(getCloudSnapshot);
 }
 function stopLoop() {
   rafGen++;
@@ -1320,6 +1379,7 @@ function finishCombat() {
     mvpName: lastBattleReport[0]?.name || '',
     units: lastBattleReport,
   });
+  scheduleCloudSync(getCloudSnapshot);
   const foughtUids = new Set();
   for (const a of [...(combatSim.tagHistory || []), ...combatSim.allies]) {
     foughtUids.add(a.uid);
@@ -1765,11 +1825,98 @@ function render() {
       audio.click();
       audio.setTrack('menu');
       audio.startMusic();
-      screen = 'menu';
+      screen = isAuthGateDone() ? 'menu' : 'auth';
       render();
     };
     document.getElementById('splashSkip').onclick = goMenu;
     setTimeout(goMenu, 1400);
+    return;
+  }
+
+  if (screen === 'auth') {
+    applyAccountTheme();
+    const cs = getSyncStatus();
+    const isUp = authTab === 'signup';
+    const noteHtml = !cs.configured
+      ? `<div class="auth-msg info">Cloud sync ready for setup: paste your Supabase URL &amp; anon key in <b>js/core/supabase_config.js</b> (see <b>supabase/README.md</b>). You can play offline right now!</div>`
+      : '';
+    root.innerHTML = `
+      <div class="auth-screen">
+        <img class="splash-bg" src="assets/splash_cover.jpg" alt="" style="filter:brightness(0.45) blur(2px);" />
+        <div class="auth-card">
+          <div class="auth-title">LONGLAST CLOUD</div>
+          <div class="auth-sub">Sign in to sync your heroes, swords, skill tree, saves &amp; battle history across devices.</div>
+          <div class="auth-tabs">
+            <button id="gateTabIn" class="btn-xs ${!isUp ? 'btn-active' : 'btn-parch'}">Sign In</button>
+            <button id="gateTabUp" class="btn-xs ${isUp ? 'btn-active' : 'btn-parch'}">Create Account</button>
+          </div>
+          ${noteHtml}
+          <div id="gateMsg"></div>
+          ${isUp ? `<input id="gateUser" class="auth-input" type="text" maxlength="18" placeholder="Hero Username (optional)" />` : ''}
+          <input id="gateEmail" class="auth-input" type="email" autocomplete="email" placeholder="Email Address" />
+          <input id="gatePass" class="auth-input" type="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" placeholder="Password (min 6 characters)" />
+          <button id="gateSubmit" class="btn-spin" style="width:100%;height:38px;font-size:13px;font-weight:900;letter-spacing:0.8px;">${isUp ? 'CREATE ACCOUNT & SYNC' : 'SIGN IN & RESTORE'}</button>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button id="gateGuest" class="btn-xs btn-parch" style="flex:1;height:30px;">Play Offline / Guest</button>
+            ${!isUp ? `<button id="gateForgot" class="btn-xs btn-sky" style="height:30px;padding:0 10px;">Reset PW</button>` : ''}
+          </div>
+          <div class="auth-note">Progress is always saved locally too, so you can play offline anytime.</div>
+        </div>
+      </div>
+      <div id="modalHost"></div>
+    `;
+    const msgEl = document.getElementById('gateMsg');
+    const setMsg = (txt, kind = '') => {
+      if (!msgEl) return;
+      msgEl.innerHTML = txt ? `<div class="auth-msg ${kind}">${esc(txt)}</div>` : '';
+    };
+    document.getElementById('gateTabIn').onclick = () => { authTab = 'signin'; audio.tab(); render(); };
+    document.getElementById('gateTabUp').onclick = () => { authTab = 'signup'; audio.tab(); render(); };
+    document.getElementById('gateGuest').onclick = () => {
+      audio.click();
+      markAuthGateDone('guest');
+      screen = 'menu';
+      render();
+    };
+    const forgotBtn = document.getElementById('gateForgot');
+    if (forgotBtn) forgotBtn.onclick = async () => {
+      const em = document.getElementById('gateEmail')?.value || '';
+      const r = await cloudResetPassword(em);
+      setMsg(r.ok ? 'Password reset email sent! Check your inbox.' : r.error, r.ok ? 'ok' : '');
+    };
+    document.getElementById('gateSubmit').onclick = async () => {
+      const email = document.getElementById('gateEmail')?.value || '';
+      const pass = document.getElementById('gatePass')?.value || '';
+      const uname = document.getElementById('gateUser')?.value || '';
+      const btn = document.getElementById('gateSubmit');
+      if (btn) { btn.disabled = true; btn.textContent = isUp ? 'CREATING...' : 'SIGNING IN...'; }
+      setMsg('');
+      const res = isUp ? await cloudSignUp(email, pass, uname) : await cloudSignIn(email, pass);
+      if (!res.ok) {
+        if (btn) { btn.disabled = false; btn.textContent = isUp ? 'CREATE ACCOUNT & SYNC' : 'SIGN IN & RESTORE'; }
+        setMsg(res.error || 'Authentication failed.');
+        return;
+      }
+      if (res.needsConfirmation) {
+        if (btn) { btn.disabled = false; btn.textContent = 'SIGN IN & RESTORE'; }
+        setMsg(res.message || 'Check your email to confirm, then sign in.', 'ok');
+        authTab = 'signin';
+        return;
+      }
+      // On sign-in: pull existing cloud progress if present; otherwise upload current local progress!
+      const pulled = await pullFullSnapshot();
+      if (pulled.ok && pulled.exists && pulled.snapshot) {
+        applyCloudSnapshot(pulled.snapshot);
+        showToast('Cloud progress restored!');
+      } else {
+        if (uname) { account.username = uname.trim().slice(0, 18) || account.username; saveAccount(account); }
+        await pushFullSnapshot(getCloudSnapshot(), { silent: true });
+        showToast('Cloud account synced!');
+      }
+      audio.levelUp();
+      screen = 'menu';
+      render();
+    };
     return;
   }
 
@@ -2924,6 +3071,27 @@ function renderModal() {
             </button>
           `).join('')}
         </div>
+        ${(() => {
+          const cs = getSyncStatus();
+          const label = !cs.configured ? 'SETUP NEEDED' : cs.signedIn ? (cs.status || 'SYNCED').toUpperCase() : 'OFFLINE / GUEST';
+          const cls = !cs.configured ? '' : cs.status === 'synced' ? 'synced' : cs.status === 'error' ? 'error' : (cs.status === 'syncing' || cs.status === 'pending') ? 'syncing' : '';
+          const lastStr = cs.lastSyncAt ? `Last sync: ${new Date(cs.lastSyncAt).toLocaleString()}` : 'Not synced yet';
+          return `<div class="cloud-sync-bar">
+            <div style="min-width:0;flex:1;">
+              <b style="color:#f6cf5e;">SUPABASE CLOUD</b> <span class="cloud-badge ${cls}">${esc(label)}</span>
+              <div class="muted" style="font-size:9px;margin-top:2px;">${cs.signedIn ? `${esc(cs.email)} · ${esc(lastStr)}` : (cs.configured ? 'Sign in to back up & sync across devices.' : 'Paste URL & anon key in supabase_config.js')}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              ${cs.signedIn ? `
+                <button id="btnCloudSyncNow" class="btn-xs btn-spin">Sync Now</button>
+                <button id="btnCloudPull" class="btn-xs btn-sky">Restore</button>
+                <button id="btnCloudSignOut" class="btn-xs btn-fight">Sign Out</button>
+              ` : `
+                <button id="btnCloudOpenAuth" class="btn-xs btn-sky">${cs.configured ? 'Sign In / Sign Up' : 'Cloud Login'}</button>
+              `}
+            </div>
+          </div>`;
+        })()}
       `;
     } else if (accountTab === 'profile') {
       bodyHtml = `
@@ -3093,6 +3261,38 @@ function renderModal() {
     host.querySelectorAll('[data-hub]').forEach((b) => {
       b.onclick = () => { audio.click(); modal = { type: b.getAttribute('data-hub') }; renderModal(); };
     });
+    // Supabase Cloud Sync buttons
+    const cSync = host.querySelector('#btnCloudSyncNow');
+    if (cSync) cSync.onclick = async () => {
+      cSync.disabled = true; cSync.textContent = 'Syncing...';
+      const r = await pushFullSnapshot(getCloudSnapshot());
+      showToast(r.ok ? 'All progress synced to Supabase!' : (r.error || 'Sync failed.'));
+      renderModal();
+    };
+    const cPull = host.querySelector('#btnCloudPull');
+    if (cPull) cPull.onclick = async () => {
+      cPull.disabled = true; cPull.textContent = 'Loading...';
+      const r = await pullFullSnapshot();
+      if (r.ok && r.exists && r.snapshot) {
+        applyCloudSnapshot(r.snapshot);
+        audio.match();
+        showToast('Cloud save restored!');
+        if (screen === 'menu') render(); else renderModal();
+      } else {
+        showToast(r.ok ? 'No cloud save found yet.' : (r.error || 'Restore failed.'));
+        renderModal();
+      }
+    };
+    const cOut = host.querySelector('#btnCloudSignOut');
+    if (cOut) cOut.onclick = async () => {
+      await cloudSignOut();
+      showToast('Signed out of Supabase Cloud.');
+      renderModal();
+    };
+    const cOpen = host.querySelector('#btnCloudOpenAuth');
+    if (cOpen) cOpen.onclick = () => {
+      audio.click(); modal = null; authTab = 'signin'; screen = 'auth'; render();
+    };
     // Profile handlers
     host.querySelectorAll('[data-pick-av]').forEach((b) => {
       b.onclick = () => {

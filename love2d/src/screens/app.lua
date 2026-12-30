@@ -27,6 +27,8 @@ local save = require("src.core.save")
 local run_mgr = require("src.core.run_manager")
 local rng_mod = require("src.core.rng")
 local updater = require("src.core.updater")
+local supabase = require("src.core.supabase_sync")
+local sb_cfg = require("src.core.supabase_config")
 
 local M = {}
 
@@ -61,8 +63,11 @@ local ctx = {
   expandedReportId = nil,
   mpState = nil,
   selMapNodeId = nil,
-  textFocus = nil, -- { key = "rename"|"bio"|"heroName"|"authUser"|"authPass"|"pwCur"|"pwNew"|"armyCode"|"bugText" }
-  inputs = { rename = "", bio = "", authUser = "", authPass = "", pwCur = "", pwNew = "", armyCode = "", heroName = "Dawn Warden", bugText = "" },
+  textFocus = nil, -- { key = "rename"|"bio"|"heroName"|"authUser"|"authPass"|"pwCur"|"pwNew"|"armyCode"|"bugText"|"cloudEmail"|"cloudPass"|"cloudUser" }
+  inputs = { rename = "", bio = "", authUser = "", authPass = "", pwCur = "", pwNew = "", armyCode = "", heroName = "Dawn Warden", bugText = "", cloudEmail = "", cloudPass = "", cloudUser = "" },
+  cloudMsg = nil,
+  cloudMsgOk = false,
+  cloudGateTab = "signin",
   heroDraft = { id = nil, baseId = "vanguard", element = "fire", trait = "loyal", primaryIdx = 1, secondaryIdx = 2, crest = "*", stats = { hp = 3, atk = 3, arm = 2, spd = 2 } },
   codexTab = "units",
   codexSel = "vanguard",
@@ -109,6 +114,7 @@ function M.init()
   -- Fast splash boot: ONLY cover art + fonts load immediately (ZERO black screen!)
   hd.init_fast()
   audio.init(ctx.meta.settings)
+  supabase.init()
   ctx.sv = slot_view.new()
   ctx.bv = battle_view.new()
   ctx.previewUnits = {
@@ -128,6 +134,65 @@ local function set_text_focus(key)
   ctx.textFocus = key
   if type(love) == "table" and love.keyboard and love.keyboard.setTextInput then
     pcall(love.keyboard.setTextInput, key ~= nil)
+  end
+end
+
+local function build_cloud_snapshot()
+  local acc = ctx.account or accounts.get_active()
+  local slots = {}
+  for s = 1, 3 do
+    local d = save.load_run(s)
+    if d then slots["slot" .. s] = d end
+  end
+  if ctx.state then slots.active = { version = save.VERSION, savedAt = os.time(), run = ctx.state } end
+  return {
+    meta = ctx.meta or {},
+    accountSnapshot = {
+      username = acc.username, avatar = acc.avatar, frameColor = acc.frameColor,
+      titleBadge = acc.titleBadge, bio = acc.bio, level = acc.level, xp = acc.xp,
+      embers = acc.embers, bankedGems = acc.bankedGems or 0, bankedCoins = acc.bankedCoins or 0,
+      ownedItems = acc.ownedItems or {}, equippedTheme = acc.equippedTheme, equippedSword = acc.equippedSword,
+      activeCustomHeroId = acc.activeCustomHeroId, starterHeroId = acc.starterHeroId,
+      purchaseHistory = acc.purchaseHistory or {}, stats = acc.stats or {},
+    },
+    customHeroes = custom_heroes.load_all(),
+    saveSlots = slots,
+    audioPrefs = audio.get_state(),
+    bugReports = accounts.load_bugs(),
+    battleReports = save.load_battle_reports(acc.id),
+  }
+end
+
+local function apply_cloud_snapshot(snap)
+  if type(snap) ~= "table" then return end
+  if type(snap.meta) == "table" and next(snap.meta) ~= nil then
+    for k, v in pairs(snap.meta) do ctx.meta[k] = v end
+    save.save_meta(ctx.meta)
+  end
+  if type(snap.accountSnapshot) == "table" and next(snap.accountSnapshot) ~= nil then
+    local acc = ctx.account or accounts.get_active()
+    for k, v in pairs(snap.accountSnapshot) do acc[k] = v end
+    accounts.save(acc)
+    ctx.account = acc
+    ctx.meta.embers = math.max(tonumber(ctx.meta.embers) or 0, tonumber(acc.embers) or 0)
+    ctx.meta.equippedSword = store_cat.get_sword(acc.equippedSword)
+    P.apply_theme(store_cat.get_theme(acc.equippedTheme))
+    save.save_meta(ctx.meta)
+  end
+  if type(snap.saveSlots) == "table" then
+    for s = 1, 3 do
+      local sd = snap.saveSlots["slot" .. s]
+      if type(sd) == "table" and sd.run then save.save_run(s, sd.run) end
+    end
+  end
+  if type(snap.customHeroes) == "table" and #snap.customHeroes > 0 then
+    custom_heroes.replace_all(snap.customHeroes)
+  end
+  if type(snap.battleReports) == "table" then
+    for i = #snap.battleReports, 1, -1 do
+      local r = snap.battleReports[i]
+      if type(r) == "table" then save.save_battle_report(r) end
+    end
   end
 end
 
@@ -427,6 +492,7 @@ local function drain_events()
       battle_view.add_fire(ctx.bv, px, py, 3.6)
       battle_view.add_gem(ctx.bv, px, py)
       ctx.bv.shake = 4
+      audio.play("death")
     elseif ev.type == "shockwave" then
       battle_view.add_fire_blast(ctx.bv, px, py, 60)
       battle_view.add_pillar(ctx.bv, px, py, P.crimson)
@@ -450,6 +516,7 @@ local function drain_events()
 end
 
 function M.update(dt)
+  supabase.update(dt)
   if ctx.toastTimer > 0 then
     ctx.toastTimer = math.max(0, ctx.toastTimer - dt)
     if ctx.toastTimer == 0 then ctx.toast = nil end
@@ -458,7 +525,8 @@ function M.update(dt)
     local done = hd.load_next_step()
     ctx.splashTimer = ctx.splashTimer - dt
     if done and ctx.splashTimer <= 0.25 then
-      ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume()
+      ctx.screen = supabase.is_auth_gate_done() and "menu" or "auth"
+      audio.set_track("menu"); audio.apply_volume()
       updater.start_check()
     end
     return
@@ -520,6 +588,7 @@ function M.update(dt)
         totalDmg = total_dmg,
         units = units_rep,
       })
+      supabase.schedule_sync(build_cloud_snapshot)
       local map_win_note = nil
       local map_cleared_final = false
       if outcome == "win" and ctx.state.arenaMap and ctx.state.activeMapNodeId then
@@ -1558,6 +1627,29 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print(c.sub, cx_c + 16, cy_c + 40)
         ui_w.button(ctx.ui, "hub_" .. c.id, cx_c + 206, cy_c + 21, 72, 32, "OPEN", { style = "gold", onClick = function() ctx.modal = { type = c.id }; audio.play("click") end })
       end
+      -- Supabase Cloud Sync strip
+      local cs = supabase.get_status()
+      local cl_lbl = not cs.configured and "SETUP NEEDED" or (cs.signedIn and string.upper(cs.status or "SYNCED") or "OFFLINE / GUEST")
+      ui_w.rect_bevel(mx + 24, my + 328, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, { 0.24, 0.34, 0.50 }, P.plumDark, { 0.24, 0.34, 0.50 })
+      love.graphics.setColor(P.gold); love.graphics.print("SUPABASE CLOUD  [" .. cl_lbl .. "]", mx + 36, my + 336)
+      love.graphics.setColor(0.76, 0.84, 0.94)
+      love.graphics.print(cs.signedIn and (cs.email .. "  ·  " .. (cs.lastSyncAt or "Not synced")) or (cs.configured and "Sign in to sync across devices" or "Set URL & key in supabase_config.lua"), mx + 36, my + 356)
+      if cs.signedIn then
+        ui_w.button(ctx.ui, "cl_sync", mx + mw - 270, my + 340, 78, 28, "Sync", { style = "gold", onClick = function()
+          supabase.push_snapshot(build_cloud_snapshot(), function(r) notify(r.ok and "Synced to Supabase!" or (r.error or "Sync failed")) end)
+        end })
+        ui_w.button(ctx.ui, "cl_pull", mx + mw - 186, my + 340, 78, 28, "Restore", { style = "sky", onClick = function()
+          supabase.pull_snapshot(function(r)
+            if r.ok and r.exists then apply_cloud_snapshot(r.snapshot); notify("Cloud save restored!")
+            else notify(r.ok and "No cloud save yet" or (r.error or "Restore failed")) end
+          end)
+        end })
+        ui_w.button(ctx.ui, "cl_out", mx + mw - 102, my + 340, 72, 28, "Out", { style = "crimson", onClick = function() supabase.sign_out(); notify("Signed out") end })
+      else
+        ui_w.button(ctx.ui, "cl_auth", mx + mw - 178, my + 340, 146, 28, "Sign In / Sign Up", { style = "sky", onClick = function()
+          ctx.modal = nil; ctx.cloudMsg = nil; ctx.screen = "auth"; audio.play("click")
+        end })
+      end
 
     elseif ctx.accTab == "profile" then
       ui_w.rect_bevel(mx + 24, my + 70, 56, 56, { 0.06, 0.08, 0.14, 1 }, fcol, P.plumDark, fcol)
@@ -2261,8 +2353,78 @@ function M.draw(mx, my, fx, fy, fw, fh)
     love.graphics.setColor(P.gold); love.graphics.rectangle("fill", VW / 2 - 148, 458, 296 * math.max(0.08, prog), 10)
     love.graphics.setColor(0.98, 0.94, 0.80, 0.95); love.graphics.printf(prog < 1 and ("LOADING " .. math.floor(prog * 100) .. "%") or "TAP TO START", 0, 478, VW, "center")
     ui_w.hitbox(ctx.ui, "splash_skip", fx, fy, fw, fh, function()
-      if hd.is_ready() then ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end
+      if hd.is_ready() then ctx.screen = supabase.is_auth_gate_done() and "menu" or "auth"; audio.set_track("menu"); audio.apply_volume() end
     end)
+    return
+  end
+
+  if ctx.screen == "auth" then
+    local cov = hd.get_splash() or hd.get_cover()
+    if cov then hd.draw_fill(cov, fx, fy, fw, fh, 1.0)
+    else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
+    love.graphics.setColor(0.03, 0.05, 0.10, 0.72); love.graphics.rectangle("fill", fx, fy, fw, fh)
+    local cw, ch = 430, 356
+    local cx, cy = (VW - cw) / 2, (VH - ch) / 2
+    ui_w.rect_bevel(cx, cy, cw, ch, { 0.06, 0.09, 0.15, 0.96 }, P.gold, P.plumDark, P.gold)
+    love.graphics.setColor(P.gold); love.graphics.printf("LONGLAST CLOUD", cx, cy + 16, cw, "center")
+    love.graphics.setColor(0.80, 0.86, 0.94); love.graphics.printf("Sync heroes, swords, skill tree & battle history across devices", cx + 16, cy + 38, cw - 32, "center")
+    local is_up = (ctx.cloudGateTab == "signup")
+    ui_w.button(ctx.ui, "au_tin", cx + 22, cy + 64, 188, 28, "Sign In", { active = not is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signin"; ctx.cloudMsg = nil; audio.play("click") end })
+    ui_w.button(ctx.ui, "au_tup", cx + 220, cy + 64, 188, 28, "Create Account", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
+    local yy = cy + 102
+    if not sb_cfg.is_configured() then
+      love.graphics.setColor(0.45, 0.82, 1.0)
+      love.graphics.printf("Setup needed: add URL & anon key in supabase_config.lua", cx + 20, yy, cw - 40, "center")
+      yy = yy + 22
+    elseif not supabase.has_tls() then
+      love.graphics.setColor(0.98, 0.82, 0.42)
+      love.graphics.printf("Note: TLS unavailable in this build — saves stored locally", cx + 20, yy, cw - 40, "center")
+      yy = yy + 22
+    end
+    if ctx.cloudMsg then
+      love.graphics.setColor(ctx.cloudMsgOk and P.jade or P.crimson)
+      love.graphics.printf(ctx.cloudMsg, cx + 20, yy, cw - 40, "center")
+      yy = yy + 22
+    end
+    if is_up then
+      love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Username:", cx + 24, yy + 6)
+      ui_w.button(ctx.ui, "au_user", cx + 106, yy, 300, 28, (ctx.inputs.cloudUser or "") .. (ctx.textFocus == "cloudUser" and "_" or ""), { active = ctx.textFocus == "cloudUser", style = "parch", onClick = function() set_text_focus("cloudUser") end })
+      yy = yy + 36
+    end
+    love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Email:", cx + 24, yy + 6)
+    ui_w.button(ctx.ui, "au_email", cx + 106, yy, 300, 28, (ctx.inputs.cloudEmail or "") .. (ctx.textFocus == "cloudEmail" and "_" or ""), { active = ctx.textFocus == "cloudEmail", style = "parch", onClick = function() set_text_focus("cloudEmail") end })
+    yy = yy + 36
+    love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Password:", cx + 24, yy + 6)
+    local mask = string.rep("*", #(ctx.inputs.cloudPass or ""))
+    ui_w.button(ctx.ui, "au_pass", cx + 106, yy, 300, 28, mask .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
+    yy = yy + 44
+    ui_w.button(ctx.ui, "au_sub", cx + 22, yy, cw - 44, 38, is_up and "CREATE ACCOUNT & SYNC" or "SIGN IN & RESTORE", { style = "gold", onClick = function()
+      set_text_focus(nil)
+      ctx.cloudMsg = is_up and "Creating account..." or "Signing in..."; ctx.cloudMsgOk = true
+      local fn = is_up and supabase.sign_up or supabase.sign_in
+      if is_up then
+        fn(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, ctx.inputs.cloudUser, function(r)
+          if not r.ok then ctx.cloudMsg = r.error or "Sign up failed."; ctx.cloudMsgOk = false; return end
+          if r.needsConfirmation then ctx.cloudMsg = r.message; ctx.cloudMsgOk = true; ctx.cloudGateTab = "signin"; return end
+          supabase.push_snapshot(build_cloud_snapshot(), nil)
+          notify("Cloud account ready!"); ctx.screen = "menu"; audio.play("evolve")
+        end)
+      else
+        fn(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, function(r)
+          if not r.ok then ctx.cloudMsg = r.error or "Sign in failed."; ctx.cloudMsgOk = false; return end
+          supabase.pull_snapshot(function(pr)
+            if pr.ok and pr.exists then apply_cloud_snapshot(pr.snapshot); notify("Cloud progress restored!")
+            else supabase.push_snapshot(build_cloud_snapshot(), nil); notify("Signed in & synced!") end
+            ctx.screen = "menu"; audio.play("evolve")
+          end)
+        end)
+      end
+    end })
+    ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 46, cw - 44, 32, "Play Offline / Guest  (Sync Later)", { style = "parch", onClick = function()
+      set_text_focus(nil)
+      supabase.mark_auth_gate_done("guest")
+      ctx.screen = "menu"; audio.play("click")
+    end })
     return
   end
 
@@ -2767,7 +2929,7 @@ function M.mousereleased()
   end
 end
 
-local INPUT_MAX = { rename = 18, authUser = 18, heroName = 18, authPass = 32, pwCur = 32, pwNew = 32, bio = 48, armyCode = 120, bugText = 240 }
+local INPUT_MAX = { rename = 18, authUser = 18, heroName = 18, authPass = 32, pwCur = 32, pwNew = 32, bio = 48, armyCode = 120, bugText = 240, cloudEmail = 80, cloudPass = 64, cloudUser = 18 }
 
 function M.textinput(t)
   if ctx.textFocus and ctx.inputs[ctx.textFocus] ~= nil then
@@ -2797,7 +2959,7 @@ function M.keypressed(key)
     return
   end
   if ctx.screen == "splash" then
-    if hd.is_ready() then ctx.screen = "menu"; audio.set_track("menu"); audio.apply_volume() end
+    if hd.is_ready() then ctx.screen = supabase.is_auth_gate_done() and "menu" or "auth"; audio.set_track("menu"); audio.apply_volume() end
     return
   end
   if key == "escape" then

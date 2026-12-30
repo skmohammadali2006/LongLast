@@ -3,18 +3,46 @@
 local M = {}
 
 local sfx = {}
+local sfx_pools = {}
 local active_sfx = {}
 local MAX_SFX_VOICES = 14
 local REAL_SFX_PATHS = {
-  slash    = "assets/audio/sfx_sword_slash.wav",
-  clash    = "assets/audio/sfx_sword_clash.wav",
-  hit      = "assets/audio/sfx_heavy_hit.wav",
-  shield   = "assets/audio/sfx_shield_block.wav",
-  arrow    = "assets/audio/sfx_arrow_shot.wav",
-  fireball = "assets/audio/sfx_fire_blast.wav",
-  crit     = "assets/audio/sfx_crit_slam.wav",
+  hit       = "assets/audio/sfx_heavy_hit.ogg",
+  shield    = "assets/audio/sfx_shield_block.ogg",
+  arrow     = "assets/audio/sfx_arrow_shot.wav",
+  fireball  = "assets/audio/sfx_fire_blast.wav",
+  crit      = "assets/audio/sfx_crit_slam.ogg",
+  lightning = "assets/audio/sfx_magic_spell.ogg",
+  boss      = "assets/audio/sfx_boss_roar.ogg",
+  hurt      = "assets/audio/sfx_enemy_hurt.ogg",
+  death     = "assets/audio/sfx_enemy_death.ogg",
+  coin      = "assets/audio/sfx_coin_loot.ogg",
+  gem       = "assets/audio/sfx_gem_reward.ogg",
 }
-local PITCH_JITTER = { slash = 0.08, clash = 0.07, hit = 0.08, arrow = 0.06, shield = 0.05 }
+local REAL_SFX_POOL_PATHS = {
+  clash = {
+    "assets/audio/sfx_sword_clash_1.ogg",
+    "assets/audio/sfx_sword_clash_2.ogg",
+    "assets/audio/sfx_sword_clash_3.ogg",
+  },
+  slash = {
+    "assets/audio/sfx_sword_slash_1.ogg",
+    "assets/audio/sfx_sword_slash_2.ogg",
+    "assets/audio/sfx_sword_slash_3.ogg",
+    "assets/audio/sfx_sword_slash_4.wav",
+  },
+  fire_whoosh = {
+    "assets/audio/sfx_fire_whoosh_1.ogg",
+    "assets/audio/sfx_fire_whoosh_2.ogg",
+  },
+}
+local SFX_GAIN = {
+  clash = 0.70, slash = 0.72, hit = 0.78, crit = 0.88,
+  shield = 0.72, arrow = 0.90, fireball = 0.80, fire_whoosh = 0.50,
+  lightning = 0.82, boss = 0.88, hurt = 0.65, death = 0.82,
+  coin = 0.74, gem = 0.74, match = 0.74, chest = 0.78,
+}
+local PITCH_JITTER = { slash = 0.08, clash = 0.07, hit = 0.08, arrow = 0.06, shield = 0.05, fireball = 0.05, fire_whoosh = 0.08, death = 0.06, hurt = 0.08 }
 local tracks = {}
 local main_bgm = nil
 local cur_track = "menu"
@@ -132,13 +160,31 @@ function M.init(settings)
   sfx.shield       = sfx.heal
   sfx.arrow        = sfx.slash
 
-  -- Override combat SFX with approved realistic stereo 44.1kHz Foley WAVs!
+  -- Override combat SFX with approved real CC0 recorded Foley (.ogg + .wav)!
   for key, path in pairs(REAL_SFX_PATHS) do
     local ok_s, src_s = pcall(function()
       if love.filesystem and love.filesystem.getInfo and not love.filesystem.getInfo(path) then return nil end
       return love.audio.newSource(path, "static")
     end)
     if ok_s and src_s then sfx[key] = src_s end
+  end
+  if sfx.gem then sfx.match = sfx.gem end
+  if sfx.coin then sfx.chest = sfx.coin; sfx.buy = sfx.coin end
+  -- Load multi-variation pools so swords & fire never sound repetitive!
+  sfx_pools = {}
+  for key, list in pairs(REAL_SFX_POOL_PATHS) do
+    local loaded = {}
+    for _, path in ipairs(list) do
+      local ok_p, src_p = pcall(function()
+        if love.filesystem and love.filesystem.getInfo and not love.filesystem.getInfo(path) then return nil end
+        return love.audio.newSource(path, "static")
+      end)
+      if ok_p and src_p then loaded[#loaded + 1] = src_p end
+    end
+    if #loaded > 0 then
+      sfx_pools[key] = loaded
+      sfx[key] = loaded[1]
+    end
   end
 
   -- Load real studio-grade stereo battle soundtrack (streamed for near-zero RAM!)
@@ -248,7 +294,8 @@ end
 
 function M.play(name)
   if not has_love_audio() or not state.sfxEnabled or state.masterVol <= 0 then return end
-  local src = sfx[name]
+  local pool = sfx_pools[name]
+  local src = (pool and #pool > 0) and pool[math.random(#pool)] or sfx[name]
   if not src then return end
   -- Reclaim stopped OpenAL sources to prevent Android/iOS source exhaustion crashes!
   for i = #active_sfx, 1, -1 do
@@ -266,10 +313,15 @@ function M.play(name)
     if jit and clone.setPitch then
       clone:setPitch(1 + (math.random() * 2 - 1) * jit)
     end
-    clone:setVolume(state.masterVol * (REAL_SFX_PATHS[name] and 0.88 or 0.72))
+    local gain = SFX_GAIN[name] or 0.72
+    clone:setVolume(state.masterVol * gain)
     clone:play()
   end)
   active_sfx[#active_sfx + 1] = clone
+  -- Layer subtle real fire whoosh tail under fireball blast for cinematic blaze!
+  if name == "fireball" and sfx_pools.fire_whoosh then
+    M.play("fire_whoosh")
+  end
 end
 
 function M.play_emote(id)

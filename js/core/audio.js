@@ -95,13 +95,31 @@ const TRACKS = {
 
 const BGM_URL = 'assets/audio/battle_theme.wav';
 const REAL_SFX_URLS = {
-  slash:    'assets/audio/sfx_sword_slash.wav',
-  clash:    'assets/audio/sfx_sword_clash.wav',
-  hit:      'assets/audio/sfx_heavy_hit.wav',
-  shield:   'assets/audio/sfx_shield_block.wav',
-  arrow:    'assets/audio/sfx_arrow_shot.wav',
-  fireball: 'assets/audio/sfx_fire_blast.wav',
-  crit:     'assets/audio/sfx_crit_slam.wav',
+  clash_1:       'assets/audio/sfx_sword_clash_1.ogg',
+  clash_2:       'assets/audio/sfx_sword_clash_2.ogg',
+  clash_3:       'assets/audio/sfx_sword_clash_3.ogg',
+  slash_1:       'assets/audio/sfx_sword_slash_1.ogg',
+  slash_2:       'assets/audio/sfx_sword_slash_2.ogg',
+  slash_3:       'assets/audio/sfx_sword_slash_3.ogg',
+  slash_4:       'assets/audio/sfx_sword_slash_4.wav',
+  hit:           'assets/audio/sfx_heavy_hit.ogg',
+  shield:        'assets/audio/sfx_shield_block.ogg',
+  arrow:         'assets/audio/sfx_arrow_shot.wav',
+  fireball:      'assets/audio/sfx_fire_blast.wav',
+  fire_whoosh_1: 'assets/audio/sfx_fire_whoosh_1.ogg',
+  fire_whoosh_2: 'assets/audio/sfx_fire_whoosh_2.ogg',
+  crit:          'assets/audio/sfx_crit_slam.ogg',
+  spell:         'assets/audio/sfx_magic_spell.ogg',
+  boss:          'assets/audio/sfx_boss_roar.ogg',
+  hurt:          'assets/audio/sfx_enemy_hurt.ogg',
+  death:         'assets/audio/sfx_enemy_death.ogg',
+  coin:          'assets/audio/sfx_coin_loot.ogg',
+  gem:           'assets/audio/sfx_gem_reward.ogg',
+};
+const REAL_SFX_POOLS = {
+  clash: ['clash_1', 'clash_2', 'clash_3'],
+  slash: ['slash_1', 'slash_2', 'slash_3', 'slash_4'],
+  fire_whoosh: ['fire_whoosh_1', 'fire_whoosh_2'],
 };
 const BGM_MIX = {
   menu:   { vol: 0.50, rate: 1.00 },
@@ -115,6 +133,7 @@ class AudioManager {
     this.ctx = null;
     this.masterGain = null;
     this.sfxGain = null;
+    this.sfxRawGain = null;
     this.musicGain = null;
     this.sfxEnabled = true;
     this.musicEnabled = true;
@@ -183,14 +202,16 @@ class AudioManager {
         const comp = this.ctx.createDynamicsCompressor ? this.ctx.createDynamicsCompressor() : null;
         this.masterGain = this.ctx.createGain();
         this.sfxGain = this.ctx.createGain();
+        this.sfxRawGain = this.ctx.createGain();
         this.musicGain = this.ctx.createGain();
-        // Gentle warm lowpass filters eliminate harsh grating phone-speaker buzz!
+        // Warm lowpass filters apply ONLY to procedural synth tones — real CC0 Foley bypasses via sfxRawGain!
         const sfxFilter = this.ctx.createBiquadFilter ? this.ctx.createBiquadFilter() : null;
         const musFilter = this.ctx.createBiquadFilter ? this.ctx.createBiquadFilter() : null;
         if (sfxFilter) {
           sfxFilter.type = 'lowpass'; sfxFilter.frequency.value = 3400; sfxFilter.Q.value = 0.65;
           this.sfxGain.connect(sfxFilter); sfxFilter.connect(this.masterGain);
         } else this.sfxGain.connect(this.masterGain);
+        this.sfxRawGain.connect(this.masterGain);
         if (musFilter) {
           musFilter.type = 'lowpass'; musFilter.frequency.value = 980; musFilter.Q.value = 0.6;
           this.musicGain.connect(musFilter); musFilter.connect(this.masterGain);
@@ -234,6 +255,10 @@ class AudioManager {
       if (this.sfxGain) {
         this.sfxGain.gain.cancelScheduledValues?.(now);
         this.sfxGain.gain.setValueAtTime(sfxVal, now);
+      }
+      if (this.sfxRawGain) {
+        this.sfxRawGain.gain.cancelScheduledValues?.(now);
+        this.sfxRawGain.gain.setValueAtTime(sfxVal, now);
       }
       if (this.musicGain) {
         this.musicGain.gain.cancelScheduledValues?.(now);
@@ -296,6 +321,7 @@ class AudioManager {
     this.ctx = null;
     this.masterGain = null;
     this.sfxGain = null;
+    this.sfxRawGain = null;
     this.musicGain = null;
     this._compNode = null;
     this._destConnected = false;
@@ -634,13 +660,23 @@ class AudioManager {
     }
   }
 
-  _playRealSfx(key, gain = 0.88, pitchSpread = 0.06) {
+  _pickSfxKey(key) {
+    const pool = REAL_SFX_POOLS[key];
+    if (pool && pool.length) {
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    return key;
+  }
+
+  _playRealSfx(key, gain = 0.80, pitchSpread = 0.06) {
     if (!this.sfxEnabled || this.volume <= 0) return false;
-    const url = REAL_SFX_URLS[key];
+    const chosen = this._pickSfxKey(key);
+    const url = REAL_SFX_URLS[chosen];
     if (!url) return false;
     const ctx = this.unlock();
-    const buf = this._sfxBuffers[key];
-    if (ctx && this.sfxGain && buf && ctx.state === 'running') {
+    const buf = this._sfxBuffers[chosen];
+    const outBus = this.sfxRawGain || this.sfxGain;
+    if (ctx && outBus && buf && ctx.state === 'running') {
       try {
         const src = ctx.createBufferSource();
         const g = ctx.createGain();
@@ -648,7 +684,7 @@ class AudioManager {
         if (pitchSpread > 0) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitchSpread;
         g.gain.value = gain;
         src.connect(g);
-        g.connect(this.sfxGain);
+        g.connect(outBus);
         this._activeOscs.add(src);
         this._activeSfxOscs.add(src);
         src.onended = () => { this._activeOscs.delete(src); this._activeSfxOscs.delete(src); };
@@ -656,14 +692,14 @@ class AudioManager {
         return true;
       } catch { /* fall through */ }
     }
-    if (typeof Audio !== 'undefined' && !this._sfxFallbackFailed[key]) {
+    if (typeof Audio !== 'undefined' && !this._sfxFallbackFailed[chosen]) {
       try {
         const el = new Audio(url);
         el.volume = Math.max(0, Math.min(1, this.volume * gain));
         if (pitchSpread > 0) el.playbackRate = 1 + (Math.random() * 2 - 1) * pitchSpread;
         this._activeWavEls.add(el);
         el.onended = () => this._activeWavEls.delete(el);
-        el.onerror = () => { this._sfxFallbackFailed[key] = true; this._activeWavEls.delete(el); };
+        el.onerror = () => { this._sfxFallbackFailed[chosen] = true; this._activeWavEls.delete(el); };
         el.play().catch(() => this._activeWavEls.delete(el));
         return true;
       } catch { /* fall through */ }
@@ -672,34 +708,41 @@ class AudioManager {
   }
 
   slash() {
-    if (this._playRealSfx('slash', 0.85, 0.08)) return;
+    if (this._playRealSfx('slash', 0.72, 0.08)) return;
     this._noiseBurst(0.065, 0.13);
     this.tone(920, 0.055, 'sawtooth', 0.12, 0, 260);
     this.tone(1320, 0.035, 'triangle', 0.08, 0.01, 640);
   }
   clash() {
-    if (this._playRealSfx('clash', 0.86, 0.07)) return;
+    if (this._playRealSfx('clash', 0.70, 0.07)) return;
     this._noiseBurst(0.055, 0.15);
     this.tone(1480, 0.12, 'triangle', 0.14, 0, 1120);
   }
+  fireWhoosh() {
+    if (this._playRealSfx('fire_whoosh', 0.74, 0.08)) return;
+    this._noiseBurst(0.18, 0.16);
+  }
   reelStop()  { this.tone(215, 0.045, 'square', 0.12, 0, 105); }
-  match()     { [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.17, 'triangle', 0.22, i * 0.05)); }
-  jackpot()   { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.26, i * 0.055)); }
-  chest()     { [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.24, i * 0.07)); }
-  coin()      { this.tone(988, 0.06, 'sine', 0.20, 0); this.tone(1319, 0.13, 'sine', 0.20, 0.055); }
-  buy()       { this.tone(620, 0.06, 'triangle', 0.18, 0, 740); this.tone(880, 0.11, 'triangle', 0.20, 0.06); }
+  match()     { if (this._playRealSfx('gem', 0.72, 0.04)) return; [440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.17, 'triangle', 0.22, i * 0.05)); }
+  jackpot()   { this._playRealSfx('gem', 0.85, 0.02); [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.24, i * 0.055)); }
+  chest()     { this._playRealSfx('coin', 0.82, 0.03); [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.20, i * 0.07)); }
+  coin()      { if (this._playRealSfx('coin', 0.72, 0.05)) return; this.tone(988, 0.06, 'sine', 0.20, 0); this.tone(1319, 0.13, 'sine', 0.20, 0.055); }
+  buy()       { if (this._playRealSfx('coin', 0.78, 0.03)) return; this.tone(620, 0.06, 'triangle', 0.18, 0, 740); this.tone(880, 0.11, 'triangle', 0.20, 0.06); }
   equip()     { this.tone(290, 0.07, 'square', 0.12, 0, 460); this.tone(520, 0.06, 'triangle', 0.15, 0.05); }
   absorb()    { this.tone(180, 0.22, 'sawtooth', 0.14, 0, 540); this.tone(480, 0.16, 'sine', 0.18, 0.12, 760); }
   hit() {
-    if (this._playRealSfx('hit', 0.86, 0.08)) return;
+    if (this._playRealSfx('hit', 0.78, 0.08)) return;
     this._noiseBurst(0.05, 0.09); this.tone(145, 0.055, 'square', 0.08, 0, 68);
   }
   crit() {
-    if (this._playRealSfx('crit', 0.96, 0.04)) return;
+    if (this._playRealSfx('crit', 0.88, 0.05)) return;
     this._noiseBurst(0.08, 0.14); this.tone(260, 0.08, 'sawtooth', 0.14, 0, 88); this.tone(820, 0.1, 'triangle', 0.14, 0.01, 460);
   }
   fireball() {
-    if (this._playRealSfx('fireball', 0.92, 0.04)) return;
+    if (this._playRealSfx('fireball', 0.80, 0.05)) {
+      this._playRealSfx('fire_whoosh', 0.45, 0.08);
+      return;
+    }
     // Layered roaring blaze: sub ignition boom + crackle burst + flame whoosh tail
     this._noiseBurst(0.28, 0.22, 0);
     this._noiseBurst(0.16, 0.18, 0.05);
@@ -707,16 +750,20 @@ class AudioManager {
     this.tone(290, 0.19, 'triangle', 0.15, 0.02, 74);
     this.tone(620, 0.05, 'square', 0.05, 0.08, 220);
   }
-  lightning() { this._noiseBurst(0.11, 0.18); this.tone(1180, 0.06, 'square', 0.10, 0, 260); this.tone(860, 0.08, 'square', 0.08, 0.05, 190); }
+  lightning() {
+    if (this._playRealSfx('spell', 0.82, 0.06)) return;
+    this._noiseBurst(0.11, 0.18); this.tone(1180, 0.06, 'square', 0.10, 0, 260); this.tone(860, 0.08, 'square', 0.08, 0.05, 190);
+  }
   arrow() {
-    if (this._playRealSfx('arrow', 0.84, 0.06)) return;
+    if (this._playRealSfx('arrow', 0.90, 0.06)) return;
     this.tone(920, 0.05, 'triangle', 0.09, 0, 340);
   }
   shield() {
-    if (this._playRealSfx('shield', 0.86, 0.05)) return;
+    if (this._playRealSfx('shield', 0.72, 0.05)) return;
     this.tone(440, 0.12, 'sine', 0.16, 0, 620);
   }
-  death()     { this._noiseBurst(0.14, 0.13); this.tone(160, 0.18, 'sawtooth', 0.10, 0, 55); }
+  hurt()      { if (this._playRealSfx('hurt', 0.65, 0.08)) return; this.hit(); }
+  death()     { if (this._playRealSfx('death', 0.82, 0.06)) return; this._noiseBurst(0.14, 0.13); this.tone(160, 0.18, 'sawtooth', 0.10, 0, 55); }
   heal()      { this.tone(520, 0.11, 'sine', 0.14, 0, 680); this.tone(680, 0.14, 'sine', 0.14, 0.06, 860); }
   evolve()    { [330, 440, 554.37, 659.25, 880].forEach((f, i) => this.tone(f, 0.24, 'sine', 0.22, i * 0.065)); }
   waveClear() { [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.24, i * 0.065)); }
@@ -725,7 +772,10 @@ class AudioManager {
     this.tone(523.25, 0.48, 'sine', 0.18, 0.42);
   }
   levelUp()   { this.levelClear(); }
-  bossHorn()  { this.tone(110, 0.44, 'sawtooth', 0.22, 0, 92); this.tone(82.4, 0.55, 'sawtooth', 0.18, 0.09, 70); }
+  bossHorn()  {
+    if (this._playRealSfx('boss', 0.88, 0.04)) return;
+    this.tone(110, 0.44, 'sawtooth', 0.22, 0, 92); this.tone(82.4, 0.55, 'sawtooth', 0.18, 0.09, 70);
+  }
   victory()   { [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.32, 'triangle', 0.26, i * 0.085)); }
   defeat()    { [293.66, 261.63, 220, 164.81].forEach((f, i) => this.tone(f, 0.30, 'sawtooth', 0.17, i * 0.1)); }
 

@@ -85,6 +85,15 @@ function M.delete(id)
   return next_list
 end
 
+function M.replace_all(list)
+  if type(list) ~= "table" then return end
+  local clean = {}
+  for i = 1, math.min(12, #list) do
+    if type(list[i]) == "table" then clean[#clean + 1] = list[i] end
+  end
+  write_all(clean)
+end
+
 function M.build_unit(hero, row, col)
   local u = units_mod.create_unit(hero.baseId or "vanguard", row or 1, col or 1, {
     advanced = true, trait = hero.trait or "loyal",

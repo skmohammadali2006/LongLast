@@ -325,12 +325,16 @@ function M.save_bug_report(text)
   return true, #mem_bugs
 end
 
-function M.bug_report_count()
+function M.load_bugs()
   if has_fs() and love.filesystem.getInfo(REP_FILE) then
     local d = json.decode(love.filesystem.read(REP_FILE) or "[]")
     if type(d) == "table" then mem_bugs = d end
   end
-  return #mem_bugs
+  return mem_bugs
+end
+
+function M.bug_report_count()
+  return #M.load_bugs()
 end
 
 return M
