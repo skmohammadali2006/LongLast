@@ -47,8 +47,76 @@
     });
   }
 
+  // Tactile Web Audio swipe SFX (distinct pitch per deck: hero / arena / boss)
+  let audioCtx = null;
+  let sfxOn = true;
+  function getAudioCtx() {
+    if (!sfxOn) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function playSwipeSfx(kind = 'hero', dir = 1) {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const dur = kind === 'arena' ? 0.14 : kind === 'boss' ? 0.16 : 0.095;
+      // Short filtered noise card-flick
+      const bufSize = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      const startF = kind === 'boss' ? 320 : kind === 'arena' ? 520 : 950;
+      const endF = dir > 0 ? startF * 1.9 : startF * 0.58;
+      filter.frequency.setValueAtTime(startF, now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(120, endF), now + dur);
+      filter.Q.value = kind === 'hero' ? 1.8 : 1.2;
+
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(kind === 'boss' ? 0.14 : 0.10, now + 0.015);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter).connect(ng).connect(ctx.destination);
+      noise.start(now);
+
+      // Subtle tactile tick tone
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = kind === 'boss' ? 'triangle' : 'sine';
+      const baseHz = kind === 'boss' ? 120 : kind === 'arena' ? 210 : 390;
+      osc.frequency.setValueAtTime(baseHz, now);
+      osc.frequency.exponentialRampToValueAtTime(baseHz * (dir > 0 ? 1.22 : 0.84), now + 0.055);
+      og.gain.setValueAtTime(0.001, now);
+      og.gain.linearRampToValueAtTime(kind === 'boss' ? 0.08 : 0.05, now + 0.008);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(og).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } catch {}
+  }
+
+  document.querySelectorAll('[data-sfx-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfxOn = !sfxOn;
+      document.querySelectorAll('[data-sfx-toggle]').forEach((b) => {
+        b.textContent = sfxOn ? 'Sound: On' : 'Sound: Off';
+        b.classList.toggle('on', sfxOn);
+        b.setAttribute('aria-pressed', String(sfxOn));
+      });
+      if (sfxOn) playSwipeSfx('hero', 1);
+    });
+  });
+
   // Reusable swipeable stacked deck (Characters & Bosses)
-  function initSwipeDeck({ items, stageId, nameId, roleId, descId, countId, pillsId, prevId, nextId }) {
+  function initSwipeDeck({ items, stageId, nameId, roleId, descId, countId, pillsId, prevId, nextId, sfxKind }) {
     const stage = document.getElementById(stageId);
     if (!stage) return;
     const dName = document.getElementById(nameId);
@@ -75,7 +143,14 @@
         pill.type = 'button';
         pill.className = 'deck-pill';
         pill.textContent = c.name;
-        pill.addEventListener('click', () => { idx = i; layout(); });
+        pill.addEventListener('click', () => {
+          if (i !== idx) {
+            const d = i > idx ? 1 : -1;
+            idx = i;
+            layout();
+            playSwipeSfx(sfxKind, d);
+          }
+        });
         dPills.appendChild(pill);
       }
     });
@@ -138,6 +213,7 @@
       const prev = idx;
       idx = (idx + dir + n) % n;
       layout(prev, dir > 0 ? -1 : 1);
+      playSwipeSfx(sfxKind, dir);
     }
 
     if (btnNext) btnNext.addEventListener('click', () => step(1));
@@ -167,6 +243,7 @@
         const prev = idx;
         idx = (idx + dir + n) % n;
         layout(prev, dragX < 0 ? -1 : 1);
+        playSwipeSfx(sfxKind, dir);
       } else {
         layout();
       }
@@ -184,11 +261,11 @@
 
   initSwipeDeck({
     items: CHARACTERS, stageId: 'deckStage', nameId: 'deckName', roleId: 'deckRole',
-    descId: 'deckDesc', countId: 'deckCount', pillsId: 'deckPills', prevId: 'deckPrev', nextId: 'deckNext',
+    descId: 'deckDesc', countId: 'deckCount', pillsId: 'deckPills', prevId: 'deckPrev', nextId: 'deckNext', sfxKind: 'hero',
   });
   initSwipeDeck({
     items: BOSSES, stageId: 'bossStage', nameId: 'bossName', roleId: 'bossRole',
-    descId: 'bossDesc', countId: 'bossCount', pillsId: 'bossPills', prevId: 'bossPrev', nextId: 'bossNext',
+    descId: 'bossDesc', countId: 'bossCount', pillsId: 'bossPills', prevId: 'bossPrev', nextId: 'bossNext', sfxKind: 'boss',
   });
 
   // Swipeable Wide Arena Deck
@@ -214,7 +291,14 @@
         btn.type = 'button';
         btn.className = 'arena-tab';
         btn.textContent = a.name;
-        btn.addEventListener('click', () => { aIdx = i; renderArenas(); });
+        btn.addEventListener('click', () => {
+          if (i !== aIdx) {
+            const d = i > aIdx ? 1 : -1;
+            aIdx = i;
+            renderArenas();
+            playSwipeSfx('arena', d);
+          }
+        });
         tabsEl.appendChild(btn);
       }
     });
@@ -259,6 +343,7 @@
       const prev = aIdx;
       aIdx = (aIdx + dir + an) % an;
       renderArenas(prev, dir > 0 ? -1 : 1);
+      playSwipeSfx('arena', dir);
     }
 
     if (aPrev) aPrev.addEventListener('click', () => stepArena(-1));
@@ -288,6 +373,7 @@
         const prev = aIdx;
         aIdx = (aIdx + dir + an) % an;
         renderArenas(prev, dragX < 0 ? -1 : 1);
+        playSwipeSfx('arena', dir);
       } else {
         renderArenas();
       }

@@ -752,24 +752,52 @@ code {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
-/* Studio attribution */
+/* Studio attribution (highlighted) */
 .hero-studio {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.84rem;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 7px 14px 7px 8px;
+  background: rgba(18, 20, 26, 0.92);
+  border: 1.5px solid var(--gold);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  font-size: 0.88rem;
   font-weight: 600;
-  color: #dcdad2;
-  margin-top: 6px;
+  color: #e8e6de;
+  letter-spacing: 0.02em;
 }
+.hero-studio strong {
+  color: var(--gold-hot);
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.studio-highlight {
+  color: var(--gold-hot);
+  font-weight: 700;
+}
+.sfx-toggle {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sfx-toggle:hover { color: var(--text); border-color: #464b5c; }
+.sfx-toggle.on { color: var(--gold); border-color: var(--line-gold); }
 .studio-logo {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 4px;
   background: #fff;
   object-fit: contain;
   padding: 2px;
-  border: 1px solid var(--line-gold);
+  border: 1px solid var(--gold);
 }
 .studio-logo.lg {
   width: 44px;
