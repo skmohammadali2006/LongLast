@@ -660,15 +660,22 @@ local function drain_events()
     elseif ev.type == "arrow" then
       audio.play("arrow")
     elseif ev.type == "fire" then
+      local fy = battle_view.body_y(py, ev.fromBoss)
+      battle_view.burst(ctx.bv, px, fy, { 1.0, 0.72, 0.22 }, 7)
       audio.play("fireball")
+    elseif ev.type == "fire_impact" then
+      local iy = battle_view.body_y(py, ev.isBoss)
+      battle_view.add_fire_blast(ctx.bv, px, iy, ev.isBoss and 46 or 36)
+      battle_view.add_fire(ctx.bv, px, iy, 2.4)
     elseif ev.type == "dmg" then
-      battle_view.popup(ctx.bv, px, py, ev.crit and (ev.amount .. "!!") or ("-" .. ev.amount), ev.crit and P.gold or ev.color, ev.crit)
-      battle_view.add_fire(ctx.bv, px, py, 2.8)
+      local hy = battle_view.body_y(py, ev.isBoss)
+      battle_view.popup(ctx.bv, px, hy - 8, ev.crit and (ev.amount .. "!!") or ("-" .. ev.amount), ev.crit and P.gold or ev.color, ev.crit)
+      battle_view.add_fire(ctx.bv, px, hy, 2.8)
       if ev.crit then
         ctx.bv.shake = 5
-        battle_view.add_fire_blast(ctx.bv, px, py, 36)
-        battle_view.add_lightning(ctx.bv, px, py - 10, px, py + 8, P.violet)
-        battle_view.add_laser(ctx.bv, 310, py, px, py, P.crimson)
+        battle_view.add_fire_blast(ctx.bv, px, hy, 38)
+        battle_view.add_lightning(ctx.bv, px, hy - 14, px, hy + 8, P.violet)
+        battle_view.add_laser(ctx.bv, 310, hy, px, hy, P.crimson)
         audio.play("crit")
       elseif ev.blocked or ev.shielded then
         audio.play("shield")
@@ -676,22 +683,24 @@ local function drain_events()
         audio.play("hit")
       end
     elseif ev.type == "heal" then
-      battle_view.popup(ctx.bv, px, py, "+" .. ev.amount, P.jade, false)
+      battle_view.popup(ctx.bv, px, battle_view.body_y(py, ev.isBoss) - 8, "+" .. ev.amount, P.jade, false)
       audio.play("heal")
     elseif ev.type == "revive" then
       battle_view.add_pillar(ctx.bv, px, py, P.jade)
-      battle_view.burst(ctx.bv, px, py, P.jade, 18)
-      battle_view.popup(ctx.bv, px, py, "REVIVED +" .. ev.amount, P.jade, true)
+      battle_view.burst(ctx.bv, px, battle_view.body_y(py, ev.isBoss), P.jade, 18)
+      battle_view.popup(ctx.bv, px, battle_view.body_y(py, ev.isBoss) - 8, "REVIVED +" .. ev.amount, P.jade, true)
       audio.play("evolve")
     elseif ev.type == "death" then
-      battle_view.add_fire_blast(ctx.bv, px, py, 44)
-      battle_view.burst(ctx.bv, px, py, ev.color, 12)
-      battle_view.add_fire(ctx.bv, px, py, 3.6)
+      local dy = battle_view.body_y(py, ev.isBoss)
+      battle_view.add_fire_blast(ctx.bv, px, dy, 46)
+      battle_view.burst(ctx.bv, px, dy, ev.color, 12)
+      battle_view.add_fire(ctx.bv, px, dy, 3.6)
       battle_view.add_gem(ctx.bv, px, py)
       ctx.bv.shake = 4
       audio.play("death")
     elseif ev.type == "shockwave" then
-      battle_view.add_fire_blast(ctx.bv, px, py, 60)
+      local sy = battle_view.body_y(py, true)
+      battle_view.add_fire_blast(ctx.bv, px, sy, 60)
       battle_view.add_pillar(ctx.bv, px, py, P.crimson)
       audio.play("fireball")
       ctx.bv.shake = 9

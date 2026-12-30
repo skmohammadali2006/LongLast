@@ -298,7 +298,7 @@ local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_cr
     end
   end
 
-  emit(sim, { type = "dmg", x = defender.x, y = defender.y, amount = dmg, crit = is_crit, shielded = absorbed_amt > 0, color = color or { 1, 0.96, 0.72 } })
+  emit(sim, { type = "dmg", x = defender.x, y = defender.y, amount = dmg, crit = is_crit, shielded = absorbed_amt > 0, isBoss = defender.isBoss or false, color = color or { 1, 0.96, 0.72 } })
 
   -- Thorn Crown reflection for frontline allies
   if defender.team == "ally" and defender.homeX >= 1 and attacker and attacker.alive and not is_magic and has_item(sim.relics, "thorn_crown") then
@@ -306,13 +306,13 @@ local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_cr
     attacker.hp = math.max(0, attacker.hp - ref)
     if attacker.hp <= 0 then
       attacker.alive = false
-      emit(sim, { type = "death", x = attacker.x, y = attacker.y, color = { 0.44, 0.84, 0.56 } })
+      emit(sim, { type = "death", x = attacker.x, y = attacker.y, isBoss = attacker.isBoss or false, color = { 0.44, 0.84, 0.56 } })
     end
   end
 
   if defender.hp <= 0 then
     defender.alive = false
-    emit(sim, { type = "death", x = defender.x, y = defender.y, color = { 0.96, 0.46, 0.22 } })
+    emit(sim, { type = "death", x = defender.x, y = defender.y, isBoss = defender.isBoss or false, color = { 0.96, 0.46, 0.22 } })
     if attacker and attacker.team == "ally" and attacker.trait == "bloodthirsty" then
       attacker.kills = (attacker.kills or 0) + 1
     end
@@ -386,10 +386,20 @@ local function cast_ally_ability(sim, u, foes, allies, rng)
     for _, a in ipairs(allies) do apply_heal(sim, u, a, 55) end
   elseif id == "ember_nova" or id == "meteor" or id == "blizzard" or id == "blast_pot" or id == "plague_flask" or id == "flare" then
     local count = (id == "ember_nova" or id == "blizzard" or id == "plague_flask" or id == "flare") and 3 or 4
+    local is_fire_ab = (id == "ember_nova" or id == "meteor" or id == "blast_pot" or id == "flare")
     for i = 1, math.min(count, #foes) do
       local f = foes[i]
-      apply_damage(sim, u, f, mag * 1.28, true, { 0.72, 0.52, 0.98 }, false, rng)
-      if id == "meteor" or id == "blast_pot" or id == "flare" then f.statuses.burnTimer = 4.0 end
+      if is_fire_ab then
+        sim.projectiles[#sim.projectiles + 1] = {
+          fromX = u.x, fromY = u.y, toX = f.x, toY = f.y,
+          fromBoss = u.isBoss or false, toBoss = f.isBoss or false,
+          life = 0.28, maxLife = 0.28, kind = "fire",
+          color = { 1.0, 0.48, 0.14 },
+        }
+        if i == 1 then emit(sim, { type = "fire", x = u.x, y = u.y, toX = f.x, toY = f.y, fromBoss = u.isBoss or false, toBoss = f.isBoss or false }) end
+      end
+      apply_damage(sim, u, f, mag * 1.28, true, is_fire_ab and { 1.0, 0.62, 0.22 } or { 0.72, 0.52, 0.98 }, false, rng)
+      if id == "meteor" or id == "blast_pot" or id == "flare" or id == "ember_nova" then f.statuses.burnTimer = 4.0 end
       if id == "blizzard" then f.statuses.chillTimer = 3.5 end
       if id == "plague_flask" then f.statuses.poisonStacks = f.statuses.poisonStacks + 3 end
     end
@@ -565,7 +575,11 @@ function M.step_combat(sim, rng, dt)
   local pkeep = {}
   for _, p in ipairs(sim.projectiles) do
     p.life = p.life - dt
-    if p.life > 0 then pkeep[#pkeep + 1] = p end
+    if p.life > 0 then
+      pkeep[#pkeep + 1] = p
+    elseif p.kind == "fire" then
+      emit(sim, { type = "fire_impact", x = p.toX, y = p.toY, isBoss = p.toBoss or false })
+    end
   end
   sim.projectiles = pkeep
 
@@ -626,11 +640,14 @@ function M.step_combat(sim, rng, dt)
         local is_crit = rng:chance(u.critChance)
         if is_crit then raw = raw * u.critDamage end
         if u.range > 1.8 then
+          local p_kind = (u.element == "fire" or u.equipEffect == "burn") and "fire" or (is_magic and "aether" or "arrow")
           sim.projectiles[#sim.projectiles + 1] = {
-            fromX = u.x, fromY = u.y, toX = target.x, toY = target.y, life = 0.20,
-            color = is_magic and { 0.72, 0.52, 0.98 } or { 0.98, 0.92, 0.56 },
+            fromX = u.x, fromY = u.y, toX = target.x, toY = target.y,
+            fromBoss = u.isBoss or false, toBoss = target.isBoss or false,
+            life = 0.28, maxLife = 0.28, kind = p_kind,
+            color = p_kind == "fire" and { 1.0, 0.48, 0.14 } or (is_magic and { 0.72, 0.52, 0.98 } or { 0.98, 0.92, 0.56 }),
           }
-          if u.element == "fire" then emit(sim, { type = "fire", x = u.x, y = u.y })
+          if p_kind == "fire" then emit(sim, { type = "fire", x = u.x, y = u.y, toX = target.x, toY = target.y, fromBoss = u.isBoss or false, toBoss = target.isBoss or false })
           elseif not is_magic then emit(sim, { type = "arrow", x = u.x, y = u.y }) end
         else
           u.swingTimer = 0.30
@@ -716,11 +733,15 @@ function M.step_combat(sim, rng, dt)
         e.cd = 1.0 / math.max(0.35, e.attackSpeed)
         local dmg_mult = sim.order == "aggressive" and 1.15 or 1.0
         if e.range > 1.8 then
+          local ep_kind = (e.archetype == "archer") and "arrow" or ((e.archetype == "caster" or e.archetype == "pyro") and "fire" or "hex")
           sim.projectiles[#sim.projectiles + 1] = {
-            fromX = e.x, fromY = e.y, toX = target.x, toY = target.y, life = 0.20,
-            color = { 0.96, 0.34, 0.34 },
+            fromX = e.x, fromY = e.y, toX = target.x, toY = target.y,
+            fromBoss = e.isBoss or false, toBoss = target.isBoss or false,
+            life = 0.28, maxLife = 0.28, kind = ep_kind,
+            color = ep_kind == "fire" and { 1.0, 0.42, 0.14 } or { 0.96, 0.34, 0.34 },
           }
-          if e.archetype == "archer" then emit(sim, { type = "arrow", x = e.x, y = e.y }) end
+          if e.archetype == "archer" then emit(sim, { type = "arrow", x = e.x, y = e.y })
+          elseif ep_kind == "fire" then emit(sim, { type = "fire", x = e.x, y = e.y, toX = target.x, toY = target.y, fromBoss = e.isBoss or false, toBoss = target.isBoss or false }) end
         else
           e.swingTimer = 0.30
           local is_duel = (target.range or 1) <= 1.8

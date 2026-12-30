@@ -143,8 +143,16 @@ local function draw_fire(time, x, y, r, seed, alpha)
   love.graphics.setBlendMode("alpha")
 end
 
+function M.body_y(py, is_boss)
+  return py - (is_boss and 30 or 18)
+end
+
+local function body_offset_y(is_boss)
+  return is_boss and -30 or -18
+end
+
 function M.add_fire(bv, x, y, dur)
-  bv.fires[#bv.fires + 1] = { x = x + (math.random() - 0.5) * 18, y = y + (math.random() - 0.5) * 8, life = dur or 3.0, maxLife = dur or 3.0, seed = math.random() * 10 }
+  bv.fires[#bv.fires + 1] = { x = x + (math.random() - 0.5) * 16, y = y + (math.random() - 0.5) * 6, life = dur or 3.0, maxLife = dur or 3.0, seed = math.random() * 10 }
   if #bv.fires > 16 then table.remove(bv.fires, 1) end
 end
 
@@ -685,22 +693,88 @@ function M.draw(bv, ui, x, y, w, h, opts)
     end
 
     for _, p in ipairs(sim.projectiles or {}) do
-      local t = 1 - math.max(0, p.life / 0.22)
+      local dur = p.maxLife or 0.28
+      local t = math.max(0, math.min(1, 1 - (p.life / dur)))
       local fx, fy = cell_center(p.fromX, p.fromY)
       local tx, ty = cell_center(p.toX, p.toY)
-      local px = fx + (tx - fx) * t
-      local py = fy + (ty - fy) * t - math.sin(t * math.pi) * 14
-      love.graphics.setBlendMode("add")
-      for s = 5, 1, -1 do
-        local u = math.max(0, t - s * 0.05)
-        local sx = fx + (tx - fx) * u
-        local sy = fy + (ty - fy) * u - math.sin(u * math.pi) * 14 + math.sin(bv.time * 26 + s) * 2
-        love.graphics.setColor(s > 2 and 0.96 or 1.0, s > 2 and 0.34 or 0.78, 0.12, (1 - s / 6) * 0.75)
-        love.graphics.circle("fill", sx, sy, 8 - s * 1.1)
+      -- Launch from caster's hands/chest and impact opponent's chest/body (NOT their legs!)
+      fy = fy + body_offset_y(p.fromBoss)
+      ty = ty + body_offset_y(p.toBoss)
+      local kind = p.kind or "fire"
+      local arc = (kind == "arrow") and 16 or 10
+      local function pos_at(u)
+        return fx + (tx - fx) * u, fy + (ty - fy) * u - math.sin(u * math.pi) * arc
       end
-      love.graphics.setColor(1.0, 0.98, 0.85, 0.95)
-      love.graphics.circle("fill", px, py, 4)
-      love.graphics.setBlendMode("alpha")
+      local px, py = pos_at(t)
+      local ppx, ppy = pos_at(math.max(0, t - 0.08))
+      local ang = math.atan2(py - ppy, px - ppx)
+
+      if kind == "arrow" then
+        local tailx, taily = pos_at(math.max(0, t - 0.22))
+        love.graphics.setColor(1.0, 0.96, 0.72, 0.34)
+        love.graphics.setLineWidth(2)
+        love.graphics.line(tailx, taily, px, py)
+        love.graphics.push()
+        love.graphics.translate(px, py)
+        love.graphics.rotate(ang)
+        love.graphics.setColor(0.24, 0.14, 0.09, 1)
+        love.graphics.rectangle("fill", -13, -1, 14, 2)
+        love.graphics.setColor(0.49, 0.83, 0.99, 1)
+        love.graphics.polygon("fill", 0, -3.2, 6, 0, 0, 3.2)
+        love.graphics.setColor(0.96, 0.93, 0.86, 1)
+        love.graphics.rectangle("fill", -14, -3, 3, 2)
+        love.graphics.rectangle("fill", -14, 1, 3, 2)
+        love.graphics.pop()
+      else
+        local is_fire = (kind == "fire")
+        local out_c = (kind == "aether") and { 0.22, 0.74, 0.97 } or (kind == "hex" and { 0.66, 0.33, 0.97 } or { 0.86, 0.16, 0.12 })
+        local mid_c = (kind == "aether") and { 0.73, 0.90, 0.99 } or (kind == "hex" and { 0.91, 0.47, 0.98 } or { 0.98, 0.46, 0.08 })
+        local hot_c = (kind == "aether") and { 0.88, 0.95, 1.00 } or (kind == "hex" and { 0.98, 0.91, 1.00 } or { 1.00, 0.88, 0.28 })
+
+        -- Soft curling soot smoke wake behind fireballs
+        if is_fire then
+          for s = 6, 2, -1 do
+            local sx, sy = pos_at(math.max(0, t - s * 0.055))
+            love.graphics.setColor(0.16, 0.09, 0.07, (1 - s / 7) * 0.28)
+            love.graphics.circle("fill", sx, sy - s * 0.7 + math.sin(bv.time * 16 + s) * 2.2, 3.5 + s * 0.85)
+          end
+        end
+
+        love.graphics.setBlendMode("add")
+        -- 8-segment undulating roaring flame ribbon trail
+        local nx, ny = -math.sin(ang), math.cos(ang)
+        for s = 8, 1, -1 do
+          local sx, sy = pos_at(math.max(0, t - s * 0.048))
+          local wave = math.sin(bv.time * 28 + s * 1.6) * (is_fire and 3.0 or 1.4)
+          local c = (s > 5) and out_c or ((s > 2) and mid_c or hot_c)
+          love.graphics.setColor(c[1], c[2], c[3], (1 - s / 9) * 0.80)
+          love.graphics.circle("fill", sx + nx * wave, sy + ny * wave, math.max(1.8, (is_fire and 9.5 or 7.0) - s * 0.85))
+        end
+
+        -- Directional blazing comet head aimed squarely at opponent's torso!
+        love.graphics.push()
+        love.graphics.translate(px, py)
+        love.graphics.rotate(ang)
+        love.graphics.setColor(out_c[1], out_c[2], out_c[3], 0.45)
+        love.graphics.circle("fill", 0, 0, is_fire and 15 or 12)
+        love.graphics.setColor(mid_c[1], mid_c[2], mid_c[3], 0.88)
+        local tail_len = 18 + math.sin(bv.time * 36) * 4.5
+        love.graphics.polygon("fill", 8, 0, 2, -7.5, -tail_len, -2 + math.sin(bv.time * 30) * 2.5, -tail_len * 0.82, 2.5 + math.cos(bv.time * 26) * 2.5, 2, 7.5)
+        love.graphics.setColor(hot_c[1], hot_c[2], hot_c[3], 0.96)
+        love.graphics.ellipse("fill", 1, 0, 6.2, 3.8)
+        love.graphics.setColor(1.0, 1.0, 0.96, 1.0)
+        love.graphics.ellipse("fill", 2.2, 0, 3.2, 2.0)
+        love.graphics.pop()
+
+        -- Trailing bright ember sparks snapping off the fireball
+        for i = 0, 2 do
+          local spx, spy = pos_at(math.max(0, t - 0.10 - i * 0.08))
+          local off = math.sin(bv.time * 42 + i * 2.3 + t * 14) * 4.5
+          love.graphics.setColor(1.0, i == 0 and 1.0 or 0.88, i == 0 and 0.96 or 0.28, 0.92)
+          love.graphics.circle("fill", spx, spy + off, i == 0 and 1.8 or 1.4)
+        end
+        love.graphics.setBlendMode("alpha")
+      end
     end
   end
 
@@ -756,7 +830,7 @@ function M.draw(bv, ui, x, y, w, h, opts)
     love.graphics.setBlendMode("add")
     love.graphics.setColor(1.0, p < 0.35 and 0.90 or 0.45, 0.12, fade * 0.85)
     love.graphics.setLineWidth(math.max(1.5, 5 * fade))
-    love.graphics.ellipse("line", b.x, b.y + 4, b.radius * (0.35 + p * 1.15), b.radius * (0.22 + p * 0.7))
+    love.graphics.ellipse("line", b.x, b.y, b.radius * (0.35 + p * 1.15), b.radius * (0.22 + p * 0.7))
     for i = 0, 9 do
       local ang = (i / 10) * math.pi * 2 + b.seed * 0.5
       local len = b.radius * (0.35 + p * 0.85) * (0.75 + 0.3 * math.sin(i * 3 + p * 9))

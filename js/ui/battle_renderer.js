@@ -753,13 +753,13 @@ export class BattleRenderer {
   addFireExplosion(col, row, radius = 44) {
     const pt = this.cellCenter(col, row);
     this.fireBlasts.push({
-      x: pt.x, y: pt.y - 6, radius,
+      x: pt.x, y: pt.y - 20, radius,
       life: 0.62, maxLife: 0.62,
       seed: Math.random() * 12,
     });
     if (this.fireBlasts.length > 10) this.fireBlasts.shift();
-    this.spawnBurst(pt.x, pt.y - 8, '#fbbf24', 12, 115);
-    this.spawnBurst(pt.x, pt.y - 8, '#ef4444', 10, 88);
+    this.spawnBurst(pt.x, pt.y - 20, '#fbbf24', 12, 115);
+    this.spawnBurst(pt.x, pt.y - 20, '#ef4444', 10, 88);
   }
 
   drawPixelFlame(x, y, scale = 1.0, seed = 0) {
@@ -808,8 +808,8 @@ export class BattleRenderer {
   addFirePatch(col, row, dur = 3.2) {
     const pt = this.cellCenter(col, row);
     this.firePatches.push({
-      x: pt.x + (Math.random() - 0.5) * 20,
-      y: pt.y + (Math.random() - 0.5) * 10,
+      x: pt.x + (Math.random() - 0.5) * 16,
+      y: pt.y - 18 + (Math.random() - 0.5) * 8,
       life: dur, maxLife: dur,
       seed: Math.random() * 10,
     });
@@ -1766,10 +1766,10 @@ export class BattleRenderer {
         const dur = p.maxLife || 0.24;
         const t = 1 - Math.max(0, p.life / dur);
         const fx = m.wallW + (p.fromX + 0.5) * m.cellW;
-        const fy = m.laneTop + (p.fromY + 0.5) * m.cellH - 12;
+        const fy = m.laneTop + (p.fromY + 0.5) * m.cellH - (p.fromBoss ? 30 : 20);
         const tx = m.wallW + (p.toX + 0.5) * m.cellW;
-        const ty = m.laneTop + (p.toY + 0.5) * m.cellH - 12;
-        const arc = p.kind === 'arrow' ? 20 : 12;
+        const ty = m.laneTop + (p.toY + 0.5) * m.cellH - (p.toBoss ? 30 : 20);
+        const arc = p.kind === 'arrow' ? 16 : 10;
         const posAt = (u) => ({
           x: fx + (tx - fx) * u,
           y: fy + (ty - fy) * u - Math.sin(u * Math.PI) * arc,

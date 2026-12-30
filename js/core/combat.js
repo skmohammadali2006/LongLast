@@ -1096,7 +1096,7 @@ export function stepCombat(sim, rng, dt = DT) {
             : (actor.team === 'ally' && actor.baseId === 'wisp') ? 'aether'
               : (actor.team === 'enemy' && (actor.archetype === 'Disruptor' || actor.archetype === 'Summoner' || actor.archetype === 'Healer')) ? 'hex'
                 : 'arrow';
-          sim.projectiles.push({ fromX: actor.x, fromY: actor.y, toX: target.x, toY: target.y, color: actor.color, kind, life: 0.24, maxLife: 0.24 });
+          sim.projectiles.push({ fromX: actor.x, fromY: actor.y, toX: target.x, toY: target.y, fromBoss: !!actor.isBoss, toBoss: !!target.isBoss, color: actor.color, kind, life: 0.28, maxLife: 0.28 });
           if (kind === 'arrow') sim.events.push({ type: 'arrow', x: actor.x, y: actor.y });
           else if (actor.element === 'fire') sim.events.push({ type: 'fire', x: actor.x, y: actor.y });
         } else {
