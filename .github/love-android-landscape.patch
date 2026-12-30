@@ -10,3 +10,359 @@ diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
          android:resizeableActivity="false"
          android:theme="@android:style/Theme.NoTitleBar.Fullscreen" >
        <intent-filter>
+diff --git a/love/proguard-rules.pro b/love/proguard-rules.pro
+--- a/love/proguard-rules.pro
++++ b/love/proguard-rules.pro
+@@ -15,3 +15,5 @@
+ #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
+ #   public *;
+ #}
++
++-keep class org.longlast.https.** { *; }
+diff --git a/love/src/jni/lua-modules/libhttps/Android.mk b/love/src/jni/lua-modules/libhttps/Android.mk
+new file mode 100644
+--- /dev/null
++++ b/love/src/jni/lua-modules/libhttps/Android.mk
+@@ -0,0 +1,12 @@
++LOCAL_PATH := $(call my-dir)
++
++include $(CLEAR_VARS)
++
++LOCAL_MODULE := https
++LOCAL_MODULE_FILENAME := libhttps
++LOCAL_SRC_FILES := https.c
++LOCAL_C_INCLUDES := $(LOCAL_PATH)/../../LuaJIT-2.1/src
++LOCAL_SHARED_LIBRARIES := liblove
++LOCAL_LDLIBS := -ldl -llog
++
++include $(BUILD_SHARED_LIBRARY)
+diff --git a/love/src/jni/lua-modules/libhttps/java.txt b/love/src/jni/lua-modules/libhttps/java.txt
+new file mode 100644
+--- /dev/null
++++ b/love/src/jni/lua-modules/libhttps/java.txt
+@@ -0,0 +1,1 @@
++java
+diff --git a/love/src/jni/lua-modules/libhttps/https.c b/love/src/jni/lua-modules/libhttps/https.c
+new file mode 100644
+--- /dev/null
++++ b/love/src/jni/lua-modules/libhttps/https.c
+@@ -0,0 +1,225 @@
++#include <dlfcn.h>
++#include <jni.h>
++#include <pthread.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "lua.h"
++#include "lauxlib.h"
++
++typedef void *(*fn_get_env)(void);
++typedef void *(*fn_get_act)(void);
++
++static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
++static fn_get_env p_get_env = NULL;
++static fn_get_act p_get_act = NULL;
++static jclass g_cls = NULL;
++static jmethodID g_mid = NULL;
++
++static int ensure_jni_ready(JNIEnv **out_env, const char **out_err) {
++    pthread_mutex_lock(&g_lock);
++
++    if (!p_get_env || !p_get_act) {
++        p_get_env = (fn_get_env)dlsym(RTLD_DEFAULT, "SDL_AndroidGetJNIEnv");
++        p_get_act = (fn_get_act)dlsym(RTLD_DEFAULT, "SDL_AndroidGetActivity");
++    }
++    if (!p_get_env || !p_get_act) {
++        pthread_mutex_unlock(&g_lock);
++        *out_err = "SDL Android JNI symbols unavailable";
++        return 0;
++    }
++
++    JNIEnv *env = (JNIEnv *)p_get_env();
++    if (!env) {
++        pthread_mutex_unlock(&g_lock);
++        *out_err = "Could not obtain JNIEnv";
++        return 0;
++    }
++
++    if (!g_cls || !g_mid) {
++        jobject act = (jobject)p_get_act();
++        if (!act) {
++            pthread_mutex_unlock(&g_lock);
++            *out_err = "SDL Activity unavailable";
++            return 0;
++        }
++        jclass act_cls = (*env)->GetObjectClass(env, act);
++        jmethodID get_cl = act_cls ? (*env)->GetMethodID(env, act_cls, "getClassLoader", "()Ljava/lang/ClassLoader;") : NULL;
++        jobject cl = get_cl ? (*env)->CallObjectMethod(env, act, get_cl) : NULL;
++        jclass cl_cls = cl ? (*env)->GetObjectClass(env, cl) : NULL;
++        jmethodID load_cls = cl_cls ? (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;") : NULL;
++        jstring cls_name = load_cls ? (*env)->NewStringUTF(env, "org.longlast.https.LongLastHttps") : NULL;
++        jclass local_cls = cls_name ? (jclass)(*env)->CallObjectMethod(env, cl, load_cls, cls_name) : NULL;
++
++        if ((*env)->ExceptionCheck(env)) {
++            (*env)->ExceptionClear(env);
++            local_cls = NULL;
++        }
++        if (local_cls) {
++            jmethodID mid = (*env)->GetStaticMethodID(
++                env,
++                local_cls,
++                "request",
++                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)[Ljava/lang/String;"
++            );
++            if ((*env)->ExceptionCheck(env)) {
++                (*env)->ExceptionClear(env);
++                mid = NULL;
++            }
++            if (mid) {
++                g_cls = (jclass)(*env)->NewGlobalRef(env, local_cls);
++                g_mid = mid;
++            }
++            (*env)->DeleteLocalRef(env, local_cls);
++        }
++        if (cls_name) (*env)->DeleteLocalRef(env, cls_name);
++        if (cl_cls) (*env)->DeleteLocalRef(env, cl_cls);
++        if (cl) (*env)->DeleteLocalRef(env, cl);
++        if (act_cls) (*env)->DeleteLocalRef(env, act_cls);
++        (*env)->DeleteLocalRef(env, act);
++
++        if (!g_cls || !g_mid) {
++            pthread_mutex_unlock(&g_lock);
++            *out_err = "LongLastHttps Java class not found";
++            return 0;
++        }
++    }
++
++    pthread_mutex_unlock(&g_lock);
++    *out_env = env;
++    return 1;
++}
++
++static char *dup_headers(lua_State *L, int opts_idx) {
++    luaL_Buffer buf;
++    luaL_buffinit(L, &buf);
++    if (lua_istable(L, opts_idx)) {
++        lua_getfield(L, opts_idx, "headers");
++        if (lua_istable(L, -1)) {
++            lua_pushnil(L);
++            while (lua_next(L, -2) != 0) {
++                if (lua_type(L, -2) == LUA_TSTRING && lua_type(L, -1) == LUA_TSTRING) {
++                    const char *k = lua_tostring(L, -2);
++                    const char *v = lua_tostring(L, -1);
++                    if (k && v && !strchr(k, '\n') && !strchr(k, '\r') && !strchr(v, '\n') && !strchr(v, '\r')) {
++                        luaL_addstring(&buf, k);
++                        luaL_addstring(&buf, ": ");
++                        luaL_addstring(&buf, v);
++                        luaL_addchar(&buf, '\n');
++                    }
++                }
++                lua_pop(L, 1);
++            }
++        }
++        lua_pop(L, 1);
++    }
++    luaL_pushresult(&buf);
++    const char *s = lua_tostring(L, -1);
++    char *copy = s ? strdup(s) : strdup("");
++    lua_pop(L, 1);
++    return copy;
++}
++
++static int l_https_request(lua_State *L) {
++    const char *url = luaL_checkstring(L, 1);
++    const char *method = NULL;
++    const char *body = "";
++    int timeout_ms = 10000;
++    char *headers = NULL;
++
++    if (lua_istable(L, 2)) {
++        lua_getfield(L, 2, "data");
++        if (lua_isstring(L, -1)) body = lua_tostring(L, -1);
++        lua_pop(L, 1);
++
++        lua_getfield(L, 2, "method");
++        if (lua_isstring(L, -1)) method = lua_tostring(L, -1);
++        lua_pop(L, 1);
++
++        lua_getfield(L, 2, "timeout");
++        if (lua_isnumber(L, -1)) {
++            double t = lua_tonumber(L, -1);
++            if (t >= 1.0 && t <= 60.0) timeout_ms = (int)(t * 1000.0);
++        }
++        lua_pop(L, 1);
++
++        headers = dup_headers(L, 2);
++    } else {
++        headers = strdup("");
++    }
++    if (!method || !method[0]) {
++        method = (body && body[0]) ? "POST" : "GET";
++    }
++
++    JNIEnv *env = NULL;
++    const char *err = NULL;
++    if (!ensure_jni_ready(&env, &err)) {
++        free(headers);
++        lua_pushinteger(L, 0);
++        lua_pushstring(L, err ? err : "JNI error");
++        return 2;
++    }
++
++    jstring jurl = (*env)->NewStringUTF(env, url);
++    jstring jmethod = (*env)->NewStringUTF(env, method);
++    jstring jhdrs = (*env)->NewStringUTF(env, headers ? headers : "");
++    jstring jbody = (*env)->NewStringUTF(env, body ? body : "");
++    free(headers);
++
++    jobjectArray arr = (jobjectArray)(*env)->CallStaticObjectMethod(
++        env, g_cls, g_mid, jurl, jmethod, jhdrs, jbody, (jint)timeout_ms
++    );
++
++    if (jurl) (*env)->DeleteLocalRef(env, jurl);
++    if (jmethod) (*env)->DeleteLocalRef(env, jmethod);
++    if (jhdrs) (*env)->DeleteLocalRef(env, jhdrs);
++    if (jbody) (*env)->DeleteLocalRef(env, jbody);
++
++    if ((*env)->ExceptionCheck(env) || !arr) {
++        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
++        if (arr) (*env)->DeleteLocalRef(env, arr);
++        lua_pushinteger(L, 0);
++        lua_pushstring(L, "Native HTTPS call failed");
++        return 2;
++    }
++
++    jstring jcode = (jstring)(*env)->GetObjectArrayElement(env, arr, 0);
++    jstring jresp = (jstring)(*env)->GetObjectArrayElement(env, arr, 1);
++
++    int code = 0;
++    if (jcode) {
++        const char *cstr = (*env)->GetStringUTFChars(env, jcode, NULL);
++        if (cstr) {
++            code = atoi(cstr);
++            (*env)->ReleaseStringUTFChars(env, jcode, cstr);
++        }
++        (*env)->DeleteLocalRef(env, jcode);
++    }
++
++    lua_pushinteger(L, code);
++    if (jresp) {
++        const char *rstr = (*env)->GetStringUTFChars(env, jresp, NULL);
++        if (rstr) {
++            lua_pushstring(L, rstr);
++            (*env)->ReleaseStringUTFChars(env, jresp, rstr);
++        } else {
++            lua_pushstring(L, "");
++        }
++        (*env)->DeleteLocalRef(env, jresp);
++    } else {
++        lua_pushstring(L, "");
++    }
++
++    (*env)->DeleteLocalRef(env, arr);
++    return 2;
++}
++
++static const luaL_Reg https_funcs[] = {
++    { "request", l_https_request },
++    { NULL, NULL }
++};
++
++int luaopen_https(lua_State *L) {
++    luaL_register(L, "https", https_funcs);
++    return 1;
++}
+diff --git a/love/src/jni/lua-modules/libhttps/java/org/longlast/https/LongLastHttps.java b/love/src/jni/lua-modules/libhttps/java/org/longlast/https/LongLastHttps.java
+new file mode 100644
+--- /dev/null
++++ b/love/src/jni/lua-modules/libhttps/java/org/longlast/https/LongLastHttps.java
+@@ -0,0 +1,89 @@
++package org.longlast.https;
++
++import androidx.annotation.Keep;
++
++import java.io.ByteArrayOutputStream;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.nio.charset.StandardCharsets;
++
++@Keep
++public final class LongLastHttps {
++    private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
++
++    private LongLastHttps() {}
++
++    @Keep
++    public static String[] request(String urlStr, String method, String headersJoined, String body, int timeoutMs) {
++        HttpURLConnection conn = null;
++        try {
++            if (urlStr == null || !urlStr.startsWith("https://")) {
++                return new String[] { "0", "Only https:// URLs are allowed" };
++            }
++            URL url = new URL(urlStr);
++            conn = (HttpURLConnection) url.openConnection();
++            String m = (method != null && !method.isEmpty()) ? method.toUpperCase() : "GET";
++            conn.setRequestMethod(m);
++            int to = Math.max(1000, Math.min(30000, timeoutMs > 0 ? timeoutMs : 10000));
++            conn.setConnectTimeout(to);
++            conn.setReadTimeout(to);
++            conn.setInstanceFollowRedirects(true);
++            conn.setUseCaches(false);
++
++            if (headersJoined != null && !headersJoined.isEmpty()) {
++                String[] lines = headersJoined.split("\n");
++                for (String line : lines) {
++                    int colon = line.indexOf(':');
++                    if (colon > 0) {
++                        String key = line.substring(0, colon).trim();
++                        String val = line.substring(colon + 1).trim();
++                        if (!key.isEmpty()) {
++                            conn.setRequestProperty(key, val);
++                        }
++                    }
++                }
++            }
++
++            if (body != null && !body.isEmpty() && ("POST".equals(m) || "PUT".equals(m) || "PATCH".equals(m))) {
++                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
++                conn.setDoOutput(true);
++                conn.setFixedLengthStreamingMode(bytes.length);
++                OutputStream os = conn.getOutputStream();
++                try {
++                    os.write(bytes);
++                    os.flush();
++                } finally {
++                    os.close();
++                }
++            }
++
++            int code = conn.getResponseCode();
++            InputStream is = (code >= 400) ? conn.getErrorStream() : conn.getInputStream();
++            String responseText = "";
++            if (is != null) {
++                try {
++                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
++                    byte[] buf = new byte[4096];
++                    int n;
++                    int total = 0;
++                    while ((n = is.read(buf)) != -1) {
++                        total += n;
++                        if (total > MAX_RESPONSE_BYTES) break;
++                        baos.write(buf, 0, n);
++                    }
++                    responseText = new String(baos.toByteArray(), StandardCharsets.UTF_8);
++                } finally {
++                    is.close();
++                }
++            }
++            return new String[] { String.valueOf(code), responseText };
++        } catch (Throwable e) {
++            String msg = e.getClass().getSimpleName() + (e.getMessage() != null ? (": " + e.getMessage()) : "");
++            return new String[] { "0", msg };
++        } finally {
++            if (conn != null) conn.disconnect();
++        }
++    }
++}

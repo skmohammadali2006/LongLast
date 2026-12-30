@@ -2375,29 +2375,31 @@ function M.draw(mx, my, fx, fy, fw, fh)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
     love.graphics.setColor(0.03, 0.05, 0.10, 0.72); love.graphics.rectangle("fill", fx, fy, fw, fh)
     local is_up = (ctx.cloudGateTab == "signup")
-    local cw, ch = 410, is_up and 316 or 280
+    local has_msg = (ctx.cloudMsg ~= nil and #tostring(ctx.cloudMsg) > 0)
+    local msg_h = has_msg and 34 or 0
+    local cw, ch = 420, (is_up and 322 or 286) + msg_h
     local cx, cy = (VW - cw) / 2, (VH - ch) / 2
     ui_w.rect_bevel(cx, cy, cw, ch, { 0.06, 0.09, 0.15, 0.96 }, P.gold, P.plumDark, P.gold)
     love.graphics.setColor(P.gold); love.graphics.printf("LONGLAST", cx, cy + 16, cw, "center")
-    ui_w.button(ctx.ui, "au_tin", cx + 22, cy + 44, 178, 28, "Sign In", { active = not is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signin"; ctx.cloudMsg = nil; audio.play("click") end })
-    ui_w.button(ctx.ui, "au_tup", cx + 210, cy + 44, 178, 28, "Sign Up", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
+    ui_w.button(ctx.ui, "au_tin", cx + 22, cy + 44, 183, 28, "Sign In", { active = not is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signin"; ctx.cloudMsg = nil; audio.play("click") end })
+    ui_w.button(ctx.ui, "au_tup", cx + 215, cy + 44, 183, 28, "Sign Up", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
     local yy = cy + 84
-    if ctx.cloudMsg then
+    if has_msg then
       love.graphics.setColor(ctx.cloudMsgOk and P.jade or P.crimson)
-      love.graphics.printf(ctx.cloudMsg, cx + 20, yy - 12, cw - 40, "center")
-      yy = yy + 16
+      love.graphics.printf(tostring(ctx.cloudMsg), cx + 20, yy, cw - 40, "center")
+      yy = yy + msg_h + 4
     end
     if is_up then
       love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Username:", cx + 24, yy + 6)
-      ui_w.button(ctx.ui, "au_user", cx + 104, yy, 284, 28, (ctx.inputs.cloudUser or "") .. (ctx.textFocus == "cloudUser" and "_" or ""), { active = ctx.textFocus == "cloudUser", style = "parch", onClick = function() set_text_focus("cloudUser") end })
+      ui_w.button(ctx.ui, "au_user", cx + 104, yy, 294, 28, (ctx.inputs.cloudUser or "") .. (ctx.textFocus == "cloudUser" and "_" or ""), { active = ctx.textFocus == "cloudUser", style = "parch", onClick = function() set_text_focus("cloudUser") end })
       yy = yy + 36
     end
     love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Email:", cx + 24, yy + 6)
-    ui_w.button(ctx.ui, "au_email", cx + 104, yy, 284, 28, (ctx.inputs.cloudEmail or "") .. (ctx.textFocus == "cloudEmail" and "_" or ""), { active = ctx.textFocus == "cloudEmail", style = "parch", onClick = function() set_text_focus("cloudEmail") end })
+    ui_w.button(ctx.ui, "au_email", cx + 104, yy, 294, 28, (ctx.inputs.cloudEmail or "") .. (ctx.textFocus == "cloudEmail" and "_" or ""), { active = ctx.textFocus == "cloudEmail", style = "parch", onClick = function() set_text_focus("cloudEmail") end })
     yy = yy + 36
     love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Password:", cx + 24, yy + 6)
     local mask = string.rep("*", #(ctx.inputs.cloudPass or ""))
-    ui_w.button(ctx.ui, "au_pass", cx + 104, yy, 284, 28, mask .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
+    ui_w.button(ctx.ui, "au_pass", cx + 104, yy, 294, 28, mask .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
     yy = yy + 44
     local busy = supabase.is_busy()
     ui_w.button(ctx.ui, "au_sub", cx + 22, yy, cw - 44, 38, busy and "PLEASE WAIT..." or (is_up and "SIGN UP" or "SIGN IN"), { style = "gold", onClick = function()

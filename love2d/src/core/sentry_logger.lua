@@ -63,12 +63,22 @@ end
 
 local THREAD_SEND = [[
   local url, body = ...
-  local ok_lh, lhttps = pcall(require, "https")
-  if ok_lh and lhttps and lhttps.request then
+  local lhttps = nil
+  local ok_lh, m = pcall(require, "https")
+  if ok_lh and m and m.request then lhttps = m end
+  if not lhttps then
+    local ok_dl, fn = pcall(package.loadlib, "libhttps.so", "luaopen_https")
+    if ok_dl and type(fn) == "function" then
+      local ok_m, mod = pcall(fn)
+      if ok_m and mod and mod.request then lhttps = mod end
+    end
+  end
+  if lhttps and lhttps.request then
     pcall(lhttps.request, url, {
       method = "POST",
       headers = { ["Content-Type"] = "application/x-sentry-envelope" },
       data = body,
+      timeout = 6,
     })
     return
   end
@@ -112,7 +122,7 @@ local function send_envelope(event)
   event.event_id = eid
   local body = header .. "\n" .. item .. "\n" .. json.encode(event)
 
-  local has_tls = pcall(require, "https") or pcall(require, "ssl.https")
+  local has_tls = pcall(require, "https") or pcall(package.loadlib, "libhttps.so", "luaopen_https") or pcall(require, "ssl.https")
   if has_tls and type(love) == "table" and love.thread then
     local ok = pcall(function()
       local t = love.thread.newThread(THREAD_SEND)

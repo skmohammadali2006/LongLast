@@ -90,8 +90,19 @@ local function minimal_session(raw)
   }
 end
 
+local function load_native_https()
+  local ok_lh, lhttps = pcall(require, "https")
+  if ok_lh and lhttps and lhttps.request then return lhttps end
+  local ok_dl, fn = pcall(package.loadlib, "libhttps.so", "luaopen_https")
+  if ok_dl and type(fn) == "function" then
+    local ok_m, mod = pcall(fn)
+    if ok_m and mod and mod.request then return mod end
+  end
+  return nil
+end
+
 function M.has_tls()
-  if pcall(require, "https") then return true end
+  if load_native_https() then return true end
   if pcall(require, "ssl.https") then return true end
   return false
 end
@@ -221,10 +232,21 @@ local THREAD_HTTP = [[
   local req = json.decode(req_json)
   local function respond(tbl) out:push(json.encode(tbl)) end
 
-  -- 1. Prefer lua-https (LÖVE 12 / bundled lua-https; uses OS TLS trust store!)
-  local ok_lh, lhttps = pcall(require, "https")
-  if ok_lh and lhttps and lhttps.request then
-    local opts = { method = req.method or "GET", headers = req.headers or {} }
+  -- 1. Prefer native Android / LÖVE 12 lua-https (supports BOTH https.so & libhttps.so!)
+  local lhttps = nil
+  do
+    local ok_lh, m = pcall(require, "https")
+    if ok_lh and m and m.request then lhttps = m end
+    if not lhttps then
+      local ok_dl, fn = pcall(package.loadlib, "libhttps.so", "luaopen_https")
+      if ok_dl and type(fn) == "function" then
+        local ok_m, mod = pcall(fn)
+        if ok_m and mod and mod.request then lhttps = mod end
+      end
+    end
+  end
+  if lhttps and lhttps.request then
+    local opts = { method = req.method or "GET", headers = req.headers or {}, timeout = req.timeout or 10 }
     if req.body and #req.body > 0 then opts.data = req.body end
     local ok_call, code, body = pcall(lhttps.request, req.url, opts)
     if not ok_call then
@@ -232,6 +254,10 @@ local THREAD_HTTP = [[
       return
     end
     local ncode = tonumber(code) or 0
+    if ncode == 0 then
+      respond({ ok = false, offline = true, status = 0, error = tostring(body or "Network error") })
+      return
+    end
     respond({ ok = ncode >= 200 and ncode < 300, status = ncode, body = body or "" })
     return
   end
