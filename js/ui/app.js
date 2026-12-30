@@ -1851,32 +1851,22 @@ function render() {
 
   if (screen === 'auth') {
     applyAccountTheme();
-    const cs = getSyncStatus();
     const isUp = authTab === 'signup';
-    const noteHtml = !cs.configured
-      ? `<div class="auth-msg ${cs.configIssue === 'secret_key_blocked' ? '' : 'info'}">${esc(formatConfigError())}</div>`
-      : '';
     root.innerHTML = `
       <div class="auth-screen">
         <img class="splash-bg" src="assets/splash_cover.jpg" alt="" style="filter:brightness(0.45) blur(2px);" />
         <div class="auth-card">
-          <div class="auth-title">LONGLAST CLOUD</div>
-          <div class="auth-sub">Sign in to sync your heroes, swords, skill tree, saves &amp; battle history across devices.</div>
+          <div class="auth-title">LONGLAST</div>
           <div class="auth-tabs">
             <button id="gateTabIn" class="btn-xs ${!isUp ? 'btn-active' : 'btn-parch'}">Sign In</button>
-            <button id="gateTabUp" class="btn-xs ${isUp ? 'btn-active' : 'btn-parch'}">Create Account</button>
+            <button id="gateTabUp" class="btn-xs ${isUp ? 'btn-active' : 'btn-parch'}">Sign Up</button>
           </div>
-          ${noteHtml}
           <div id="gateMsg"></div>
-          ${isUp ? `<input id="gateUser" class="auth-input" type="text" maxlength="18" placeholder="Hero Username (optional)" />` : ''}
+          ${isUp ? `<input id="gateUser" class="auth-input" type="text" maxlength="18" placeholder="Username (optional)" />` : ''}
           <input id="gateEmail" class="auth-input" type="email" autocomplete="email" placeholder="Email Address" />
           <input id="gatePass" class="auth-input" type="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" placeholder="Password (min 6 characters)" />
-          <button id="gateSubmit" class="btn-spin" style="width:100%;height:38px;font-size:13px;font-weight:900;letter-spacing:0.8px;">${isUp ? 'CREATE ACCOUNT & SYNC' : 'SIGN IN & RESTORE'}</button>
-          <div style="display:flex;gap:6px;margin-top:8px;">
-            <button id="gateGuest" class="btn-xs btn-parch" style="flex:1;height:30px;">Play Offline / Guest</button>
-            ${!isUp ? `<button id="gateForgot" class="btn-xs btn-sky" style="height:30px;padding:0 10px;">Reset PW</button>` : ''}
-          </div>
-          <div class="auth-note">Progress is always saved locally too, so you can play offline anytime.</div>
+          <button id="gateSubmit" class="btn-spin" style="width:100%;height:38px;font-size:13px;font-weight:900;letter-spacing:0.8px;">${isUp ? 'SIGN UP' : 'SIGN IN'}</button>
+          <button id="gateGuest" class="btn-xs btn-parch" style="width:100%;height:30px;margin-top:8px;">Play Offline / Guest</button>
         </div>
       </div>
       <div id="modalHost"></div>
@@ -1894,27 +1884,21 @@ function render() {
       screen = 'menu';
       render();
     };
-    const forgotBtn = document.getElementById('gateForgot');
-    if (forgotBtn) forgotBtn.onclick = async () => {
-      const em = document.getElementById('gateEmail')?.value || '';
-      const r = await cloudResetPassword(em);
-      setMsg(r.ok ? 'Password reset email sent! Check your inbox.' : r.error, r.ok ? 'ok' : '');
-    };
     document.getElementById('gateSubmit').onclick = async () => {
       const email = document.getElementById('gateEmail')?.value || '';
       const pass = document.getElementById('gatePass')?.value || '';
       const uname = document.getElementById('gateUser')?.value || '';
       const btn = document.getElementById('gateSubmit');
-      if (btn) { btn.disabled = true; btn.textContent = isUp ? 'CREATING...' : 'SIGNING IN...'; }
+      if (btn) { btn.disabled = true; btn.textContent = isUp ? 'SIGNING UP...' : 'SIGNING IN...'; }
       setMsg('');
       const res = isUp ? await cloudSignUp(email, pass, uname) : await cloudSignIn(email, pass);
       if (!res.ok) {
-        if (btn) { btn.disabled = false; btn.textContent = isUp ? 'CREATE ACCOUNT & SYNC' : 'SIGN IN & RESTORE'; }
+        if (btn) { btn.disabled = false; btn.textContent = isUp ? 'SIGN UP' : 'SIGN IN'; }
         setMsg(res.error || 'Authentication failed.');
         return;
       }
       if (res.needsConfirmation) {
-        if (btn) { btn.disabled = false; btn.textContent = 'SIGN IN & RESTORE'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'SIGN IN'; }
         setMsg(res.message || 'Check your email to confirm, then sign in.', 'ok');
         authTab = 'signin';
         return;
@@ -1922,7 +1906,7 @@ function render() {
       // On sign-in: pull existing cloud save safely! NEVER overwrite cloud if pull failed!
       const pulled = await pullFullSnapshot();
       if (!pulled.ok) {
-        if (btn) { btn.disabled = false; btn.textContent = isUp ? 'CREATE ACCOUNT & SYNC' : 'SIGN IN & RESTORE'; }
+        if (btn) { btn.disabled = false; btn.textContent = isUp ? 'SIGN UP' : 'SIGN IN'; }
         setMsg(`Signed in, but could not check cloud save: ${pulled.error}. Tap Restore later from Account Hub.`);
         return;
       }

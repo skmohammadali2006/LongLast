@@ -2390,47 +2390,36 @@ function M.draw(mx, my, fx, fy, fw, fh)
     if cov then hd.draw_fill(cov, fx, fy, fw, fh, 1.0)
     else love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", fx, fy, fw, fh) end
     love.graphics.setColor(0.03, 0.05, 0.10, 0.72); love.graphics.rectangle("fill", fx, fy, fw, fh)
-    local cw, ch = 430, 356
+    local is_up = (ctx.cloudGateTab == "signup")
+    local cw, ch = 410, is_up and 316 or 280
     local cx, cy = (VW - cw) / 2, (VH - ch) / 2
     ui_w.rect_bevel(cx, cy, cw, ch, { 0.06, 0.09, 0.15, 0.96 }, P.gold, P.plumDark, P.gold)
-    love.graphics.setColor(P.gold); love.graphics.printf("LONGLAST CLOUD", cx, cy + 16, cw, "center")
-    love.graphics.setColor(0.80, 0.86, 0.94); love.graphics.printf("Sync heroes, swords, skill tree & battle history across devices", cx + 16, cy + 38, cw - 32, "center")
-    local is_up = (ctx.cloudGateTab == "signup")
-    ui_w.button(ctx.ui, "au_tin", cx + 22, cy + 64, 188, 28, "Sign In", { active = not is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signin"; ctx.cloudMsg = nil; audio.play("click") end })
-    ui_w.button(ctx.ui, "au_tup", cx + 220, cy + 64, 188, 28, "Create Account", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
-    local yy = cy + 102
-    if not sb_cfg.is_configured() then
-      local iss = sb_cfg.get_config_issue()
-      love.graphics.setColor(iss == "secret_key_blocked" and P.crimson or { 0.45, 0.82, 1.0 })
-      love.graphics.printf(iss == "secret_key_blocked" and "SECURITY BLOCK: Do NOT use service_role / sb_secret_ key!" or "Setup needed: add URL & anon key in supabase_config.lua", cx + 20, yy, cw - 40, "center")
-      yy = yy + 22
-    elseif not supabase.has_tls() then
-      love.graphics.setColor(0.98, 0.82, 0.42)
-      love.graphics.printf("Note: TLS unavailable in this build — saves stored locally", cx + 20, yy, cw - 40, "center")
-      yy = yy + 22
-    end
+    love.graphics.setColor(P.gold); love.graphics.printf("LONGLAST", cx, cy + 16, cw, "center")
+    ui_w.button(ctx.ui, "au_tin", cx + 22, cy + 44, 178, 28, "Sign In", { active = not is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signin"; ctx.cloudMsg = nil; audio.play("click") end })
+    ui_w.button(ctx.ui, "au_tup", cx + 210, cy + 44, 178, 28, "Sign Up", { active = is_up, style = "parch", onClick = function() ctx.cloudGateTab = "signup"; ctx.cloudMsg = nil; audio.play("click") end })
+    local yy = cy + 84
     if ctx.cloudMsg then
       love.graphics.setColor(ctx.cloudMsgOk and P.jade or P.crimson)
-      love.graphics.printf(ctx.cloudMsg, cx + 20, yy, cw - 40, "center")
-      yy = yy + 22
+      love.graphics.printf(ctx.cloudMsg, cx + 20, yy - 12, cw - 40, "center")
+      yy = yy + 16
     end
     if is_up then
       love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Username:", cx + 24, yy + 6)
-      ui_w.button(ctx.ui, "au_user", cx + 106, yy, 300, 28, (ctx.inputs.cloudUser or "") .. (ctx.textFocus == "cloudUser" and "_" or ""), { active = ctx.textFocus == "cloudUser", style = "parch", onClick = function() set_text_focus("cloudUser") end })
+      ui_w.button(ctx.ui, "au_user", cx + 104, yy, 284, 28, (ctx.inputs.cloudUser or "") .. (ctx.textFocus == "cloudUser" and "_" or ""), { active = ctx.textFocus == "cloudUser", style = "parch", onClick = function() set_text_focus("cloudUser") end })
       yy = yy + 36
     end
     love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Email:", cx + 24, yy + 6)
-    ui_w.button(ctx.ui, "au_email", cx + 106, yy, 300, 28, (ctx.inputs.cloudEmail or "") .. (ctx.textFocus == "cloudEmail" and "_" or ""), { active = ctx.textFocus == "cloudEmail", style = "parch", onClick = function() set_text_focus("cloudEmail") end })
+    ui_w.button(ctx.ui, "au_email", cx + 104, yy, 284, 28, (ctx.inputs.cloudEmail or "") .. (ctx.textFocus == "cloudEmail" and "_" or ""), { active = ctx.textFocus == "cloudEmail", style = "parch", onClick = function() set_text_focus("cloudEmail") end })
     yy = yy + 36
     love.graphics.setColor(0.76, 0.82, 0.90); love.graphics.print("Password:", cx + 24, yy + 6)
     local mask = string.rep("*", #(ctx.inputs.cloudPass or ""))
-    ui_w.button(ctx.ui, "au_pass", cx + 106, yy, 300, 28, mask .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
+    ui_w.button(ctx.ui, "au_pass", cx + 104, yy, 284, 28, mask .. (ctx.textFocus == "cloudPass" and "_" or ""), { active = ctx.textFocus == "cloudPass", style = "parch", onClick = function() set_text_focus("cloudPass") end })
     yy = yy + 44
     local busy = supabase.is_busy()
-    ui_w.button(ctx.ui, "au_sub", cx + 22, yy, cw - 44, 38, busy and "PLEASE WAIT..." or (is_up and "CREATE ACCOUNT & SYNC" or "SIGN IN & RESTORE"), { style = "gold", onClick = function()
+    ui_w.button(ctx.ui, "au_sub", cx + 22, yy, cw - 44, 38, busy and "PLEASE WAIT..." or (is_up and "SIGN UP" or "SIGN IN"), { style = "gold", onClick = function()
       if supabase.is_busy() then return end
       set_text_focus(nil)
-      ctx.cloudMsg = is_up and "Creating account..." or "Signing in..."; ctx.cloudMsgOk = true
+      ctx.cloudMsg = is_up and "Signing up..." or "Signing in..."; ctx.cloudMsgOk = true
       if is_up then
         supabase.sign_up(ctx.inputs.cloudEmail, ctx.inputs.cloudPass, ctx.inputs.cloudUser, function(r)
           if not r.ok then ctx.cloudMsg = r.error or "Sign up failed."; ctx.cloudMsgOk = false; return end
@@ -2454,26 +2443,11 @@ function M.draw(mx, my, fx, fy, fw, fh)
         end)
       end
     end })
-    if is_up then
-      ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 46, cw - 44, 32, "Play Offline / Guest  (Sync Later)", { style = "parch", onClick = function()
-        set_text_focus(nil)
-        supabase.mark_auth_gate_done("guest")
-        ctx.screen = "menu"; audio.play("click")
-      end })
-    else
-      ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 46, cw - 154, 32, "Play Offline / Guest", { style = "parch", onClick = function()
-        set_text_focus(nil)
-        supabase.mark_auth_gate_done("guest")
-        ctx.screen = "menu"; audio.play("click")
-      end })
-      ui_w.button(ctx.ui, "au_rst", cx + cw - 124, cy + ch - 46, 102, 32, "Reset PW", { style = "sky", onClick = function()
-        if supabase.is_busy() then return end
-        supabase.reset_password(ctx.inputs.cloudEmail, function(r)
-          ctx.cloudMsg = r.ok and "Reset email sent!" or (r.error or "Reset failed")
-          ctx.cloudMsgOk = r.ok
-        end)
-      end })
-    end
+    ui_w.button(ctx.ui, "au_guest", cx + 22, cy + ch - 44, cw - 44, 30, "Play Offline / Guest", { style = "parch", onClick = function()
+      set_text_focus(nil)
+      supabase.mark_auth_gate_done("guest")
+      ctx.screen = "menu"; audio.play("click")
+    end })
     return
   end
 

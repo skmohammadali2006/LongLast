@@ -60,10 +60,12 @@ await import('../js/ui/app.js');
 
 // 0. Splash -> First-Launch Auth Gate -> Offline/Guest -> Minimalist PLAY-only Title Screen -> Account (Hub/Profile/Reports) & standalone Settings
 els.get('splashSkip').onclick();
-assert.ok(els.get('app').innerHTML.includes('LONGLAST CLOUD'), 'First launch must show Login / Sign Up Auth Gate');
+assert.ok(els.get('app').innerHTML.includes('SIGN IN'), 'First launch must show Sign In Auth Gate');
+assert.ok(!els.get('app').innerHTML.includes('Reset PW'), 'Reset PW button must be removed');
+assert.ok(!els.get('app').innerHTML.includes('supabase_config.js'), 'Setup config nag text must be removed');
 assert.equal(typeof els.get('gateTabUp').onclick, 'function');
 els.get('gateTabUp').onclick();
-assert.ok(els.get('app').innerHTML.includes('CREATE ACCOUNT'), 'Create Account tab must render');
+assert.ok(els.get('app').innerHTML.includes('SIGN UP'), 'Sign Up tab must render');
 els.get('gateGuest').onclick();
 els.get('btnAccount').onclick();
 assert.ok(els.get('modalHost').innerHTML.includes('SKILL TREE'), 'Account Hub must expose Skill Tree');
