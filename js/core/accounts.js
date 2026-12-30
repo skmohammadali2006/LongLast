@@ -543,8 +543,9 @@ export const CURRENCY_PACKS = [
 ];
 
 /**
- * Billing adapter entrypoint (simulated locally in offline/GitHub preview builds;
- * swap implementation for Google Play Billing / App Store IAP receipt verification in prod).
+ * Legacy local real-money purchase entrypoint.
+ * Deliberately fails closed. Tebex webhook fulfillment is the only path that
+ * may credit paid currency packs.
  */
 export function purchaseCurrencyPack(account, packId) {
   // Real-money rewards must only be granted by the verified Tebex webhook.
