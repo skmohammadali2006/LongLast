@@ -1,4 +1,5 @@
 -- LongLast - LÖVE2D 11.x Configuration
+-- Android release 1.0.1 (versionCode 2); payment checkout is server-verified via Tebex.
 function love.conf(t)
   t.identity = "fateforge_love2d"
   t.version = "11.5"
