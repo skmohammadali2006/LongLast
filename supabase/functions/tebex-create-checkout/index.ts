@@ -217,8 +217,6 @@ Deno.serve(async (req: Request) => {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          username,
-          email: cleanString(user?.email, 254),
           complete_auto_redirect: false,
           custom: {
             longlast_order_id: order.id,
