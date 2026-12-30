@@ -818,7 +818,7 @@ function M.push_snapshot(snapshot, cb)
         local hist = type(acc.purchaseHistory) == "table" and acc.purchaseHistory or {}
         for i = 1, math.min(100, #hist) do
           local p = hist[i]
-          if type(p) == "table" then
+          if type(p) == "table" and tostring(p.mode or "") ~= "tebex_headless" then
             local pid = tostring(p.productId or p.id or "item"):sub(1, 64)
             local rid = tostring(p.receiptId or (pid .. "_" .. tostring(p.at or now_iso) .. "_" .. i)):gsub("%s", "_"):sub(1, 96)
             local cat = tostring(p.category or "currency_pack")
