@@ -351,6 +351,8 @@ Deno.serve(async (req: Request) => {
     const expectedCurrency = String(order.expected_currency || "").toUpperCase();
 
     const priceMatches = packageId === String(order.package_id) &&
+      cleanString(product?.name, 80) === order.product_name &&
+      subject?.payment_sequence === "oneoff" &&
       quantity === 1 &&
       baseCurrency === expectedCurrency &&
       paidCurrency === expectedCurrency &&
