@@ -19,6 +19,7 @@ const GATE_KEY = 'longlast_auth_gate_done_v1';
 const DIRTY_KEY = 'longlast_sync_dirty_v1';
 const LAST_SYNC_KEY = 'longlast_last_sync_at_v1';
 const DATA_OWNER_KEY = 'longlast_data_owner_v1';
+const WALLET_BASELINE_KEY = 'longlast_wallet_baseline_v1';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -211,6 +212,32 @@ function recordLastSync(iso, userId = _session?.user?.id || '') {
   const store = getStore();
   if (!store) return;
   try { store.setItem(LAST_SYNC_KEY, JSON.stringify({ at: iso, userId: String(userId || '') })); } catch { /* ignore */ }
+}
+
+function readWalletBaseline(userId = _session?.user?.id || '') {
+  const store = getStore();
+  if (!store) return null;
+  try {
+    const raw = store.getItem(WALLET_BASELINE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.userId !== String(userId || '')) return null;
+    const values = [parsed.embers, parsed.bankedGems, parsed.bankedCoins].map(Number);
+    if (!values.every(Number.isFinite)) return null;
+    return { embers: values[0], bankedGems: values[1], bankedCoins: values[2] };
+  } catch { return null; }
+}
+
+function saveWalletBaseline(userId, wallet) {
+  const store = getStore();
+  if (!store || !userId || !wallet) return;
+  const values = [wallet.embers, wallet.bankedGems, wallet.bankedCoins].map(Number);
+  if (!values.every(Number.isFinite)) return;
+  try {
+    store.setItem(WALLET_BASELINE_KEY, JSON.stringify({
+      userId: String(userId), embers: values[0], bankedGems: values[1], bankedCoins: values[2], at: Date.now(),
+    }));
+  } catch { /* ignore */ }
 }
 
 function loadPersisted() {
@@ -558,7 +585,7 @@ export function buildFullLocalSnapshot(extra = {}, customStorage = null) {
 export function buildPurchaseRows(uid, purchaseHistory = [], fallbackIso = new Date().toISOString()) {
   if (!Array.isArray(purchaseHistory)) return [];
   const validCats = new Set(['currency_pack', 'character', 'sword', 'emote', 'theme', 'bundle', 'other']);
-  const validModes = new Set(['simulated_iap', 'play_billing', 'app_store', 'ember_store']);
+  const validModes = new Set(['simulated_iap', 'play_billing', 'app_store', 'ember_store', 'tebex_headless']);
   return purchaseHistory.slice(0, 100).map((p, idx) => {
     const productId = String(p?.productId || p?.id || 'item').slice(0, 64);
     const receiptId = String(p?.receiptId || `${productId}_${String(p?.at || fallbackIso)}_${idx}`).replace(/[\s]/g, '_').slice(0, 96);
@@ -629,7 +656,7 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
   const epoch = _sessionEpoch;
   if (!isValidUuid(uid)) return { ok: false, error: 'Invalid user ID.' };
   try {
-    const acc = snapshot.accountSnapshot || {};
+    const acc = { ...(snapshot.accountSnapshot || {}) };
     const nowIso = new Date().toISOString();
 
     const profRes = await sbAuthFetch('/rest/v1/profiles?on_conflict=id', {
@@ -645,9 +672,6 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
         bio: String(acc.bio || 'Forge Challenger').slice(0, 80),
         level: Math.max(1, Math.floor(Number(acc.level) || 1)),
         xp: Math.max(0, Math.floor(Number(acc.xp) || 0)),
-        embers: Math.max(0, Math.floor(Number(acc.embers ?? 120) || 0)),
-        banked_gems: Math.max(0, Math.floor(Number(acc.bankedGems) || 0)),
-        banked_coins: Math.max(0, Math.floor(Number(acc.bankedCoins) || 0)),
         equipped_theme: String(acc.equippedTheme || 'theme_plum').slice(0, 40),
         equipped_sword: String(acc.equippedSword || 'sword_iron').slice(0, 40),
         active_custom_hero_id: acc.activeCustomHeroId ? String(acc.activeCustomHeroId).slice(0, 64) : null,
@@ -655,6 +679,31 @@ export async function pushFullSnapshot(snapshot, { silent = false } = {}) {
       },
     });
     if (!profRes.ok) throw new Error(profRes.error);
+
+    // Merge local wallet changes as deltas against the last cloud baseline. The
+    // database locks the profile row, so concurrent Tebex credits cannot be lost.
+    const baseline = readWalletBaseline(uid);
+    const walletRes = await sbAuthFetch('/rest/v1/rpc/merge_game_wallet_snapshot', {
+      method: 'POST',
+      body: {
+        p_user_id: uid,
+        p_local_embers: Math.max(0, Math.floor(Number(acc.embers ?? 120) || 0)),
+        p_local_gems: Math.max(0, Math.floor(Number(acc.bankedGems) || 0)),
+        p_local_coins: Math.max(0, Math.floor(Number(acc.bankedCoins) || 0)),
+        p_base_embers: baseline?.embers ?? null,
+        p_base_gems: baseline?.bankedGems ?? null,
+        p_base_coins: baseline?.bankedCoins ?? null,
+      },
+    });
+    if (!walletRes.ok) throw new Error(`Wallet sync failed: ${walletRes.error}`);
+    const wallet = Array.isArray(walletRes.data) ? walletRes.data[0] : walletRes.data;
+    if (!wallet || !Number.isFinite(Number(wallet.embers)) || !Number.isFinite(Number(wallet.banked_gems)) || !Number.isFinite(Number(wallet.banked_coins))) {
+      throw new Error('Wallet sync returned an invalid balance response.');
+    }
+    acc.embers = Math.max(0, Math.floor(Number(wallet.embers)));
+    acc.bankedGems = Math.max(0, Math.floor(Number(wallet.banked_gems)));
+    acc.bankedCoins = Math.max(0, Math.floor(Number(wallet.banked_coins)));
+    saveWalletBaseline(uid, { embers: acc.embers, bankedGems: acc.bankedGems, bankedCoins: acc.bankedCoins });
 
     const stateRes = await sbAuthFetch('/rest/v1/player_game_state?on_conflict=user_id', {
       method: 'POST',
@@ -822,6 +871,18 @@ export async function pullFullSnapshot() {
   const heroRows = heroRes.ok && Array.isArray(heroRes.data) ? heroRes.data : [];
 
   const mergedAcc = { ...(row?.account_snapshot || {}) };
+  // `profiles` owns the authoritative cloud wallet. Its values also become the
+  // baseline used to merge future offline deltas without erasing Tebex credits.
+  if (profile) {
+    mergedAcc.embers = Math.max(0, Math.floor(Number(profile.embers) || 0));
+    mergedAcc.bankedGems = Math.max(0, Math.floor(Number(profile.banked_gems) || 0));
+    mergedAcc.bankedCoins = Math.max(0, Math.floor(Number(profile.banked_coins) || 0));
+    saveWalletBaseline(_session.user.id, {
+      embers: mergedAcc.embers,
+      bankedGems: mergedAcc.bankedGems,
+      bankedCoins: mergedAcc.bankedCoins,
+    });
+  }
   // Union-merge normalized inventory table so unlocked heroes/swords/emotes/themes are NEVER lost!
   const invIds = inventoryRows.map((x) => x.item_id).filter((x) => typeof x === 'string');
   if (invIds.length || Array.isArray(mergedAcc.ownedItems)) {
