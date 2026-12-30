@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — LongLast</title>
+  <meta name="description" content="Privacy Policy for LongLast covering offline Guest storage, optional Supabase cloud sync, Sentry diagnostics, PostHog EU analytics, and account deletion." />
+  <meta name="theme-color" content="#0b0f19" />
+  <link rel="icon" type="image/jpeg" href="assets/app_icon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html" aria-label="LongLast Home">
+        <img src="assets/app_icon.jpg" alt="LongLast crest" class="brand-icon" />
+        <span class="brand-name">LONG<span>LAST</span></span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="nav-links" id="navLinks">
+        <a href="index.html#features">Features</a>
+        <a href="index.html#arenas">Arenas</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+        <a href="privacy.html" style="color:#f6cf5e;">Privacy</a>
+        <a class="btn btn-sm btn-gold" href="index.html#download">Download APK</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="kicker">LEGAL</span>
+        <h1>Privacy Policy</h1>
+        <p>How LongLast (published by Habar Studio) collects, stores, protects, and deletes your data when you play offline or with an optional cloud account.</p>
+        <span class="page-meta">Effective Date: December 30, 2026 · Last Updated: December 30, 2026</span>
+      </div>
+    </section>
+
+    <section class="doc-section">
+      <div class="container doc-grid">
+        <nav class="doc-toc" aria-label="Table of contents">
+          <h4>On This Page</h4>
+          <a href="#overview">1. Overview</a>
+          <a href="#data-collected">2. Data We Collect</a>
+          <a href="#how-used">3. How We Use Data</a>
+          <a href="#third-party">4. Third-Party Services</a>
+          <a href="#security">5. Data Security</a>
+          <a href="#no-ads">6. No Ads / Permissions</a>
+          <a href="#retention">7. Retention &amp; Deletion</a>
+          <a href="#children">8. Children's Privacy</a>
+          <a href="#rights">9. Your Rights</a>
+          <a href="#changes">10. Policy Updates</a>
+          <a href="#contact">11. Contact</a>
+        </nav>
+
+        <article class="doc-body">
+          <div class="callout">
+            <strong>Short Summary:</strong> You can play LongLast completely offline as a Guest. If you create an optional account, your game progress, heroes, inventory, purchase receipts, and battle history auto-sync securely to Supabase. We <strong>never sell your data</strong> and include <strong>zero advertising SDKs</strong>.
+          </div>
+
+          <h2 id="overview">1. Overview</h2>
+          <p>This Privacy Policy explains how <strong>Habar Studio</strong> ("we", "us", "our") handles information in connection with the <strong>LongLast</strong> game (Android APK and web preview) and this website.</p>
+
+          <h2 id="data-collected">2. Data We Collect</h2>
+          <h3>A. Offline / Guest Mode (Stored on Your Device Only)</h3>
+          <p>When playing as a Guest, game progress, settings, custom heroes, battle reports, and unlocks are stored locally on your device. No email or password is required.</p>
+          <h3>B. Optional Cloud Account &amp; Auto-Sync</h3>
+          <p>If you choose to sign up or sign in, we process:</p>
+          <ul>
+            <li><strong>Account credentials:</strong> Email address, hashed password (managed by Supabase Auth — we never see plaintext passwords), and your chosen username.</li>
+            <li><strong>Profile &amp; customization:</strong> Avatar, frame color, title badge, bio, equipped sword, and UI theme.</li>
+            <li><strong>Gameplay &amp; save data:</strong> Wave progress, skill-tree unlocks, save slots, audio preferences, Embers/Gems/Coins balances, custom heroes, and battle reports.</li>
+            <li><strong>Purchase &amp; inventory ledger:</strong> Receipt IDs, product IDs, currency deltas, purchase timestamps, and unlocked store items so your purchases are preserved across devices.</li>
+            <li><strong>Voluntary submissions:</strong> Bug reports, contact form messages, and account deletion requests you explicitly submit.</li>
+          </ul>
+          <h3>C. Technical Diagnostics &amp; Anonymous Analytics</h3>
+          <ul>
+            <li><strong>Crash diagnostics (Sentry):</strong> Error messages, Lua stack traces, OS name, and app version. Passwords, tokens, auth headers, API keys, cookies, and emails are scrubbed before sending.</li>
+            <li><strong>Product analytics (PostHog EU Cloud):</strong> Anonymous device ID, app version, OS name, screen views, and core gameplay events (e.g., <code>run_started</code>, <code>battle_finished</code>) with person profiles disabled (zero email or username sent).</li>
+          </ul>
+
+          <h2 id="how-used">3. How We Use Data</h2>
+          <ul>
+            <li>Authenticate your optional account and maintain your session securely.</li>
+            <li>Automatically sync and restore saves, heroes, skill trees, inventory, purchases, and battle history across devices.</li>
+            <li>Deliver, verify, and provide support/refunds for in-app purchases.</li>
+            <li>Diagnose crashes, balance gameplay, fix bugs, and prevent abuse or unauthorized access.</li>
+            <li>Process account deletion requests and respond to support inquiries.</li>
+          </ul>
+
+          <h2 id="third-party">4. Third-Party Services</h2>
+          <div class="doc-table-wrap">
+            <table class="doc-table">
+              <thead>
+                <tr><th>Provider</th><th>Role</th><th>Region / Safeguard</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Supabase</strong></td><td>Authentication &amp; PostgreSQL Cloud Sync</td><td>TLS 1.2/1.3, <code>FORCE ROW LEVEL SECURITY</code></td></tr>
+                <tr><td><strong>Sentry</strong></td><td>Crash &amp; Error Reporting</td><td>Scrubbed zero-PII payloads</td></tr>
+                <tr><td><strong>PostHog (EU)</strong></td><td>Anonymous Gameplay Analytics</td><td>EU Cloud, <code>$process_person_profile: false</code></td></tr>
+                <tr><td><strong>Netlify</strong></td><td>Website Hosting &amp; Contact Form</td><td>HTTPS + security headers</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>We do <strong>not</strong> sell, rent, or trade your personal information with data brokers or ad networks.</p>
+
+          <h2 id="security">5. Data Security</h2>
+          <ul>
+            <li>All network communication between LongLast and cloud services uses encrypted <strong>HTTPS (TLS 1.2/1.3)</strong>.</li>
+            <li>Database tables enforce strict PostgreSQL <strong>Row Level Security (FORCE RLS)</strong> so each signed-in player can access only their own data, and anonymous access is blocked.</li>
+            <li>Purchase receipts, unlocked inventory, bug reports, and deletion requests are stored in append-only tables so players cannot overwrite or tamper with historical records.</li>
+          </ul>
+
+          <h2 id="no-ads">6. No Ads &amp; Minimal Device Permissions</h2>
+          <p>LongLast does <strong>not</strong> include advertising SDKs, cross-app ad tracking, camera access, microphone access, contacts access, or GPS location permissions. Internet permission is used solely for optional cloud sync, update checks, error reporting, and anonymous analytics.</p>
+
+          <h2 id="retention">7. Data Retention &amp; Account Deletion</h2>
+          <p>We retain your cloud account data while your account remains active. You can request permanent deletion at any time:</p>
+          <ol>
+            <li><strong>In-game:</strong> Open <strong>Account → Hub → Delete Account</strong>, choose a reason, type <code>DELETE</code>, and submit. Your request is logged in our secure deletion queue.</li>
+            <li><strong>By email / web:</strong> Email <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a> or use the <a class="inline-link" href="contact.html">Contact Us</a> form with your registered email.</li>
+            <li><strong>Local Guest data:</strong> Clear the app's storage in Android Settings or uninstall the app to wipe local saves immediately.</li>
+          </ol>
+          <p>Verified deletion requests are processed within <strong>30 days</strong>, removing your account profile, game state, custom heroes, and battle history (certain minimal transaction records may be retained strictly if required for tax, legal, or fraud-prevention obligations).</p>
+
+          <h2 id="children">8. Children's Privacy</h2>
+          <p>LongLast is not knowingly directed at children under 13 (or the minimum age required in your country). If we learn we have inadvertently collected personal information from a child without parental consent, we will promptly delete it. Please contact us if you believe this has occurred.</p>
+
+          <h2 id="rights">9. Your Privacy Rights</h2>
+          <p>Depending on your location (including GDPR/UK GDPR, CCPA/CPRA, and India's DPDP Act), you may request access to, correction of, export of, or deletion of your personal data by contacting us at <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a>.</p>
+
+          <h2 id="changes">10. Policy Updates</h2>
+          <p>We may update this Privacy Policy as LongLast evolves. Changes will be posted on this page with an updated effective date.</p>
+
+          <h2 id="contact">11. Contact</h2>
+          <p><strong>Habar Studio — LongLast</strong><br />
+          Email: <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a><br />
+          Web Form: <a class="inline-link" href="contact.html">Contact Us</a></p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="brand">
+            <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon sm" />
+            <span class="brand-name">LONG<span>LAST</span></span>
+          </div>
+          <p class="muted" style="margin-top:10px;max-width:300px;">Tactical 3×3 slot-based auto-battler defense built natively for Android with LÖVE2D 11.5 and secure cloud sync.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Game</h4>
+          <a href="index.html#features">Features</a>
+          <a href="index.html#heroes">Heroes</a>
+          <a href="index.html#arenas">Arenas</a>
+          <a href="index.html#bosses">Bosses</a>
+          <a href="index.html#download">Download APK</a>
+        </div>
+        <div class="footer-col">
+          <h4>Company</h4>
+          <a href="about.html">About Us</a>
+          <a href="contact.html">Contact Us</a>
+          <a href="https://github.com/skmohammadali2006/LongLast" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+        <div class="footer-col">
+          <h4>Legal</h4>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="refund-policy.html">Refund Policy</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p class="muted">© <span id="year">2026</span> LongLast · Habar Studio. All rights reserved.</p>
+        <p class="muted">Support: <a class="inline-link" href="mailto:support@longlast-game.example">support@longlast-game.example</a></p>
+      </div>
+    </div>
+  </footer>
+  <script src="script.js"></script>
+</body>
+</html>
