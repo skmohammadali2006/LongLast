@@ -27,6 +27,7 @@ local save = require("src.core.save")
 local run_mgr = require("src.core.run_manager")
 local rng_mod = require("src.core.rng")
 local updater = require("src.core.updater")
+local posthog = require("src.core.posthog_analytics")
 local supabase = require("src.core.supabase_sync")
 local sb_cfg = require("src.core.supabase_config")
 
@@ -114,6 +115,7 @@ function M.init()
   -- Fast splash boot: ONLY cover art + fonts load immediately (ZERO black screen!)
   hd.init_fast()
   audio.init(ctx.meta.settings)
+  posthog.init()
   supabase.init()
   ctx.sv = slot_view.new()
   ctx.bv = battle_view.new()
@@ -544,6 +546,7 @@ end
 
 function M.update(dt)
   supabase.update(dt)
+  posthog.track_screen(ctx.screen)
   if ctx.toastTimer > 0 then
     ctx.toastTimer = math.max(0, ctx.toastTimer - dt)
     if ctx.toastTimer == 0 then ctx.toast = nil end
@@ -616,6 +619,7 @@ function M.update(dt)
         units = units_rep,
       })
       supabase.schedule_sync(build_cloud_snapshot)
+      posthog.capture("battle_finished", { wave = ctx.state.wave, outcome = outcome, mode = ctx.state.mode or "campaign", duration = tonumber(string.format("%.1f", ctx.combatSim.time or 0)) or 0 })
       local map_win_note = nil
       local map_cleared_final = false
       if outcome == "win" and ctx.state.arenaMap and ctx.state.activeMapNodeId then
@@ -1978,6 +1982,7 @@ local function draw_modal(fx, fy, fw, fh)
           save.save_meta(ctx.meta)
           if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
           supabase.schedule_sync(build_cloud_snapshot)
+          posthog.capture("store_item_used", { item_id = it.id, type = it.type })
           audio.play("evolve"); notify(res == "bought" and ("Unlocked " .. it.name .. "!") or ("Equipped " .. it.name))
         else notify(res) end
       end })

@@ -40,6 +40,7 @@ import {
 } from '../core/accounts.js';
 import { audio } from '../core/audio.js';
 import { initSentry, addBreadcrumb, captureError } from '../core/sentry_logger.js';
+import { initPostHog, trackScreen, captureEvent } from '../core/posthog_analytics.js';
 import {
   isAuthGateDone, markAuthGateDone, isCloudSignedIn, getSyncStatus, onSyncStatusChange,
   cloudSignUp, cloudSignIn, cloudSignOut, cloudResetPassword, formatConfigError,
@@ -330,6 +331,7 @@ function applyCloudSnapshot(snap) {
 
 registerSnapshotProvider(getCloudSnapshot);
 initSentry();
+initPostHog();
 retryPendingSync();
 
 onSyncStatusChange(() => {
@@ -484,6 +486,7 @@ function newRun(seed, commanderId = menuCommanderId, mode = menuMode) {
   modal = null;
   combatSim = null;
   screen = 'prep';
+  captureEvent('run_started', { mode, commander_id: commanderId, biome: state.preferredBiome || 'ancient_forest' });
   if (mode !== 'lab') persist();
   render();
 }
@@ -1399,6 +1402,13 @@ function finishCombat() {
     units: lastBattleReport,
   });
   scheduleCloudSync(getCloudSnapshot);
+  captureEvent('battle_finished', {
+    wave: state.wave,
+    outcome: combatSim.outcome,
+    grade: reportGrade,
+    mode: state.mode || 'campaign',
+    duration: Math.round(combatSim.time || 0),
+  });
   const foughtUids = new Set();
   for (const a of [...(combatSim.tagHistory || []), ...combatSim.allies]) {
     foughtUids.add(a.uid);
@@ -1824,6 +1834,7 @@ function render() {
   stopLoop();
   cleanupObserver();
   addBreadcrumb('screen', `Entered ${screen}`, 'info');
+  trackScreen(screen);
 
   if (screen === 'splash') {
     applyAccountTheme();
