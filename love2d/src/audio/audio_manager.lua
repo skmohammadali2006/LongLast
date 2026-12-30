@@ -11,6 +11,7 @@ local REAL_SFX_PATHS = {
   shield    = "assets/audio/sfx_shield_block.ogg",
   arrow     = "assets/audio/sfx_arrow_shot.wav",
   fireball  = "assets/audio/sfx_fire_blast.wav",
+  defeat    = "assets/audio/sfx_defeat.wav",
   crit      = "assets/audio/sfx_crit_slam.ogg",
   lightning = "assets/audio/sfx_magic_spell.ogg",
   boss      = "assets/audio/sfx_boss_roar.ogg",
@@ -41,6 +42,7 @@ local SFX_GAIN = {
   shield = 0.72, arrow = 0.90, fireball = 0.80, fire_whoosh = 0.50,
   lightning = 0.82, boss = 0.88, hurt = 0.65, death = 0.82,
   coin = 0.74, gem = 0.74, match = 0.74, chest = 0.78,
+  defeat = 0.86,
 }
 local PITCH_JITTER = { slash = 0.08, clash = 0.07, hit = 0.08, arrow = 0.06, shield = 0.05, fireball = 0.05, fire_whoosh = 0.08, death = 0.06, hurt = 0.08 }
 local tracks = {}
