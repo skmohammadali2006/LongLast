@@ -171,9 +171,10 @@ Deno.serve(async (req: Request) => {
     const apiPackageId = String(packageInfo?.id ?? "");
     const apiPrice = Number(packageInfo?.base_price);
     const apiCurrency = String(packageInfo?.currency || "").toUpperCase();
+    const apiType = String(packageInfo?.type || "").toLowerCase();
     if (apiPackageId !== String(mapping.package_id) || !Number.isFinite(apiPrice) ||
-        Math.abs(apiPrice - amount) > 0.009 || apiCurrency !== currency || packageInfo?.type === "subscription") {
-      return json({ error: "Tebex package details do not match the LongLast store configuration." }, 409);
+        Math.abs(apiPrice - amount) > 0.009 || apiCurrency !== currency || apiType !== "single") {
+      return json({ error: "Tebex package details do not match the LongLast one-time purchase configuration." }, 409);
     }
 
     const orderRows = await adminRequest(
@@ -203,12 +204,27 @@ Deno.serve(async (req: Request) => {
     }
     if (!order?.id) return json({ error: "Could not create a secure payment order." }, 503);
 
+    const profileRows = await adminRequest(
+      supabaseUrl, adminKey,
+      `/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=username&limit=1`,
+    );
+    const profile = Array.isArray(profileRows) ? profileRows[0] : null;
+    const tebexUsername = cleanString(
+      profile?.username || user?.user_metadata?.username,
+      64,
+    );
+    if (!tebexUsername) {
+      return json({ error: "Your LongLast player profile is not ready for Tebex checkout." }, 409);
+    }
+
     const accountBase = `https://headless.tebex.io/api/accounts/${encodeURIComponent(publicToken)}`;
     try {
       const basketResponse = await readJson(await fetch(`${accountBase}/baskets`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
+          username: tebexUsername,
+          email: cleanString(user?.email, 254),
           complete_auto_redirect: false,
           custom: {
             longlast_order_id: order.id,
