@@ -37,13 +37,13 @@ jobs:
           node-version: '24'
 
       - name: Run game unit and integration tests
-        run: node --experimental-default-type=module tests/run_tests.mjs
+        run: node tests/run_tests.mjs
 
       - name: Run Supabase security and sync audit
-        run: node --experimental-default-type=module tests/supabase_audit.test.mjs
+        run: node tests/supabase_audit.test.mjs
 
       - name: Run Tebex checkout and purchase security tests
-        run: node --experimental-default-type=module tests/tebex_purchase_security.test.mjs
+        run: node tests/tebex_purchase_security.test.mjs
 
       - name: Run headless UI smoke tests
-        run: node --experimental-default-type=module tests/ui_smoke.mjs
+        run: node tests/ui_smoke.mjs
