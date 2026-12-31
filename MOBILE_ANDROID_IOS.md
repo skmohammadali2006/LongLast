@@ -1,7 +1,7 @@
 # Running & Packaging LongLast for Android and iOS
 
 ## Option 1: Instant Offline App (PWA — Zero Store Required)
-Serve `/scratch/fateforge/` over HTTPS (e.g., GitHub Pages, Netlify, or Cloudflare Pages):
+Serve `/scratch/fateforge/` over HTTPS (e.g., Vercel or GitHub Pages):
 - **Android (Chrome):** Open URL → Menu (`⋮`) → **Add to Home screen / Install app**.
 - **iOS (Safari):** Open URL → **Share** → **Add to Home Screen**.
 - Full-screen standalone mode, offline Service Worker caching (`sw.js`), safe-area insets, and touch-optimized controls work out of the box.
