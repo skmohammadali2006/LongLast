@@ -154,6 +154,7 @@ const balanceCombatFields=[
  ["healing","Healing received"],["player_damage_output","Player damage output"],
  ["enemy_damage_output","Enemy damage output"],["ability_damage","Ability damage"]
 ];
+const balanceEvolutionInfo={"bulwark_paladin":{"name":"Sun Paladin","base":"vanguard","fields":["maxHp","armor","attack"]},"rift_berserker":{"name":"Rift Berserker","base":"vanguard","fields":["attack","attackSpeed","critChance"]},"aegis_sentinel":{"name":"Aegis Warden","base":"ironclad","fields":["maxHp","armor","resistance"]},"thorn_bastion":{"name":"Thorn Bastion","base":"ironclad","fields":["maxHp","attack","armor"]},"deadeye_ranger":{"name":"Deadeye","base":"skirmisher","fields":["attack","critChance","critDamage","range"]},"venom_stalker":{"name":"Venom Stalker","base":"skirmisher","fields":["attack","attackSpeed"]},"pyro_savant":{"name":"Pyro Savant","base":"arcanist","fields":["magicPower","critChance"]},"frost_oracle":{"name":"Frost Oracle","base":"arcanist","fields":["magicPower","resistance","maxHp"]},"alpha_fang":{"name":"Alpha Fang","base":"warg","fields":["attack","attackSpeed","lifesteal"]},"iron_howler":{"name":"Iron Howler","base":"warg","fields":["maxHp","armor","attack"]},"sun_seraph":{"name":"Sun Seraph","base":"wisp","fields":["magicPower","maxHp"]},"void_lantern":{"name":"Void Lantern","base":"wisp","fields":["magicPower","critChance"]},"bastion_titan":{"name":"Bastion Titan","base":"sentinel","fields":["maxHp","armor","attack"]},"spellbreaker":{"name":"Spellbreaker","base":"sentinel","fields":["maxHp","resistance","attack"]},"mire_apothecar":{"name":"Mire Apothecary","base":"alchemist","fields":["magicPower","maxHp"]},"ember_chemist":{"name":"Ember Chemist","base":"alchemist","fields":["magicPower","critChance"]},"dragon_rider":{"name":"Dragon Rider","base":"knight","fields":["maxHp","attack","armor"]},"sky_champion":{"name":"Sky Champion","base":"knight","fields":["attack","attackSpeed","critChance"]},"siege_master":{"name":"Siege Master","base":"bombardier","fields":["attack","maxHp","range"]},"flare_gunner":{"name":"Flare Gunner","base":"bombardier","fields":["attack","attackSpeed","critChance"]}};
 const arenaNodeTypes=["battle","elite","shop","shrine","treasure","boss"];
 const arenaEnemyIds=["swarmer","shieldbearer","archer","assassin","healer","summoner","disruptor","mimic"];
 function balanceField(path,label,value,type="text",extra=""){
@@ -179,6 +180,19 @@ function balanceGroup(title,ids,group,config){
   return '<article class="balance-card"><div class="balance-card-head"><strong>'+esc(balanceNames[id]||id)+'</strong><small>'+esc(id)+'</small></div><div class="balance-fields">'+balanceStatFields.map(([key,label])=>balanceNumber(group+'.'+id+'.'+key,label,values[key])).join("")+'</div></article>';
  }).join("");
  return '<details class="balance-group"><summary><span>'+esc(title)+'</span><small>'+ids.length+' records · 8 multipliers each</small></summary><div class="balance-card-grid">'+rows+'</div></details>';
+}
+const balanceEvolutionLabels={
+ maxHp:"HP bonus",attack:"Attack bonus",attackSpeed:"Attack speed",critChance:"Critical chance",
+ critDamage:"Critical damage",magicPower:"Magic bonus",armor:"Armour bonus",resistance:"Resistance bonus",
+ range:"Range bonus",moveSpeed:"Move speed",lifesteal:"Lifesteal",energyGain:"Energy gain",dodge:"Dodge"
+};
+function balanceEvolutionGroup(config){
+ const rows=Object.entries(balanceEvolutionInfo).map(([id,info])=>{
+  const values=config.evolutions?.[id]||{};
+  const fields=info.fields.map(key=>balanceNumber("evolutions."+id+"."+key,balanceEvolutionLabels[key]||key,values[key])).join("");
+  return '<article class="balance-card"><div class="balance-card-head"><strong>'+esc(info.name)+'</strong><small>'+esc(id)+' · '+esc(balanceNames[info.base]||info.base)+'</small></div><div class="balance-fields">'+fields+'</div></article>';
+ }).join("");
+ return '<details class="balance-group"><summary><span>Evolution variants</span><small>'+Object.keys(balanceEvolutionInfo).length+' evolutions · individual bonus scaling</small></summary><div class="balance-card-grid">'+rows+'</div></details>';
 }
 function balanceArenaGroup(config){
  const rows=balanceArenas.map(id=>{
@@ -224,6 +238,7 @@ async function gameBalance(root){
  panel("Global multipliers",'<p class="copy">1.00× keeps the current value. 0.80× reduces it by 20%. 1.20× increases it by 20%. Multiplier values are limited to 0.50× through 2.00×.</p><div class="balance-fields balance-global">'+balanceGlobalFields.map(([key,label])=>balanceNumber('global.'+key,label,global[key])).join("")+'</div>')+
  panel("Combat formulas",'<p class="copy">These apply during combat. Armour effectiveness changes damage reduction from armour and resistance. Critical damage scales hits marked as critical. Healing adjusts all healing received.</p><div class="balance-fields balance-global">'+balanceCombatFields.map(([key,label])=>balanceNumber('combat.'+key,label,combat[key])).join("")+'</div>')+
  balanceGroup("Playable units",balanceUnits,"units",config)+
+ balanceEvolutionGroup(config)+
  balanceGroup("Enemy archetypes",balanceEnemies,"enemies",config)+
  balanceGroup("Boss encounters",balanceBosses,"bosses",config)+
  balanceArenaGroup(config)+
