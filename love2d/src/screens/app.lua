@@ -405,7 +405,8 @@ apply_cloud_snapshot = function(snap)
     if type(snap.saveSlots.active) == "table" and snap.saveSlots.active.run then
       save.save_run(snap.saveSlots.active.run.saveSlot or 1, snap.saveSlots.active.run)
     end
-    -- Refresh live in-memory run state when idle in prep so Coins/Gems/Gold/Units sync LIVE!
+    -- Refresh live in-memory run state when idle in prep so Coins/Gems/Gold/Units sync LIVE,
+    -- while NEVER silently changing the player's active arena/map mid-session!
     if ctx.state and ctx.screen == "prep" and not (ctx.sv and ctx.sv.spinning) then
       local slot_num = ctx.state.saveSlot or 1
       local cand = snap.saveSlots.active
@@ -413,20 +414,38 @@ apply_cloud_snapshot = function(snap)
         cand = snap.saveSlots["slot" .. slot_num]
       end
       if type(cand) == "table" and cand.run and (tonumber(cand.savedAt) or 0) > (ctx.stateSavedAt or 0) then
-        local keep_biome = (ctx.state and ctx.state.preferredBiome and ctx.state.preferredBiome ~= "") and ctx.state.preferredBiome or nil
-        ctx.state = cand.run
-        if not ctx.state.preferredBiome or ctx.state.preferredBiome == "" then
-          ctx.state.preferredBiome = (ctx.state.arenaMap and ctx.state.arenaMap.biomeId) or keep_biome or "ancient_forest"
-        end
-        if ctx.state.arenaMap and ctx.state.arenaMap.biomeId then
-          ctx.state.preferredBiome = ctx.state.arenaMap.biomeId
-        end
-        ctx.stateSavedAt = tonumber(cand.savedAt) or os.time()
-        units_mod.sync_uid_counter(ctx.state.units)
-        if ctx.state.units and ctx.state.units[1] then
-          local found_sel = false
-          for _, u in ipairs(ctx.state.units) do if u.uid == ctx.selectedUid then found_sel = true; break end end
-          if not found_sel then ctx.selectedUid = ctx.state.units[1].uid end
+        local cur_biome = (ctx.state.arenaMap and ctx.state.arenaMap.biomeId) or ctx.state.preferredBiome
+        local cur_map = ctx.state.arenaMap
+        local cur_prog_by = ctx.state.arenaProgressByBiome
+        local cur_node_id = ctx.state.activeMapNodeId
+        local cur_map_wave = ctx.state.activeMapWave
+        local cand_biome = (cand.run.arenaMap and cand.run.arenaMap.biomeId) or cand.run.preferredBiome
+        local same_arena = (not cur_biome) or (not cand_biome) or (cur_biome == cand_biome)
+        -- Only apply full run replacement if it's the SAME arena (never auto-swap maps on a 4s poll!)
+        if same_arena then
+          ctx.state = cand.run
+          ctx.state.preferredBiome = cur_biome or cand_biome or "ancient_forest"
+          if cur_map and cur_map.cleared and next(cur_map.cleared) ~= nil then
+            if not (ctx.state.arenaMap and ctx.state.arenaMap.cleared and next(ctx.state.arenaMap.cleared) ~= nil) then
+              ctx.state.arenaMap = cur_map
+            end
+          end
+          if cur_prog_by and not ctx.state.arenaProgressByBiome then
+            ctx.state.arenaProgressByBiome = cur_prog_by
+          end
+          ctx.stateSavedAt = tonumber(cand.savedAt) or os.time()
+          units_mod.sync_uid_counter(ctx.state.units)
+          if ctx.state.units and ctx.state.units[1] then
+            local found_sel = false
+            for _, u in ipairs(ctx.state.units) do if u.uid == ctx.selectedUid then found_sel = true; break end end
+            if not found_sel then ctx.selectedUid = ctx.state.units[1].uid end
+          end
+        else
+          -- Still keep active currencies/economy untouched & preserve local arena lock!
+          ctx.state.preferredBiome = cur_biome
+          if cur_map then ctx.state.arenaMap = cur_map end
+          if cur_node_id then ctx.state.activeMapNodeId = cur_node_id end
+          if cur_map_wave then ctx.state.activeMapWave = cur_map_wave end
         end
       end
     end
@@ -2984,6 +3003,13 @@ local function draw_modal(fx, fy, fw, fh)
       love.graphics.printf((done and "*" or "") .. (rm and rm.short or bid):sub(1, 6), rx, my + 33, 70, "center")
       if can_jump and not act then
         ui_w.hitbox(ctx.ui, "wmr_" .. bid, rx, my + 30, 70, 18, function()
+          local has_prog = prog.cleared and next(prog.cleared) ~= nil
+          local cur_done = arena_maps.is_arena_cleared(prog)
+          if has_prog and not cur_done and not done then
+            notify("Clear current arena boss before switching realms!")
+            audio.play("click")
+            return
+          end
           local saved_done = prog.completedArenas
           ctx.state.arenaProgressByBiome = ctx.state.arenaProgressByBiome or {}
           ctx.state.arenaProgressByBiome[prog.biomeId] = prog
@@ -2993,8 +3019,10 @@ local function draw_modal(fx, fy, fw, fh)
           ctx.state.arenaMap = next_prog
           ctx.state.activeMapNodeId = nil
           ctx.state.activeMapWave = nil
+          ctx.stateSavedAt = os.time()
           ctx.selMapNodeId = next_prog.available[1] or next_prog.currentNodeId
           save.save_run(ctx.state.saveSlot, ctx.state)
+          sync_cloud_now()
           audio.play("click")
           notify("Entered " .. (rm and rm.name or bid) .. "!")
         end)
@@ -3084,6 +3112,7 @@ local function draw_modal(fx, fy, fw, fh)
         ctx.state.activeMapNodeId = n.id
         ctx.state.activeMapWave = wdef
         ctx.state.wave = wdef.wave
+        ctx.stateSavedAt = os.time()
         ctx.modal = nil
         local active_sq = get_active_units()
         dedupe_unit_positions(active_sq)
@@ -3153,6 +3182,7 @@ local function draw_modal(fx, fy, fw, fh)
         ctx.state.arenaMap.completedArenas = done
         ctx.state.activeMapNodeId = nil
         ctx.state.activeMapWave = nil
+        ctx.stateSavedAt = os.time()
         ctx.state.economy.gold = ctx.state.economy.gold + 40
         local new_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0)) + 25
         ctx.meta.embers = new_emb
@@ -3160,6 +3190,7 @@ local function draw_modal(fx, fy, fw, fh)
         save.save_meta(ctx.meta)
         ctx.selMapNodeId = ctx.state.arenaMap.available[1]
         save.save_run(ctx.state.saveSlot, ctx.state)
+        sync_cloud_now()
         audio.play("jackpot"); notify("Entered " .. (nrm and nrm.name or next_biome) .. "! +40g · +25 Emb")
       end })
     else

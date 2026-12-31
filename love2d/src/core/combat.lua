@@ -685,18 +685,21 @@ function M.step_combat(sim, rng, dt)
     local d = dist(u, target)
 
     local coward_retreat = (u.trait == "cowardly" and (u.hp / u.maxHp) < 0.35)
+    local is_melee = (u.range or 1) <= 1.8
+    local stop_d = is_melee and 0.55 or u.range
+    local atk_reach = u.range + (is_melee and 0.58 or 0.35)
     local do_move = sim.order ~= "hold" and sim.order ~= "retreat" and not coward_retreat
     if sim.order == "retreat" or coward_retreat then
       u.x = math.max(0, u.x - u.moveSpeed * dt * (coward_retreat and 1.3 or 0.9))
     elseif sim.order == "protect" and u.role == "melee" then
       local back_x = math.max(0, u.homeX)
-      if d > u.range and u.x < back_x + 1.0 then
+      if d > stop_d and (u.x < back_x + 2.2 or target.x <= 3.8) then
         local dx = target.x - u.x
         local dy = target.y - u.y
-        u.x = math.min(4.2, u.x + (dx / math.max(0.01, d)) * u.moveSpeed * dt * 0.7)
-        u.y = math.max(0, math.min(2, u.y + (dy / math.max(0.01, d)) * u.moveSpeed * dt * 0.5))
+        u.x = math.min(4.2, math.max(0, u.x + (dx / math.max(0.01, d)) * u.moveSpeed * dt * 0.85))
+        u.y = math.max(0, math.min(2, u.y + (dy / math.max(0.01, d)) * u.moveSpeed * dt * 0.7))
       end
-    elseif d > ((u.range <= 1.8) and 0.68 or u.range) and do_move then
+    elseif d > stop_d and do_move then
       local dx = target.x - u.x
       local dy = target.y - u.y
       u.x = math.min(4.2, math.max(0, u.x + (dx / math.max(0.01, d)) * u.moveSpeed * dt))
@@ -705,7 +708,7 @@ function M.step_combat(sim, rng, dt)
 
     local spd_mult = (u.statuses.chillTimer > 0 and 0.72 or 1.0) * (coward_retreat and 1.45 or 1.0)
     u.cd = u.cd - dt * spd_mult
-    if u.cd <= 0 and d <= u.range + 0.25 then
+    if u.cd <= 0 and d <= atk_reach then
       u.cd = 1.0 / math.max(0.35, u.attackSpeed)
       u.energy = u.energy + 22 * (1 + (u.energyGain or 0))
       if u.energy >= u.energyMax then
@@ -795,29 +798,44 @@ function M.step_combat(sim, rng, dt)
 
     local target = pick_target(e, cur_allies, sim)
     local d = dist(e, target)
+    local e_is_melee = (e.range or 1) <= 1.8
     local move_spd = e.moveSpeed * (e.statuses.chillTimer > 0 and 0.72 or 1.0)
-    local e_stop_dist = (e.range <= 1.8) and 0.68 or e.range
+    local e_stop_dist = e_is_melee and 0.55 or e.range
+    local e_atk_reach = e.range + (e_is_melee and 0.58 or 0.35)
     if d > e_stop_dist then
       local dx = target.x - e.x
       local dy = target.y - e.y
       e.x = math.max(0, math.min(4.6, e.x + (dx / math.max(0.01, d)) * move_spd * dt))
-      e.y = math.max(0, math.min(2, e.y + (dy / math.max(0.01, d)) * move_spd * dt * 0.7))
+      e.y = math.max(0, math.min(2, e.y + (dy / math.max(0.01, d)) * move_spd * dt * 0.75))
     end
 
     local spd_mult = e.statuses.chillTimer > 0 and 0.75 or 1.0
     e.cd = e.cd - dt * spd_mult
     if e.cd <= 0 then
+      local healed = false
       if e.archetype == "healer" then
-        e.cd = 1.8
-        local low = enemies[1]
-        for _, o in ipairs(enemies) do if o.alive and (o.hp / o.maxHp) < (low.hp / low.maxHp) then low = o end end
-        if low then apply_heal(sim, nil, low, e.magicPower * 1.4) end
-      elseif e.archetype == "summoner" and e.summonCount < 2 and #sim.enemies < 8 then
-        e.cd = 4.6
+        local low = nil
+        local low_pct = 0.95
+        for _, o in ipairs(enemies) do
+          if o.alive and (o.hp / math.max(1, o.maxHp)) < low_pct then
+            low_pct = o.hp / math.max(1, o.maxHp)
+            low = o
+          end
+        end
+        if low then
+          e.cd = 1.8
+          apply_heal(sim, nil, low, e.magicPower * 1.4)
+          healed = true
+        end
+      end
+      if not healed then
+      if e.archetype == "summoner" and e.summonCount < 2 and #sim.enemies < 8 then
+        e.cd = 2.2
         e.summonCount = e.summonCount + 1
         sim.spawnEnemyFn("swarmer", math.min(2, math.max(0, math.floor(e.y + 0.5))), math.max(1.5, e.x - 0.5), false, 0.8)
         emit(sim, { type = "text", x = e.x, y = e.y, text = "SUMMON!" })
-      elseif d <= e.range + 0.25 then
+      end
+      if d <= e_atk_reach and (not healed) then
         e.cd = 1.0 / math.max(0.35, e.attackSpeed)
         local dmg_mult = sim.order == "aggressive" and 1.15 or 1.0
         if e.range > 1.8 then
@@ -848,11 +866,12 @@ function M.step_combat(sim, rng, dt)
           target.statuses.chillTimer = 2.0
         end
       end
+      end
     end
     end
   end
 
-  -- Pairwise anti-overlap separation so allies & villains stay clearly readable during melee!
+  -- Gentle anti-overlap separation so units stay clearly readable WITHOUT pushing melee fighters out of range!
   local function separate_group(list, min_dx, min_dy, xmin, xmax)
     local n = #list
     for i = 1, n do
@@ -863,28 +882,27 @@ function M.step_combat(sim, rng, dt)
           if b.alive then
             local dx = b.x - a.x
             local dy = b.y - a.y
-            local req_x = min_dx + ((a.isBoss or b.isBoss) and 0.22 or 0)
-            local req_y = min_dy + ((a.isBoss or b.isBoss) and 0.14 or 0)
+            local req_x = min_dx + ((a.isBoss or b.isBoss) and 0.10 or 0)
+            local req_y = min_dy + ((a.isBoss or b.isBoss) and 0.08 or 0)
             if math.abs(dx) < req_x and math.abs(dy) < req_y then
-              local px = (req_x - math.abs(dx)) * 0.28
-              local py = (req_y - math.abs(dy)) * 0.34
+              local px = (req_x - math.abs(dx)) * 0.16
+              local py = (req_y - math.abs(dy)) * 0.24
               local sx = (dx >= 0) and 1 or -1
               local sy = (dy >= 0) and 1 or -1
               if math.abs(dx) < 0.01 then sx = ((i % 2 == 0) and 1 or -1) end
               if math.abs(dy) < 0.01 then sy = ((j % 2 == 0) and 1 or -1) end
-              -- Prefer separating along Y (rows) first so units fan out nicely across the ground plane
-              a.x = math.max(xmin, math.min(xmax, a.x - sx * px * 0.55))
-              b.x = math.max(xmin, math.min(xmax, b.x + sx * px * 0.55))
-              a.y = math.max(0.05, math.min(1.95, a.y - sy * py))
-              b.y = math.max(0.05, math.min(1.95, b.y + sy * py))
+              a.x = math.max(xmin, math.min(xmax, a.x - sx * px * 0.50))
+              b.x = math.max(xmin, math.min(xmax, b.x + sx * px * 0.50))
+              a.y = math.max(0.0, math.min(2.0, a.y - sy * py))
+              b.y = math.max(0.0, math.min(2.0, b.y + sy * py))
             end
           end
         end
       end
     end
   end
-  separate_group(sim.allies, 0.52, 0.46, 0.05, 4.15)
-  separate_group(sim.enemies, 0.58, 0.48, 0.45, 4.65)
+  separate_group(sim.allies, 0.46, 0.42, 0.05, 4.15)
+  separate_group(sim.enemies, 0.48, 0.42, 0.45, 4.65)
 
   -- Real-time live power recalculation every tick (living allies vs living enemies)
   sim.allyPower = M.compute_army_power(sim.allies)
