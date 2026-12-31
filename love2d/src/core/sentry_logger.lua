@@ -36,10 +36,14 @@ function M.parse_dsn(dsn)
   }
 end
 
+local eid_seeded = false
 local function make_event_id()
   local chars = "0123456789abcdef"
   local out = {}
-  math.randomseed((os.time() or 0) + math.floor((os.clock() or 0) * 100000))
+  if not eid_seeded then
+    eid_seeded = true
+    math.randomseed((os.time() or 0) + math.floor((os.clock() or 0) * 100000))
+  end
   for i = 1, 32 do
     local idx = math.random(1, 16)
     out[i] = chars:sub(idx, idx)

@@ -64,8 +64,15 @@ function love.load()
     local ok_ic, idata = pcall(love.image.newImageData, "assets/window_icon.png")
     if ok_ic and idata then pcall(love.window.setIcon, idata) end
   end
-  if love.window and love.window.setFullscreen then
-    pcall(love.window.setFullscreen, true, "desktop")
+  if love.window and love.window.getFullscreen and love.window.setFullscreen then
+    local already_fs = false
+    pcall(function() already_fs = love.window.getFullscreen() end)
+    if not already_fs then
+      local os_name = (love.system and love.system.getOS and love.system.getOS()) or ""
+      if os_name == "Android" or os_name == "iOS" then
+        pcall(love.window.setFullscreen, true, "desktop")
+      end
+    end
   end
   recalc_viewport()
   sentry.init()
@@ -74,6 +81,7 @@ end
 
 local orig_errorhandler = love.errorhandler
 function love.errorhandler(msg)
+  if love.graphics and love.graphics.setScissor then pcall(love.graphics.setScissor) end
   local tb = (debug and debug.traceback) and debug.traceback("", 2) or ""
   pcall(sentry.capture_error, tostring(msg or "Crash"), { traceback = tb:sub(1, 1200) })
   if orig_errorhandler then return orig_errorhandler(msg) end
@@ -98,6 +106,8 @@ function love.draw()
   love.graphics.scale(scale, scale)
   app.draw(mx, my, full_x, full_y, full_w, full_h)
   love.graphics.pop()
+  if love.graphics.setScissor then love.graphics.setScissor() end
+  if love.graphics.setLineWidth then love.graphics.setLineWidth(1) end
 end
 
 function love.mousepressed(x, y, button, istouch)

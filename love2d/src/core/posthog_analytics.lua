@@ -35,9 +35,13 @@ function M.is_configured(k, h)
   return key:sub(1, 4) == "phc_" and #key >= 20 and host:sub(1, 8) == "https://"
 end
 
+local id_seeded = false
 local function make_id()
-  math.randomseed((os.time() or 0) + math.floor((os.clock() or 0) * 100000))
-  return string.format("ll_%x_%x", os.time() or 0, math.random(0, 2147483647))
+  if not id_seeded then
+    id_seeded = true
+    math.randomseed((os.time() or 0) + math.floor((os.clock() or 0) * 100000))
+  end
+  return string.format("ll_%x_%x", os.time() or 0, math.random(0, 65535) * 65536 + math.random(0, 65535))
 end
 
 function M.get_distinct_id()

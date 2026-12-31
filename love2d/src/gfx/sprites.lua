@@ -337,6 +337,7 @@ local function build_image(mask, base_color, opts)
     d = { 0.22, 0.18, 0.24, 1 },
     s = { 0.34, 0.30, 0.36, 1 },
     f = { 0.91, 0.75, 0.59, 1 },
+    y = { 1.00, 0.90, 0.25, 1 },
   }
 
   local function is_solid(cx, cy)

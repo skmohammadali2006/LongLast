@@ -941,6 +941,7 @@ end
     love.graphics.printf(em.label, -bw / 2 + 22, -6, bw - 24, "center")
     love.graphics.pop()
   end
+  if love.graphics.setLineWidth then love.graphics.setLineWidth(1) end
 end
 
 return M

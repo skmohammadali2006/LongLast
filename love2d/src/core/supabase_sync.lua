@@ -502,7 +502,7 @@ local function new_request_uuid()
   local b = string.format("%04x", math.random(0, 65535))
   local c = string.format("4%03x", math.random(0, 4095))
   local d = string.format("%x%03x", math.random(8, 11), math.random(0, 4095))
-  local e = string.format("%012x", math.random(0, 0x7fffffff) * 2048 + math.random(0, 2047))
+  local e = string.format("%04x%04x%04x", math.random(0, 65535), math.random(0, 65535), math.random(0, 65535))
   return a .. "-" .. b .. "-" .. c .. "-" .. d .. "-" .. e
 end
 

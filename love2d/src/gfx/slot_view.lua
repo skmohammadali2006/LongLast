@@ -120,7 +120,7 @@ function M.draw(sv, ui, slot, x, y, w, h, cost_label, wild_mode, callbacks, mode
   love.graphics.rectangle("fill", win_x - 3, win_y - 3, win_w + 6, win_h + 6)
 
   local matched_set = {}
-  if not sv.spinning then
+  if not sv.spinning and slot.lastEvaluation then
     for _, idx in ipairs(slot.lastEvaluation.matchedCells or {}) do matched_set[idx] = true end
   end
 
@@ -224,6 +224,7 @@ function M.draw(sv, ui, slot, x, y, w, h, cost_label, wild_mode, callbacks, mode
   ui.hits[#ui.hits + 1] = { id = "lever", x = lx - 8, y = body_y, w = 36, h = body_h, fn = callbacks.onSpin }
 
   -- Sparks
+  if love.graphics.setLineWidth then love.graphics.setLineWidth(1) end
   for _, sp in ipairs(sv.sparks) do
     love.graphics.setColor(1, 0.92, 0.48, math.min(1, sp.life * 2))
     love.graphics.rectangle("fill", sp.x, sp.y, 4, 4)

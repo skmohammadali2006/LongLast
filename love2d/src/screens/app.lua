@@ -470,9 +470,15 @@ local function load_saved_slot(slot)
   local loaded = save.load_run(slot)
   if not loaded then notify("Slot " .. slot .. " is empty."); return end
   ctx.state = loaded.run
+  if not ctx.state.arenaMap then
+    ctx.state.arenaMap = arena_maps.create_progress(ctx.state.preferredBiome or "ancient_forest")
+  end
+  if ctx.state.economy and ctx.state.economy.bandages == nil then
+    ctx.state.economy.bandages = 0
+  end
   units_mod.sync_uid_counter(ctx.state.units)
   ctx.selectedUid = ctx.state.units[1] and ctx.state.units[1].uid or nil
-  ctx.modal = nil; ctx.paused = false; ctx.combatSim = nil
+  ctx.modal = nil; ctx.paused = false; ctx.combatSim = nil; ctx.emoteOpen = false
   ctx.screen = "prep"
   audio.set_track("prep")
   audio.stop_music()
@@ -496,10 +502,12 @@ local function do_spin()
     local res = run_mgr.spin(ctx.state, ctx.meta)
     if res.ok then
       if #res.evaluation.wins > 0 then
-        slot_view.trigger_sparks(ctx.sv, res.evaluation.matchedCells, 10, 48, 250, 224)
+        local sr = ctx.slotRect or { x = 10, y = 48, w = 250, h = 224 }
+        slot_view.trigger_sparks(ctx.sv, res.evaluation.matchedCells, sr.x, sr.y, sr.w, sr.h)
         audio.play(res.evaluation.wins[1].kind == "jackpot" and "jackpot" or "match")
         if res.spawned and #res.spawned > 0 then
-          battle_view.trigger_beam(ctx.bv, 480, res.spawned[1].advanced and P.sky or P.gold)
+          local ar = ctx.arenaRect or { x = 280, y = 54, w = 606, h = 278 }
+          battle_view.trigger_beam(ctx.bv, ar.x + ar.w * 0.5, res.spawned[1].advanced and P.sky or P.gold)
         end
       end
       if res.fortuneTriggered then notify("Fortune Spin: Wild Guaranteed!") end
@@ -592,7 +600,8 @@ local function tag_in_reserve(in_unit, mode)
   if not ok then notify(res); return end
   ctx.selectedUid = in_unit.uid
   audio.play("evolve")
-  local px, py = battle_view.cell_center(280, 54, 606, 278, res.x, res.y)
+  local ar = ctx.arenaRect or { x = 280, y = 54, w = 606, h = 278 }
+  local px, py = battle_view.cell_center(ar.x, ar.y, ar.w, ar.h, res.x, res.y)
   battle_view.burst(ctx.bv, px, py, P.jade, 12)
   notify(in_unit.name .. " tagged in!")
 end
@@ -673,7 +682,7 @@ local function drain_events()
         ctx.bv.shake = 4
         battle_view.add_fire_blast(ctx.bv, px, hy, 22)
         battle_view.add_lightning(ctx.bv, px, hy - 14, px, hy + 8, P.violet)
-        battle_view.add_laser(ctx.bv, 310, hy, px, hy, P.crimson)
+        battle_view.add_laser(ctx.bv, bx + 30, hy, px, hy, P.crimson)
         audio.play("crit")
       elseif ev.blocked or ev.shielded then
         audio.play("shield")
@@ -1008,7 +1017,18 @@ local function draw_modal(fx, fy, fw, fh)
     end
 
   elseif m.type == "shop" then
-    local sh = ctx.state.shopState
+    local sh = ctx.state and ctx.state.shopState
+    if not sh or not sh.offers then
+      if ctx.state then
+        local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
+        sh = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"), { extraSlot = has(ctx.meta.unlocks, "shop_slot"), discountMult = has(ctx.meta.unlocks, "shop_discount") and 0.85 or 1.0 })
+        ctx.state.rngSnap = rsvc:snapshot()
+        ctx.state.shopState = sh
+      else
+        ctx.modal = nil
+        return
+      end
+    end
     -- Warm Blacksmith / Forgekeeper tavern counter strip
     ui_w.rect_bevel(mx + 24, my + 8, mw - 48, 36, { 0.25, 0.17, 0.14, 1 }, { 0.45, 0.30, 0.22, 1 }, P.plumDark, P.plumDark)
     love.graphics.setColor(0.96, 0.72, 0.30); love.graphics.rectangle("fill", mx + 38, my + 16, 18, 20)
@@ -1121,7 +1141,8 @@ local function draw_modal(fx, fy, fw, fh)
         ctx.meta.totalEvolutions = (ctx.meta.totalEvolutions or 0) + 1
         save.save_meta(ctx.meta)
         audio.play("evolve"); ctx.modal = nil
-        battle_view.trigger_beam(ctx.bv, 480, P.gold)
+        local ar = ctx.arenaRect or { x = 280, y = 54, w = 606, h = 278 }
+        battle_view.trigger_beam(ctx.bv, ar.x + ar.w * 0.5, P.gold)
         notify("Evolved into " .. ev.name .. "!")
       end })
     end
@@ -1372,7 +1393,9 @@ local function draw_modal(fx, fy, fw, fh)
     else
       local max_d = 1
       for _, r in ipairs(ctx.state.lastReport or {}) do if r.damage > max_d then max_d = r.damage end end
-      for i, r in ipairs(ctx.state.lastReport or {}) do
+      local rep_list = ctx.state.lastReport or {}
+      for i = 1, math.min(8, #rep_list) do
+        local r = rep_list[i]
         local ry = my + 74 + (i - 1) * 32
         love.graphics.setColor(P.ink); love.graphics.print(r.name, mx + 34, ry + 4)
         love.graphics.setColor(P.parchShade); love.graphics.rectangle("fill", mx + 180, ry + 4, 340, 16)
@@ -2699,7 +2722,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
     local typing = (ctx.textFocus ~= nil)
     local has_msg = (ctx.cloudMsg ~= nil and #tostring(ctx.cloudMsg) > 0)
     -- When typing on mobile, compact & lift card into top safe zone so OS keyboard NEVER covers fields or buttons!
-    local msg_h = has_msg and (typing and 22 or 34) or 0
+    local msg_h = has_msg and (typing and 30 or 40) or 0
     local cw = typing and 468 or 432
     local row_h = typing and 26 or 28
     local row_gap = typing and 30 or 36
@@ -2811,6 +2834,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
     love.graphics.rectangle("fill", fx, fy, fw, fh)
 
     if ctx.screen == "results" then
+      if not ctx.state then ctx.screen = "menu"; return end
       ui_w.parch_panel(VW / 2 - 220, 76, 440, 380, true)
       love.graphics.setColor(ctx.state.result == "victory" and P.gold or P.crimson)
       love.graphics.printf(ctx.state.result == "victory" and "VICTORY" or "DEFEAT", 0, 96, VW, "center")
@@ -2902,6 +2926,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   local slot_w = left_w - 8
 
   -- LEFT: Expanded Slot Cabinet
+  ctx.slotRect = { x = left_x, y = 48, w = slot_w + 8, h = 224 }
   slot_view.draw(ctx.sv, ctx.ui, st.slot, left_x, 48, slot_w + 8, 224, tostring(spin_cost), ctx.wildMode, {
     onSpin = do_spin,
     onCell = handle_cell_click,
@@ -2946,7 +2971,8 @@ function M.draw(mx, my, fx, fy, fw, fh)
       local res = run_mgr.reroll_column(st, ctx.meta, c)
       if res.ok then
         audio.play("spin")
-        slot_view.trigger_sparks(ctx.sv, { c, c + 3, c + 6 }, 10, 48, 250, 224)
+        local sr = ctx.slotRect or { x = left_x, y = 48, w = slot_w + 8, h = 224 }
+        slot_view.trigger_sparks(ctx.sv, { c, c + 3, c + 6 }, sr.x, sr.y, sr.w, sr.h)
         apply_eval_fx(res, "Col " .. c .. " Reroll")
       else notify(res.reason) end
     end })
@@ -3042,18 +3068,33 @@ function M.draw(mx, my, fx, fy, fw, fh)
       end
     end
   end
-  -- Top wave timeline & biome crest ribbon + Boss progress pips!
+  -- Top wave timeline & biome crest ribbon + Boss progress pips (responsive to bw!)
   local bname = content.BIOMES[wdef.biome] and content.BIOMES[wdef.biome].name or wdef.biome
-  ui_w.rect_bevel(bx + 16, by + 12, 152, 24, { 0.06, 0.09, 0.16, 0.94 }, P.gold, P.plumDark, P.gold)
-  love.graphics.setColor(P.goldLight); love.graphics.printf(bname:sub(1, 18), bx + 18, by + 17, 148, "center")
-  ui_w.rect_bevel(bx + 174, by + 12, 182, 24, wdef.isBoss and { 0.36, 0.08, 0.12, 0.96 } or { 0.08, 0.12, 0.22, 0.94 }, wdef.isBoss and P.crimson or P.gold, P.plumDark, P.gold)
+  local play_res = (ctx.screen == "prep") and 56 or 12
+  local avail_w = math.max(180, bw - 16 - play_res)
+  local show_pips = avail_w >= 480
+  local pips_w = show_pips and 36 or 0
+  local gap_r = 6
+  local pills_w = avail_w - pips_w - gap_r * (show_pips and 3 or 2)
+  local bio_w = math.floor(pills_w * 0.29)
+  local wav_w = math.floor(pills_w * 0.37)
+  local pwr_w = math.max(96, pills_w - bio_w - wav_w)
+  local rx_cur = bx + 12
+  ui_w.rect_bevel(rx_cur, by + 12, bio_w, 24, { 0.06, 0.09, 0.16, 0.94 }, P.gold, P.plumDark, P.gold)
+  love.graphics.setColor(P.goldLight); love.graphics.printf(bname:sub(1, math.max(8, math.floor(bio_w / 7.5))), rx_cur + 2, by + 17, bio_w - 4, "center")
+  rx_cur = rx_cur + bio_w + gap_r
+  ui_w.rect_bevel(rx_cur, by + 12, wav_w, 24, wdef.isBoss and { 0.36, 0.08, 0.12, 0.96 } or { 0.08, 0.12, 0.22, 0.94 }, wdef.isBoss and P.crimson or P.gold, P.plumDark, P.gold)
   love.graphics.setColor(wdef.isBoss and { 1, 0.72, 0.68 } or P.goldLight)
-  love.graphics.printf("W" .. tostring(st.wave) .. " · " .. wdef.name:sub(1, 16), bx + 176, by + 17, 178, "center")
-  for wi = 1, 3 do
-    local pwx = bx + 362 + (wi - 1) * 10
-    local lit = ((st.wave - 1) % 3) + 1 >= wi
-    love.graphics.setColor(wi == 3 and P.crimson or (lit and P.gold or { 0.3, 0.34, 0.44 }))
-    love.graphics.circle("fill", pwx + 4, by + 24, wi == 3 and 4 or 3)
+  love.graphics.printf("W" .. tostring(st.wave) .. " · " .. wdef.name:sub(1, math.max(6, math.floor((wav_w - 34) / 7.2))), rx_cur + 2, by + 17, wav_w - 4, "center")
+  rx_cur = rx_cur + wav_w + gap_r
+  if show_pips then
+    for wi = 1, 3 do
+      local pwx = rx_cur + (wi - 1) * 10
+      local lit = ((st.wave - 1) % 3) + 1 >= wi
+      love.graphics.setColor(wi == 3 and P.crimson or (lit and P.gold or { 0.3, 0.34, 0.44 }))
+      love.graphics.circle("fill", pwx + 4, by + 24, wi == 3 and 4 or 3)
+    end
+    rx_cur = rx_cur + pips_w + gap_r
   end
   do
     local apwr, epwr = 0, 0
@@ -3068,9 +3109,9 @@ function M.draw(mx, my, fx, fy, fw, fh)
       local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
       epwr = math.max(raw_e, tgt_e)
     end
-    ui_w.rect_bevel(bx + 402, by + 12, 156, 24, { 0.06, 0.09, 0.16, 0.94 }, epwr > apwr and P.crimson or P.gold, P.plumDark, P.plumDark)
+    ui_w.rect_bevel(rx_cur, by + 12, pwr_w, 24, { 0.06, 0.09, 0.16, 0.94 }, epwr > apwr and P.crimson or P.gold, P.plumDark, P.plumDark)
     love.graphics.setColor(epwr > apwr and P.crimson or P.goldLight)
-    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), bx + 404, by + 17, 152, "center")
+    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), rx_cur + 2, by + 17, pwr_w - 4, "center")
   end
   if ctx.screen == "prep" then
     -- Crisp vector play triangle (default bitmap font lacked Unicode ▶ glyph!)
@@ -3079,12 +3120,14 @@ function M.draw(mx, my, fx, fy, fw, fh)
     love.graphics.polygon("fill", bx + bw - 41, by + 20, bx + bw - 41, by + 36, bx + bw - 26, by + 28)
   end
 
-  -- Cancel Banner inside Arena
+  -- Cancel Banner inside Arena (clamped cleanly inside bw!)
   if ctx.absorbMode or ctx.wildMode or ctx.nudgeMode or ctx.rotateMode then
     local txt = ctx.absorbMode and "Tap another unit to absorb" or ctx.wildMode and "Tap a reel cell -> Wild" or ctx.nudgeMode and "Tap column to Nudge" or "Tap cell to rotate 2x2"
-    ui_w.parch_panel(bx + 150, by + bh - 44, 320, 30, false)
-    love.graphics.setColor(P.ink); love.graphics.print(txt, bx + 162, by + bh - 36)
-    ui_w.button(ctx.ui, "cn_mode", bx + 402, by + bh - 41, 60, 24, "Cancel", { style = "crimson", onClick = function() ctx.absorbMode = false; ctx.wildMode = false; ctx.nudgeMode = false; ctx.rotateMode = false end })
+    local cb_w = math.min(320, bw - 24)
+    local cb_x = bx + math.floor((bw - cb_w) / 2)
+    ui_w.parch_panel(cb_x, by + bh - 44, cb_w, 30, false)
+    love.graphics.setColor(P.ink); love.graphics.printf(txt, cb_x + 10, by + bh - 36, cb_w - 78, "left")
+    ui_w.button(ctx.ui, "cn_mode", cb_x + cb_w - 66, by + bh - 41, 60, 24, "Cancel", { style = "crimson", onClick = function() ctx.absorbMode = false; ctx.wildMode = false; ctx.nudgeMode = false; ctx.rotateMode = false end })
   end
 
   -- Right Bookmark Tabs
@@ -3192,8 +3235,10 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
   if ctx.emoteOpen then
     local acc = ctx.account or accounts.get_active()
-    local tx0, ty0, tw0, th0 = 310, 288, 480, 108
-    ui_w.hitbox(ctx.ui, "em_bg", 0, 0, VW, VH, function() ctx.emoteOpen = false; audio.play("click") end)
+    local tw0, th0 = math.min(480, fw - 20), 108
+    local tx0 = math.max(fx + 8, math.min(fx + fw - tw0 - 8, bx + math.floor((bw - tw0) / 2)))
+    local ty0 = math.max(fy + 8, math.min(fy + fh - th0 - 8, 288))
+    ui_w.hitbox(ctx.ui, "em_bg", fx, fy, fw, fh, function() ctx.emoteOpen = false; audio.play("click") end)
     ui_w.hitbox(ctx.ui, "em_panel", tx0, ty0, tw0, th0, function() end)
     ui_w.rect_bevel(tx0, ty0, tw0, th0, { 0.06, 0.09, 0.16, 0.98 }, P.gold, P.plumDark, P.gold)
     love.graphics.setColor(P.goldLight)
@@ -3274,10 +3319,12 @@ function M.draw(mx, my, fx, fy, fw, fh)
   draw_modal(fx, fy, fw, fh)
   draw_floating_kb(fx, fy, fw, fh)
 
-  -- Toast notification docked cleanly at bottom-center of arena (NEVER covers top HUD!)
+  -- Toast notification docked cleanly at bottom-center of arena (clamped within bw!)
   if ctx.toast then
-    ui_w.parch_panel(bx + bw / 2 - 180, by + bh - 38, 360, 26, false)
-    love.graphics.setColor(P.ink); love.graphics.printf(ctx.toast, bx + bw / 2 - 174, by + bh - 32, 348, "center")
+    local tw_t = math.min(360, bw - 20)
+    local tx_t = bx + math.floor((bw - tw_t) / 2)
+    ui_w.parch_panel(tx_t, by + bh - 38, tw_t, 26, false)
+    love.graphics.setColor(P.ink); love.graphics.printf(ctx.toast, tx_t + 6, by + bh - 32, tw_t - 12, "center")
   end
 end
 
@@ -3360,18 +3407,33 @@ function M.keypressed(key)
     return
   end
   if key == "escape" then
-    if ctx.modal then ctx.modal = nil; ctx.paused = false
+    if ctx.emoteOpen then ctx.emoteOpen = false; audio.play("click")
+    elseif ctx.modal then ctx.modal = nil; ctx.paused = false
     else ctx.absorbMode, ctx.wildMode, ctx.nudgeMode, ctx.rotateMode = false, false, false, false end
+  elseif ctx.modal then
+    -- Block gameplay hotkeys while a modal is open!
+    if (key == "p" or key == "c" or key == "s") and ctx.modal.type == (key == "p" and "pause" or (key == "c" and "codex" or "shop")) then
+      ctx.modal = nil; ctx.paused = false
+    end
   elseif ctx.screen == "prep" then
     if key == "space" then do_spin()
     elseif key == "return" then start_combat()
-    elseif key == "1" or key == "2" or key == "3" then run_mgr.reroll_column(ctx.state, ctx.meta, tonumber(key))
+    elseif (key == "1" or key == "2" or key == "3") and not ctx.sv.spinning then
+      local col = tonumber(key)
+      ctx.nudgeMode = false; ctx.rotateMode = false; ctx.wildMode = false; ctx.absorbMode = false
+      local res = run_mgr.reroll_column(ctx.state, ctx.meta, col)
+      if res.ok then
+        audio.play("spin")
+        local sr = ctx.slotRect or { x = 10, y = 48, w = 250, h = 224 }
+        slot_view.trigger_sparks(ctx.sv, { col, col + 3, col + 6 }, sr.x, sr.y, sr.w, sr.h)
+        apply_eval_fx(res, "Col " .. col .. " Reroll")
+      else notify(res.reason) end
     elseif key == "p" then ctx.paused = true; ctx.modal = { type = "pause" }
     elseif key == "c" then ctx.modal = { type = "codex" }
     elseif key == "s" then
       if not ctx.state.shopState then
         local rsvc = rng_mod.RngService.restore(ctx.state.rngSnap)
-        ctx.state.shopState = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"))
+        ctx.state.shopState = rewards.generate_shop_offers(ctx.state, rsvc:stream("rewards"), { extraSlot = has(ctx.meta.unlocks, "shop_slot"), discountMult = has(ctx.meta.unlocks, "shop_discount") and 0.85 or 1.0 })
         ctx.state.rngSnap = rsvc:snapshot()
       end
       ctx.modal = { type = "shop" }
@@ -3384,7 +3446,7 @@ end
 
 function M.wheelmoved(y)
   if ctx.modal and ctx.modal.type == "codex" and ctx.codexTab == "synergies" then
-    local max_page = math.max(1, math.ceil(#meta_data.SYNERGIES / 10))
+    local max_page = math.max(1, math.ceil(#meta_data.SYNERGIES / 6))
     if y < 0 and (ctx.synPage or 1) < max_page then ctx.synPage = (ctx.synPage or 1) + 1
     elseif y > 0 and (ctx.synPage or 1) > 1 then ctx.synPage = (ctx.synPage or 1) - 1 end
   end

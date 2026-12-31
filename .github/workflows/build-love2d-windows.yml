@@ -208,11 +208,24 @@ jobs:
           if (-not (Test-Path "dist\LongLast\LongLast.exe")) { throw "LongLast.exe missing" }
           if (-not (Test-Path "dist\LongLast\https.dll")) { throw "https.dll missing" }
 
-          # Real Windows LÖVE 11.5 LuaJIT runtime verification of https.dll loading from a separate CWD
+          # Verify game.love contains critical PC entry points & assets
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("game.love") as zf:
+              names = set(zf.namelist())
+              for req in ("conf.lua", "main.lua", "assets/window_icon.png", "src/core/https_loader.lua", "src/screens/app.lua"):
+                  assert req in names, f"Missing {req} in game.love"
+          print(f"game.love verified ({len(names)} entries)")
+          PY
+
+          # Real Windows LÖVE 11.5 LuaJIT runtime verification:
+          #   1) https.dll loads from an unrelated CWD & completes live TLS request
+          #   2) All Lua unit tests & full app/UI/modal/resize smoke test pass on Windows LuaJIT
           $smokeDir = Join-Path $env:TEMP "ll_win_smoke"
           Remove-Item -Recurse -Force $smokeDir -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
           $distAbs = (Resolve-Path "dist\LongLast").Path
+          $repoLoveAbs = (Resolve-Path "love2d").Path
           @'
           function love.conf(t)
             t.console = true
@@ -225,7 +238,10 @@ jobs:
           '@ | Set-Content -Path "$smokeDir\conf.lua" -Encoding ASCII
           @"
           local dist = [[$distAbs]]
+          local loveDir = [[$repoLoveAbs]]
           package.cpath = dist .. "\\?.dll;" .. package.cpath
+          package.path = loveDir .. "\\?.lua;" .. loveDir .. "\\?\\init.lua;" .. package.path
+
           local ok, mod = pcall(require, "https")
           if not ok or type(mod) ~= "table" or type(mod.request) ~= "function" then
             io.stderr:write("FAIL: require('https') failed: " .. tostring(mod) .. "\n")
@@ -233,10 +249,29 @@ jobs:
           end
           local code, body = mod.request("https://example.com")
           print("SMOKE_OK: https.dll loaded cleanly! request code=" .. tostring(code) .. " bytes=" .. tostring(type(body)=="string" and #body or 0))
+          if tonumber(code) ~= 200 then
+            io.stderr:write("FAIL: live TLS request returned " .. tostring(code) .. "\n")
+            os.exit(1)
+          end
+
+          -- Run full unit test suite inside real Windows LÖVE 11.5 LuaJIT
+          local ok_u, err_u = pcall(dofile, loveDir .. "\\tests\\run_tests.lua")
+          if not ok_u then
+            io.stderr:write("FAIL: run_tests.lua failed on Windows LuaJIT: " .. tostring(err_u) .. "\n")
+            os.exit(1)
+          end
+
+          -- Run full app/UI/modal/emote/resize smoke test inside real Windows LÖVE 11.5 LuaJIT
+          local ok_s, err_s = pcall(dofile, loveDir .. "\\tests\\love_smoke.lua")
+          if not ok_s then
+            io.stderr:write("FAIL: love_smoke.lua failed on Windows LuaJIT: " .. tostring(err_s) .. "\n")
+            os.exit(1)
+          end
+          print("SMOKE_OK: Windows LÖVE 11.5 full test & smoke suite PASSED!")
           os.exit(0)
           "@ | Set-Content -Path "$smokeDir\main.lua" -Encoding UTF8
           & "love-bin\lovec.exe" "$smokeDir"
-          if ($LASTEXITCODE -ne 0) { throw "Windows LÖVE 11.5 https.dll smoke test failed!" }
+          if ($LASTEXITCODE -ne 0) { throw "Windows LÖVE 11.5 full smoke test failed!" }
 
           # Compress final release zip
           $zipPath = "dist\LongLast-$env:VERSION-Windows-x64.zip"

@@ -209,4 +209,23 @@ for _, pt in ipairs({ {82, 27}, {890, 27}, {310, 375}, {420, 375}, {645, 375}, {
   app.keypressed("escape")
 end
 
-print("✓ LÖVE2D 11.5 Full Parity Smoke Test PASSED — HD Assets, CoverFx, 12-Node Tree, 4x10 Maps, Store, Hero Forge, Accounts, Touch, Emotes, Fire & Reports ZERO errors!")
+-- Exercise PC widescreen (21:9), narrow 4:3, ash_colossus yellow eyes, modal hotkey blocking & wheel scroll!
+local app_pc = require("src.screens.app")
+app_pc.init()
+app_pc.keypressed("space") -- menu
+app_pc.draw(480, 270, -160, 0, 1280, 540) -- 21:9 ultrawide menu
+app_pc.mousepressed(480, 319, 1) -- run_select
+app_pc.draw(716, 432, -160, 0, 1280, 540)
+app_pc.mousepressed(716, 432, 1) -- start run
+app_pc.draw(480, 270, 0, 0, 960, 540) -- standard 16:9 prep
+app_pc.draw(480, 270, -160, 0, 1280, 540) -- 21:9 ultrawide prep
+app_pc.draw(480, 270, 0, -90, 960, 720) -- 4:3 tall prep
+app_pc.keypressed("c") -- open Codex
+app_pc.keypressed("space") -- MUST be blocked behind Codex modal
+app_pc.wheelmoved(-1); app_pc.wheelmoved(1)
+app_pc.keypressed("escape")
+local ash_sp = sprites.get("ash_colossus")
+assert(ash_sp ~= nil, "Expected ash_colossus sprite")
+if app_pc.on_quit then app_pc.on_quit() end
+
+print("✓ LÖVE2D 11.5 Full Parity Smoke Test PASSED — HD Assets, CoverFx, 12-Node Tree, 4x10 Maps, Store, Hero Forge, Accounts, Touch, Emotes, Fire, PC Widescreen/4:3 & Reports ZERO errors!")
