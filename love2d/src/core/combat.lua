@@ -4,6 +4,7 @@
 local content = require("src.data.content")
 local items = require("src.data.items")
 local units_mod = require("src.core.units")
+local game_balance = require("src.core.game_balance")
 
 local M = {}
 M.DT = 0.05
@@ -49,6 +50,7 @@ end
 function M.create_combat_sim(units, wave_def, relics, rng, opts)
   opts = opts or {}
   local cores = opts.cores or {}
+  local balance = game_balance.get_combat_modifiers()
   local meta_unlocks = opts.metaUnlocks or {}
   local has_might = has_item(meta_unlocks, "combat_might")
   local has_iron  = has_item(meta_unlocks, "combat_iron")
@@ -222,6 +224,8 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
 
   return {
     time = 0, done = false, outcome = nil,
+    balance = balance,
+    ability_damage_active = false,
     biomeId = biome_id, biomeEffect = biome.effect,
     swordColor = eq_sw and eq_sw.color or nil,
     swordBurnMult = 1 + sw_burn,
@@ -249,9 +253,11 @@ local function living(list)
   return out
 end
 
-local function calc_damage(raw, is_magic, defender)
+local function calc_damage(raw, is_magic, defender, balance)
   local def_val = is_magic and (defender.resistance or 0) or (defender.armor or 0)
   local red = def_val / (def_val + 65)
+  local armor_mult = tonumber(balance and balance.armor_effectiveness) or 1
+  red = math.max(0, math.min(0.90, red * armor_mult))
   return math.max(1, math.floor(raw * (1 - red) + 0.5))
 end
 
@@ -261,7 +267,15 @@ local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_cr
     emit(sim, { type = "text", x = defender.x, y = defender.y, text = "DODGE" })
     return 0
   end
-  local dmg = calc_damage(raw, is_magic, defender)
+  local balance = sim.balance or {}
+  if attacker and attacker.team == "ally" then
+    raw = raw * (tonumber(balance.player_damage_output) or 1)
+  elseif attacker and attacker.team == "enemy" then
+    raw = raw * (tonumber(balance.enemy_damage_output) or 1)
+  end
+  if is_crit then raw = raw * (tonumber(balance.critical_damage) or 1) end
+  if sim.ability_damage_active then raw = raw * (tonumber(balance.ability_damage) or 1) end
+  local dmg = calc_damage(raw, is_magic, defender, balance)
   if defender.team == "enemy" and attacker and attacker.equipEffect == "boss_slayer" and defender.isBoss then
     dmg = math.floor(dmg * 1.25)
   end
@@ -322,6 +336,7 @@ end
 
 local function apply_heal(sim, healer, ally, amt)
   if not ally or not ally.alive or sim.destinyMod == "blood_oath" then return end
+  amt = amt * (tonumber((sim.balance or {}).healing) or 1)
   amt = math.max(1, math.floor(amt + 0.5))
   local actual = math.min(ally.maxHp - ally.hp, amt)
   if actual > 0 then
@@ -352,6 +367,7 @@ end
 
 local function cast_ally_ability(sim, u, foes, allies, rng)
   if u.statuses.silenceTimer > 0 then return end
+  sim.ability_damage_active = true
   local ab = u.ability or { id = "cleave", name = "Strike" }
   u.energy = 0
   emit(sim, { type = "ability", x = u.x, y = u.y, name = ab.name, color = { 1, 0.92, 0.48 } })
@@ -441,6 +457,7 @@ local function cast_ally_ability(sim, u, foes, allies, rng)
     end
     if id == "rune_pulse" or id == "quake" then u.shield = u.shield + 70 end
   end
+  sim.ability_damage_active = false
 end
 
 local function step_boss(sim, e, allies, dt, rng)
