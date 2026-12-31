@@ -11,6 +11,24 @@ diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
          android:resizeableActivity="false"
          android:theme="@android:style/Theme.NoTitleBar.Fullscreen" >
        <intent-filter>
+diff --git a/love/src/main/java/org/love2d/android/GameActivity.java b/love/src/main/java/org/love2d/android/GameActivity.java
+--- a/love/src/main/java/org/love2d/android/GameActivity.java
++++ b/love/src/main/java/org/love2d/android/GameActivity.java
+@@ -275,7 +275,14 @@
+ 
+     @Override
+     public void onResume() {
+         super.onResume();
++        super.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+     }
+ 
++    @Override
++    public void setRequestedOrientation(int requestedOrientation) {
++        // Lock vertical/portrait completely; allow horizontal auto-rotate only.
++        super.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
++    }
++
+     @Keep
 diff --git a/love/proguard-rules.pro b/love/proguard-rules.pro
 --- a/love/proguard-rules.pro
 +++ b/love/proguard-rules.pro
