@@ -107,7 +107,10 @@ end
 
 local function rounded(value, key)
   if key == "attackSpeed" or key == "range" or key == "moveSpeed" then
-    return math.max(0.1, value)
+    return math.max(0.1, math.floor(value * 1000 + 0.5) / 1000)
+  end
+  if key == "critChance" or key == "critDamage" or key == "lifesteal" or key == "energyGain" or key == "dodge" then
+    return math.max(0, math.floor(value * 1000 + 0.5) / 1000)
   end
   return math.max(1, math.floor(value + 0.5))
 end
