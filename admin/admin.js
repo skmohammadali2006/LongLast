@@ -12,6 +12,7 @@ const nav=[
  ["orders","Tebex orders","▤","Commerce","orders.read"],
  ["webhooks","Webhook monitor","⌘","Commerce","events.read"],
  ["game-controls","Game controls","⚙","Operations","game.manage"],
+ ["game-balance","Game balance","⇧","Operations","game.manage"],
  ["system-health","System health","⌁","Operations","system.read"],
  ["staff","Staff & access","♙","Control","staff.manage"],
  ["audit","Audit trail","≡","Control","audit.read"],
@@ -58,7 +59,7 @@ function downloadCsv(filename,rows){
 }
 function paginate(d,limit,go){const pages=Math.max(1,Math.ceil((d.total||0)/limit));return '<div class="pagination"><span>'+fmt(d.total||0)+' records · page '+d.page+' of '+pages+'</span><div class="actions"><button class="btn small" data-page="'+Math.max(1,d.page-1)+'" '+(d.page<=1?"disabled":"")+'>Previous</button><button class="btn small" data-page="'+Math.min(pages,d.page+1)+'" '+(d.page>=pages?"disabled":"")+'>Next</button></div></div>'}
 function bindPages(loader){document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{pageNo=+b.dataset.page;loader()})}
-async function load(p){page=p;pageNo=1;if(p!=="player-detail")playerId=null;app.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===p||(p==="player-detail"&&b.dataset.nav==="players")));document.getElementById("topTitle").textContent=title(p);const root=document.getElementById("content");root.innerHTML='<div class="empty">Loading '+esc(title(p).toLowerCase())+'…</div>';try{const fn={overview:overview,analytics:analytics,players:players,bugs:bugs,deletions:deletions,packages:packages,orders:orders,webhooks:webhooks,"game-controls":gameControls,"system-health":systemHealth,staff:staff,audit:audit,security:security,"player-detail":playerDetail}[p];await fn(root)}catch(e){root.innerHTML=panel("Unable to load section",'<div class="empty">'+esc(err(e))+'<br><button class="btn small" id="retry">Retry</button></div>');document.getElementById("retry").onclick=()=>load(p)}}
+async function load(p){page=p;pageNo=1;if(p!=="player-detail")playerId=null;app.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===p||(p==="player-detail"&&b.dataset.nav==="players")));document.getElementById("topTitle").textContent=title(p);const root=document.getElementById("content");root.innerHTML='<div class="empty">Loading '+esc(title(p).toLowerCase())+'…</div>';try{const fn={overview:overview,analytics:analytics,players:players,bugs:bugs,deletions:deletions,packages:packages,orders:orders,webhooks:webhooks,"game-controls":gameControls,"game-balance":gameBalance,"system-health":systemHealth,staff:staff,audit:audit,security:security,"player-detail":playerDetail}[p];await fn(root)}catch(e){root.innerHTML=panel("Unable to load section",'<div class="empty">'+esc(err(e))+'<br><button class="btn small" id="retry">Retry</button></div>');document.getElementById("retry").onclick=()=>load(p)}}
 async function overview(root){const d=await api("overview"),s=d.stats||{},activity=(d.recent||[]).map(x=>'<div class="activity-row"><span class="activity-icon">↗</span><div><strong>'+esc(x.action)+' · '+esc(x.resource_type)+'</strong><small>'+esc(x.actor_email)+' · '+when(x.created_at)+'</small></div></div>').join("")||'<div class="empty">No admin changes recorded.</div>';root.innerHTML=heading("Operations overview","LongLast operations","Player accounts, support queues and store activity.")+'<div class="grid stats">'+stat("Players",fmt(s.players),"Registered accounts",true)+stat("Open bugs",fmt(s.openBugs),"Awaiting triage",s.openBugs>0)+stat("Deletion requests",fmt(s.pendingDeletions),"Pending review",s.pendingDeletions>0)+stat("Orders",fmt(s.attentionOrders),"Need attention",s.attentionOrders>0)+stat("Webhook issues",fmt(s.webhookIssues),"Failed or unmapped",s.webhookIssues>0)+stat("Battle reports",fmt(s.battleReports),"Recorded matches")+stat("Purchase receipts",fmt(s.purchaseReceipts),"Recorded purchases")+'</div><div class="grid cols">'+panel("Go to",'<div class="quick">'+quick("players","◉","Player accounts","Search and inspect records")+quick("bugs","⌁","Bug reports","Review and triage issues")+quick("deletions","⌫","Deletion requests","Review account requests")+quick("packages","◇","Store packages","Manage Tebex mappings")+quick("orders","▤","Payment orders","Inspect payment records")+quick("webhooks","⌘","Webhook events","Inspect incoming callbacks")+'</div>')+panel("Recent admin activity",'<div class="activity">'+activity+'</div><button class="text-btn" data-go="audit">View audit trail →</button>')+'</div><div class="footnote">ADMIN API · ROLE PERMISSIONS · AUDIT LOG · PLAYER WALLET PROTECTION</div>';root.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>load(b.dataset.go))}
 function quick(p,i,t,d){return nav.some(n=>n[0]===p&&can(n[4]))?'<button data-go="'+p+'"><span class="qicon">'+i+'</span><span><strong>'+t+'</strong><small>'+d+'</small></span></button>':""}
 async function players(root){
@@ -146,6 +147,98 @@ async function systemHealth(root){
  root.innerHTML=heading("System status","Backend health","Supabase table access checks performed by the admin Edge Function.")+'<div class="grid stats">'+stat("Overall status",d.status==="healthy"?"Healthy":"Degraded","Checked "+when(d.checked_at),d.status==="healthy")+stat("Resources checked",fmt(checks.length),"Database and admin tables")+stat("Failed checks",fmt(failed),"Needs investigation",failed>0)+'</div>'+panel("Resource checks",table(["RESOURCE","STATUS","ROWS","DETAIL"],checks.map(x=>'<tr><td class="mono">'+esc(x.table)+'</td><td>'+pill(x.status)+'</td><td>'+fmt(x.rows)+'</td><td>'+esc(x.message||"Accessible")+'</td></tr>'),760))+'<div class="toolbar"><button class="btn" id="healthRefresh">Run health check again</button></div>';
  document.getElementById("healthRefresh").onclick=()=>systemHealth(root);
 }
+
+const balanceStatFields=[
+ ["hp","HP"],["attack","Attack"],["magic","Magic"],["attack_speed","Attack speed"],
+ ["armor","Armour"],["resistance","Resistance"],["range","Range"],["move_speed","Move speed"]
+];
+const balanceGlobalFields=[
+ ["player_hp","Player HP"],["player_damage","Player damage"],["player_attack_speed","Player attack speed"],["player_defense","Player defence"],
+ ["enemy_hp","Enemy HP"],["enemy_damage","Enemy damage"],["enemy_attack_speed","Enemy attack speed"],["enemy_defense","Enemy defence"],
+ ["wave_difficulty","Wave difficulty"],["gold_rewards","Gold rewards"]
+];
+const balanceUnits=["vanguard","ironclad","skirmisher","arcanist","warg","wisp","sentinel","alchemist","knight","bombardier"];
+const balanceEnemies=["swarmer","shieldbearer","archer","assassin","healer","summoner","disruptor","mimic"];
+const balanceBosses=["gatebreaker","reel_eater","ash_colossus","mirror_queen","time_warden"];
+const balanceArenas=["ancient_forest","void_realm","volcanic_lands","frozen_kingdom","sky_citadel","sunken_sanctum","obsidian_caldera","starlight_nexus"];
+const balanceNames={
+ vanguard:"Vanguard",ironclad:"Ironclad",skirmisher:"Skirmisher",arcanist:"Arcanist",warg:"Warg Rider",
+ wisp:"Ember Wisp",sentinel:"Runeguard",alchemist:"Plaguewright",knight:"Storm Knight",bombardier:"Bombardier",
+ swarmer:"Ash Crawler",shieldbearer:"Obsidian Guard",archer:"Cinder Bolt",assassin:"Shade Blade",healer:"Ember Mender",
+ summoner:"Rift Caller",disruptor:"Null Hexer",mimic:"Shard Mimic",
+ gatebreaker:"The Gatebreaker",reel_eater:"The Reel Eater",ash_colossus:"The Ash Colossus",
+ mirror_queen:"The Mirror Queen",time_warden:"The Time Warden",
+ ancient_forest:"Ancient Forest",void_realm:"Void Realm",volcanic_lands:"Volcanic Lands",frozen_kingdom:"Frozen Kingdom",
+ sky_citadel:"Sky Citadel",sunken_sanctum:"Sunken Sanctum",obsidian_caldera:"Obsidian Caldera",starlight_nexus:"Starlight Nexus"
+};
+function balanceNumber(path,label,value){
+ return '<label class="field balance-field"><span>'+esc(label)+'</span><input type="number" min="0.5" max="2" step="0.05" value="'+Number(value??1).toFixed(2)+'" data-balance-path="'+esc(path)+'" required></label>';
+}
+function balanceGroup(title,ids,group,config){
+ const rows=ids.map(id=>{
+  const values=config[group]?.[id]||{};
+  return '<article class="balance-card"><div class="balance-card-head"><strong>'+esc(balanceNames[id]||id)+'</strong><small>'+esc(id)+'</small></div><div class="balance-fields">'+balanceStatFields.map(([key,label])=>balanceNumber(group+'.'+id+'.'+key,label,values[key])).join("")+'</div></article>';
+ }).join("");
+ return '<details class="balance-group"><summary><span>'+esc(title)+'</span><small>'+ids.length+' records · 8 multipliers each</small></summary><div class="balance-card-grid">'+rows+'</div></details>';
+}
+function balanceArenaGroup(config){
+ const rows=balanceArenas.map(id=>{
+  const values=config.arenas?.[id]||{};
+  return '<article class="balance-card"><div class="balance-card-head"><strong>'+esc(balanceNames[id]||id)+'</strong><small>'+esc(id)+'</small></div><div class="balance-fields">'+balanceNumber('arenas.'+id+'.enemy_scale','Enemy scale',values.enemy_scale)+balanceNumber('arenas.'+id+'.gold_reward','Gold rewards',values.gold_reward)+'</div></article>';
+ }).join("");
+ return '<details class="balance-group"><summary><span>Arenas</span><small>'+balanceArenas.length+' arenas · difficulty and reward</small></summary><div class="balance-card-grid">'+rows+'</div></details>';
+}
+async function gameBalance(root){
+ const data=await api("game.balance.get");
+ const config=data.config||{};
+ const global=config.global||{};
+ const status=data.enabled!==false;
+ const last=data.published_at?when(data.published_at):"Not published yet";
+ const stateText=status?"Remote balance is active":"Remote balance is disabled. Bundled game values are in use.";
+ root.innerHTML=heading("Live game configuration","Game balance controls","Change unit stats, enemy strength, bosses, arena difficulty and wave rewards. Changes publish to the Android and Windows clients.")+
+ '<div class="grid stats">'+stat("Configuration version","v"+fmt(data.version),"Published revision",true)+stat("Remote controls",status?"Enabled":"Disabled",stateText,status)+stat("Last publication",last,"UTC timestamp")+'</div>'+
+ '<form id="balanceForm">'+
+ panel("Publication status",'<label class="check"><input id="balanceEnabled" type="checkbox" '+(status?'checked':'')+'> Enable remote balance controls</label><p class="copy">Disable this switch to return all players to the balance values bundled in the game. It does not require a new APK or Windows build.</p>')+
+ panel("Global multipliers",'<p class="copy">1.00× keeps the original game value. 0.80× reduces it by 20%. 1.20× increases it by 20%. Values are limited to 0.50× through 2.00×.</p><div class="balance-fields balance-global">'+balanceGlobalFields.map(([key,label])=>balanceNumber('global.'+key,label,global[key])).join("")+'</div>')+
+ balanceGroup("Playable units",balanceUnits,"units",config)+
+ balanceGroup("Enemy archetypes",balanceEnemies,"enemies",config)+
+ balanceGroup("Boss encounters",balanceBosses,"bosses",config)+
+ balanceArenaGroup(config)+
+ '<div class="balance-savebar"><div><strong>Publish configuration</strong><small>New games and new waves will use this version after the client downloads it.</small></div><div class="actions"><button type="button" class="btn" id="balanceReset">Reset to 1.00×</button><button type="submit" class="btn primary" id="balancePublish">Save and publish</button></div></div></form>'+
+ '<div class="notice" style="margin-top:14px">Changes are validated on the server and written to the audit trail. Existing combat encounters keep their already-created stats. Start a new run or wave to use the new balance.</div>';
+ const form=document.getElementById("balanceForm");
+ document.getElementById("balanceReset").onclick=()=>{
+  form.querySelectorAll("[data-balance-path]").forEach(input=>{input.value="1.00"});
+  document.getElementById("balanceEnabled").checked=true;
+  notify("All draft multipliers set to 1.00×. Save and publish to apply.");
+ };
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const btn=document.getElementById("balancePublish");
+  const draft=JSON.parse(JSON.stringify(config));
+  draft.schema_version=1;
+  draft.enabled=document.getElementById("balanceEnabled").checked;
+  const parts=(path)=>path.split(".");
+  for(const input of form.querySelectorAll("[data-balance-path]")){
+   const value=Number(input.value);
+   if(!Number.isFinite(value)||value<0.5||value>2){
+    input.focus();notify("Every multiplier must be between 0.50 and 2.00.",true);return;
+   }
+   const path=parts(input.dataset.balancePath);
+   let current=draft;
+   for(let i=0;i<path.length-1;i++){current[path[i]]=current[path[i]]||{};current=current[path[i]]}
+   current[path[path.length-1]]=value;
+  }
+  if(!confirm("Publish version "+(Number(data.version||0)+1)+" of the game balance configuration? New sessions will use these values."))return;
+  btn.disabled=true;btn.textContent="Publishing…";
+  try{
+   const result=await api("game.balance.update",{config:draft});
+   notify("Game balance v"+result.version+" published.");
+   await load("game-balance");
+  }catch(x){notify(err(x),true);btn.disabled=false;btn.textContent="Save and publish"}
+ };
+}
+
 function security(root){root.innerHTML=heading("Security centre","Protect admin access.","Password, authenticator and server-side privilege controls.")+'<div class="grid security-grid">'+panel("Password policy",pill("12+ characters")+'<p>At least 12 characters with uppercase, lowercase, a number and a symbol. Use a unique password stored in a password manager.</p><button class="btn primary" id="password">Change password</button>')+panel("Authenticator",pill("TOTP required")+'<p>Every admin request requires an email-verified account and a completed authenticator challenge (AAL2).</p><button class="btn" id="factor">Review authenticator</button>')+panel("Session identity",pill(actor.role)+'<p>'+esc(actor.email)+'</p><p>Access is bound to the verified Supabase user ID and the active admin allowlist record.</p>')+panel("Privileged backend",pill("Server side only")+'<p>The browser uses a publishable key. Secret service credentials stay inside the Supabase Edge Function. Direct access to admin tables is revoked.</p><p class="mono">PROJECT fwrjbabtgdatlfgxewby</p>')+'</div><div class="footnote">EMAIL VERIFICATION · TOTP MFA · ROLE CHECKS · EDGE FUNCTION · RLS · AUDIT LOG</div>';document.getElementById("password").onclick=passwordModal;document.getElementById("factor").onclick=async()=>{const {data,error}=await sb.auth.mfa.listFactors();if(error)return notify(err(error),true);const f=(data.all||[]).filter(x=>x.factor_type==="totp"&&x.status==="verified");showModal("Authenticator factors",'<div class="notice">'+f.length+' verified authenticator factor(s).</div>'+f.map(x=>line(x.friendly_name||"TOTP",pill(x.status))).join(""))}}
 function passwordModal(){showModal("Change admin password",'<form id="pass"><div class="field"><label>NEW PASSWORD</label><input name="password" type="password" autocomplete="new-password" required></div><div class="password-note">12+ characters, uppercase, lowercase, number and symbol.</div><div class="modal-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Update password</button></div></form>');document.getElementById("pass").onsubmit=async e=>{e.preventDefault();const p=new FormData(e.target).get("password");if(!strong(p))return notify("Password does not meet policy.",true);const {error}=await sb.auth.updateUser({password:p});if(error)return notify(err(error),true);modal.close();notify("Password updated.")}}
 async function boot(){loginPage();const {data}=await sb.auth.getSession();if(data.session)await mfaGate();sb.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){actor=null;perms=[];app.hidden=true;loginPage()}})}
