@@ -224,6 +224,57 @@ app_pc.keypressed("c") -- open Codex
 app_pc.keypressed("space") -- MUST be blocked behind Codex modal
 app_pc.wheelmoved(-1); app_pc.wheelmoved(1)
 app_pc.keypressed("escape")
+-- Verify Store ALL 5 tabs (Packs, Heroes, Swords, Emotes, Themes) with strict UTF-8 validation!
+do
+  local function assert_utf8(s, where)
+    if type(s) ~= "string" then return end
+    local i, len = 1, #s
+    while i <= len do
+      local b = s:byte(i)
+      if b < 0x80 then
+        i = i + 1
+      elseif b >= 0xC2 and b <= 0xDF then
+        local b2 = s:byte(i + 1)
+        assert(b2 and b2 >= 0x80 and b2 <= 0xBF, "Invalid 2-byte UTF-8 in " .. where)
+        i = i + 2
+      elseif b >= 0xE0 and b <= 0xEF then
+        local b2, b3 = s:byte(i + 1), s:byte(i + 2)
+        assert(b2 and b3 and b2 >= 0x80 and b2 <= 0xBF and b3 >= 0x80 and b3 <= 0xBF, "Invalid 3-byte UTF-8 in " .. where)
+        i = i + 3
+      elseif b >= 0xF0 and b <= 0xF4 then
+        local b2, b3, b4 = s:byte(i + 1), s:byte(i + 2), s:byte(i + 3)
+        assert(b2 and b3 and b4 and b2 >= 0x80 and b2 <= 0xBF and b3 >= 0x80 and b3 <= 0xBF and b4 >= 0x80 and b4 <= 0xBF, "Invalid 4-byte UTF-8 in " .. where)
+        i = i + 4
+      else
+        error("Invalid UTF-8 lead byte 0x" .. string.format("%02x", b) .. " in " .. where)
+      end
+    end
+  end
+  local orig_print, orig_printf = love.graphics.print, love.graphics.printf
+  love.graphics.print = function(t, ...) assert_utf8(t, "print"); return orig_print(t, ...) end
+  love.graphics.printf = function(t, ...) assert_utf8(t, "printf"); return orig_printf(t, ...) end
+  local orig_getFont = love.graphics.getFont
+  local utf8_font = {
+    getHeight = function() return 12 end,
+    getWidth = function(_, s) assert_utf8(s, "getWidth"); return #tostring(s) * 7 end,
+  }
+  love.graphics.getFont = function() return utf8_font end
+  app_pc.init()
+  app_pc.keypressed("space")
+  app_pc.draw(30, 30, 0, 0, 960, 540)
+  app_pc.mousepressed(28, 25, 1) -- Account (unified top-left bar)
+  app_pc.draw(480, 270, 0, 0, 960, 540)
+  app_pc.mousepressed(714, 341, 1) -- Open Store card
+  app_pc.draw(480, 270, 0, 0, 960, 540)
+  -- Click ALL 5 Store tabs: Packs, Heroes, Swords, Emotes, Themes
+  for _, tab_x in ipairs({ 240, 360, 480, 600, 710 }) do
+    app_pc.mousepressed(tab_x, 126, 1)
+    app_pc.draw(480, 270, 0, 0, 960, 540)
+  end
+  love.graphics.print, love.graphics.printf, love.graphics.getFont = orig_print, orig_printf, orig_getFont
+  app_pc.keypressed("escape")
+end
+
 local ash_sp = sprites.get("ash_colossus")
 assert(ash_sp ~= nil, "Expected ash_colossus sprite")
 if app_pc.on_quit then app_pc.on_quit() end

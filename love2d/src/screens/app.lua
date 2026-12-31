@@ -2289,18 +2289,38 @@ local function draw_modal(fx, fy, fw, fh)
     local acc = ctx.account or accounts.get_active()
     reconcile_embers()
     draw_modal_title("STORE  ·  " .. tostring(acc.embers or 0) .. " EMBERS", mx, my + 8, mw)
+    local function utf8_chars(str)
+      local chars = {}
+      local i, len = 1, #str
+      while i <= len do
+        local b = str:byte(i)
+        local n = (b < 0x80) and 1 or ((b >= 0xF0) and 4 or ((b >= 0xE0) and 3 or ((b >= 0xC0) and 2 or 1)))
+        if i + n - 1 > len then break end
+        chars[#chars + 1] = str:sub(i, i + n - 1)
+        i = i + n
+      end
+      return chars
+    end
     local function fit_text(str, max_w)
       local s = tostring(str or "")
       local fnt = love.graphics.getFont and love.graphics.getFont() or nil
       if not fnt or not fnt.getWidth then
+        local chars = utf8_chars(s)
         local lim = math.max(8, math.floor(max_w / 6.5))
-        return #s > lim and (s:sub(1, lim - 2) .. "..") or s
+        return #chars > lim and (table.concat(chars, "", 1, lim - 2) .. "..") or s
       end
-      if fnt:getWidth(s) <= max_w then return s end
+      local ok_w, full_w = pcall(function() return fnt:getWidth(s) end)
+      if ok_w and full_w <= max_w then return s end
+      local chars = utf8_chars(s)
       local ell = ".."
-      local n = #s
-      while n > 1 and fnt:getWidth(s:sub(1, n) .. ell) > max_w do n = n - 1 end
-      return s:sub(1, n) .. ell
+      local n = #chars
+      while n > 1 do
+        local cand = table.concat(chars, "", 1, n) .. ell
+        local ok_c, cw = pcall(function() return fnt:getWidth(cand) end)
+        if ok_c and cw <= max_w then return cand end
+        n = n - 1
+      end
+      return ell
     end
     local tabs = { { "pack", "Packs ($)" }, { "character", "Heroes (9)" }, { "sword", "Swords (6)" }, { "emote", "Emotes (6)" }, { "theme", "Themes (8)" } }
     for i, t in ipairs(tabs) do
