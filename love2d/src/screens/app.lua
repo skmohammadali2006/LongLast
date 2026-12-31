@@ -155,6 +155,7 @@ function M.init()
   ctx.bootSyncTimer = 0.25
   ctx.livePullTimer = 4.0
   ctx.lastLocalMutationAt = 0
+  ctx.stateSavedAt = 0
   ctx.sv = slot_view.new()
   ctx.bv = battle_view.new()
   ctx.previewUnits = {
@@ -373,13 +374,21 @@ apply_cloud_snapshot = function(snap)
     if not a.bio and p.bio then acc.bio = p.bio end
     if not a.level and p.level then acc.level = p.level end
     if not a.xp and p.xp then acc.xp = p.xp end
-    -- Trust cloud Embers verbatim so spent Embers are NEVER resurrected!
+    -- Trust cloud Embers, Gems, Coins, Level & XP verbatim so PC & Mobile stay 100% in sync!
     local ce = a.embers
     if ce == nil then ce = p.embers end
     if ce ~= nil then
       acc.embers = math.max(0, math.floor(tonumber(ce) or 0))
       ctx.meta.embers = acc.embers
     end
+    local cg = (a.bankedGems ~= nil) and a.bankedGems or p.banked_gems
+    if cg ~= nil then acc.bankedGems = math.max(0, math.floor(tonumber(cg) or 0)) end
+    local cc = (a.bankedCoins ~= nil) and a.bankedCoins or p.banked_coins
+    if cc ~= nil then acc.bankedCoins = math.max(0, math.floor(tonumber(cc) or 0)) end
+    local clv = (p.level ~= nil and (tonumber(p.level) or 0) >= (tonumber(a.level) or 0)) and p.level or a.level
+    if clv ~= nil then acc.level = math.max(1, math.floor(tonumber(clv) or 1)) end
+    local cxp = (p.xp ~= nil and (tonumber(p.level) or 0) >= (tonumber(a.level) or 0)) and p.xp or a.xp
+    if cxp ~= nil then acc.xp = math.max(0, math.floor(tonumber(cxp) or 0)) end
     if a.equippedTheme or p.equipped_theme then acc.equippedTheme = a.equippedTheme or p.equipped_theme end
     if a.equippedSword or p.equipped_sword then acc.equippedSword = a.equippedSword or p.equipped_sword end
     accounts.save(acc)
@@ -395,6 +404,24 @@ apply_cloud_snapshot = function(snap)
     end
     if type(snap.saveSlots.active) == "table" and snap.saveSlots.active.run then
       save.save_run(snap.saveSlots.active.run.saveSlot or 1, snap.saveSlots.active.run)
+    end
+    -- Refresh live in-memory run state when idle in prep so Coins/Gems/Gold/Units sync LIVE!
+    if ctx.state and ctx.screen == "prep" and not (ctx.sv and ctx.sv.spinning) then
+      local slot_num = ctx.state.saveSlot or 1
+      local cand = snap.saveSlots.active
+      if not (type(cand) == "table" and cand.run and (cand.run.saveSlot or 1) == slot_num) then
+        cand = snap.saveSlots["slot" .. slot_num]
+      end
+      if type(cand) == "table" and cand.run and (tonumber(cand.savedAt) or 0) > (ctx.stateSavedAt or 0) then
+        ctx.state = cand.run
+        ctx.stateSavedAt = tonumber(cand.savedAt) or os.time()
+        units_mod.sync_uid_counter(ctx.state.units)
+        if ctx.state.units and ctx.state.units[1] then
+          local found_sel = false
+          for _, u in ipairs(ctx.state.units) do if u.uid == ctx.selectedUid then found_sel = true; break end end
+          if not found_sel then ctx.selectedUid = ctx.state.units[1].uid end
+        end
+      end
     end
   end
   if type(snap.customHeroes) == "table" then
@@ -491,6 +518,7 @@ local function load_saved_slot(slot)
   local loaded = save.load_run(slot)
   if not loaded then notify("Slot " .. slot .. " is empty."); return end
   ctx.state = loaded.run
+  ctx.stateSavedAt = tonumber(loaded.savedAt) or os.time()
   if not ctx.state.arenaMap then
     ctx.state.arenaMap = arena_maps.create_progress(ctx.state.preferredBiome or "ancient_forest")
   end
@@ -532,7 +560,9 @@ local function do_spin()
         end
       end
       if res.fortuneTriggered then notify("Fortune Spin: Wild Guaranteed!") end
+      ctx.stateSavedAt = os.time()
       save.save_run(ctx.state.saveSlot, ctx.state)
+      supabase.schedule_sync(build_cloud_snapshot)
     end
   end)
 end
@@ -1113,6 +1143,9 @@ local function draw_modal(fx, fy, fw, fh)
               save.save_meta(ctx.meta)
             end
             audio.play("match"); notify("Bought " .. o.name)
+            ctx.stateSavedAt = os.time()
+            save.save_run(ctx.state.saveSlot, ctx.state)
+            sync_cloud_now()
           end
         end,
       })
@@ -1701,33 +1734,34 @@ local function draw_modal(fx, fy, fw, fh)
     love.graphics.setColor(0.22, 0.78, 0.98); love.graphics.print("ASTRAL GEMS (" .. tostring(eco.gems or 0) .. ")  —  Earned from Bosses, Jackpots & Milestones", mx + 24, my + 48)
     ui_w.button(ctx.ui, "tr_evo", mx + 24, my + 74, 290, 58, "EVO BOOST · 3 Gems\nUnlock Evolution on 1 hero", { style = "sky", onClick = function()
       local r = run_mgr.exchange_gems(ctx.state, ctx.meta, "evo_boost")
-      if r.ok then audio.play("evolve"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+      if r.ok then audio.play("evolve"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
     end })
     ui_w.button(ctx.ui, "tr_vlt", mx + 326, my + 74, 290, 58, "VAULT CHEST · 5 Gems\nRandom Core or +90 Gold", { style = "gold", onClick = function()
       local r = run_mgr.exchange_gems(ctx.state, ctx.meta, "vault_chest")
-      if r.ok then audio.play("chest"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+      if r.ok then audio.play("chest"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
     end })
     love.graphics.setColor(0.96, 0.72, 0.30); love.graphics.print("VALOR COINS (" .. tostring(eco.coins or 0) .. ")  —  Earned from Match-3 & Wave Clears", mx + 24, my + 160)
     ui_w.button(ctx.ui, "tr_hl", mx + 24, my + 184, 290, 44, "SQUAD HEAL · 3 Coins (100% HP)", { style = "parch", onClick = function()
       local r = run_mgr.exchange_coins(ctx.state, "heal_all")
-      if r.ok then audio.play("heal"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+      if r.ok then audio.play("heal"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
     end })
     ui_w.button(ctx.ui, "tr_bd", mx + 326, my + 184, 290, 44, "+2 BANDAGES · 2 Coins (Revive!)", { style = "sky", onClick = function()
       local r = run_mgr.exchange_coins(ctx.state, "bandage_pack")
       if r.ok then
         ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 2
         ctx.meta.discoveredBandage = true
-        save.save_meta(ctx.meta); audio.play("heal"); save.save_run(ctx.state.saveSlot, ctx.state)
+        ctx.stateSavedAt = os.time()
+        save.save_meta(ctx.meta); audio.play("heal"); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now()
       end
       notify(r.msg or r.reason)
     end })
     ui_w.button(ctx.ui, "tr_tn", mx + 24, my + 236, 290, 44, "WAR TONIC · 4 Coins (+24HP/+6ATK)", { style = "crimson", onClick = function()
       local r = run_mgr.exchange_coins(ctx.state, "tonic")
-      if r.ok then audio.play("evolve"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+      if r.ok then audio.play("evolve"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
     end })
     ui_w.button(ctx.ui, "tr_cp", mx + 326, my + 236, 290, 44, "BANNER · 8 Coins (+1 Army Cap)", { style = "gold", onClick = function()
       local r = run_mgr.exchange_coins(ctx.state, "cap_banner")
-      if r.ok then audio.play("jackpot"); save.save_run(ctx.state.saveSlot, ctx.state) end; notify(r.msg or r.reason)
+      if r.ok then audio.play("jackpot"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
     end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
 
@@ -1974,11 +2008,13 @@ local function draw_modal(fx, fy, fw, fh)
       if cs.signedIn then
         local em_short = tostring(cs.email or "")
         if #em_short > 26 then em_short = em_short:sub(1, 24) .. ".." end
-        local st_txt = (cs.status == "syncing" or cs.status == "pending") and "SYNCING..." or "SYNCED"
-        local st_col = (cs.status == "syncing" or cs.status == "pending") and P.gold or P.jade
-        ui_w.rect_bevel(mx + 24, my + 322, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, { 0.24, 0.34, 0.50 }, P.plumDark, { 0.24, 0.34, 0.50 })
+        local is_err = (cs.status == "error")
+        local is_busy = (cs.status == "syncing" or cs.status == "pending")
+        local st_txt = is_err and ("ERR: " .. tostring(cs.lastError or "offline"):sub(1, 28)) or (is_busy and "SYNCING..." or ("SYNCED" .. (cs.lastSyncAt and (" · " .. cs.lastSyncAt) or "")))
+        local st_col = is_err and P.crimson or (is_busy and P.gold or P.jade)
+        ui_w.rect_bevel(mx + 24, my + 322, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, is_err and P.crimson or { 0.24, 0.34, 0.50 }, P.plumDark, is_err and P.crimson or { 0.24, 0.34, 0.50 })
         love.graphics.setColor(P.gold); love.graphics.print(em_short, mx + 34, my + 331)
-        love.graphics.setColor(st_col); love.graphics.print(st_txt .. (cs.lastSyncAt and (" · " .. cs.lastSyncAt) or ""), mx + 34, my + 351)
+        love.graphics.setColor(st_col); love.graphics.print(st_txt, mx + 34, my + 351)
         ui_w.button(ctx.ui, "cl_out", mx + 336, my + 334, 78, 28, "Log Out", { style = "parch", onClick = do_logout })
         ui_w.button(ctx.ui, "cl_del", mx + 420, my + 334, 114, 28, "Delete Account", { style = "crimson", onClick = function()
           ctx.delMsg = nil; ctx.delMsgOk = false; ctx.delSubmitted = false
@@ -2942,11 +2978,11 @@ function M.draw(mx, my, fx, fy, fw, fh)
       ui_w.button(ctx.ui, "res_ag", VW / 2 - 120, 276, 240, 38, "PLAY AGAIN", { style = "gold", onClick = start_new_run })
       ui_w.button(ctx.ui, "res_mn", VW / 2 - 120, 328, 240, 34, "MAIN MENU", { style = "parch", onClick = function() ctx.screen = "menu" end })
     else
-      -- Unified top-bar geometry: Account, Ember pill & Settings share the EXACT same height & framing on PC & Android!
-      local hdr_y = fy + math.floor(fh * 0.009)
-      local hdr_h = math.max(math.floor(fh * 0.088), math.ceil(fw * 0.046))
-      local hdr_pad = math.max(5, math.floor(fw * 0.006))
-      local hdr_gap = math.max(6, math.floor(fh * 0.014))
+      -- Unified top-bar geometry: 25-30% smaller Account, Ember pill & Settings with generous gap & ZERO overlapping rims!
+      local hdr_h = math.max(30, math.floor(fh * 0.064))
+      local hdr_y = fy + math.floor(fh * 0.012)
+      local hdr_pad = math.max(6, math.floor(fh * 0.014))
+      local hdr_gap = math.max(10, math.floor(hdr_h * 0.34))
 
       -- Top-left LIVE Account button (exact square hdr_h x hdr_h)
       local acc = ctx.account or accounts.get_active()
@@ -2956,13 +2992,13 @@ function M.draw(mx, my, fx, fy, fw, fh)
       }
       local afc = fcols[acc.frameColor or 1] or th.accent
       local acc_x = fx + hdr_pad
-      love.graphics.setColor(0, 0, 0, 0.65)
-      love.graphics.rectangle("fill", acc_x - 2, hdr_y - 1, hdr_h + 4, hdr_h + 3, 6, 6)
+      love.graphics.setColor(0, 0, 0, 0.58)
+      love.graphics.rectangle("fill", acc_x - 1, hdr_y - 1, hdr_h + 2, hdr_h + 2, 5, 5)
       ui_w.rect_bevel(acc_x, hdr_y, hdr_h, hdr_h, { 0.06, 0.09, 0.14, 0.98 }, afc, P.plumDark, afc)
       do
         local av_sp = hd.get_avatar(acc.avatar)
         if av_sp then
-          local af = (hdr_h - 10) / math.max(av_sp.w, av_sp.h)
+          local af = (hdr_h - 8) / math.max(av_sp.w, av_sp.h)
           love.graphics.setColor(1, 1, 1)
           love.graphics.draw(av_sp.img, av_sp.quad, acc_x + hdr_h / 2 - av_sp.w * af / 2, hdr_y + hdr_h / 2 - av_sp.h * af / 2, 0, af, af)
         end
@@ -2971,17 +3007,17 @@ function M.draw(mx, my, fx, fy, fw, fh)
 
       -- Top-right Settings button (exact square hdr_h x hdr_h matching Account!)
       local set_x = fx + fw - hdr_pad - hdr_h
-      love.graphics.setColor(0, 0, 0, 0.65)
-      love.graphics.rectangle("fill", set_x - 2, hdr_y - 1, hdr_h + 4, hdr_h + 3, 6, 6)
+      love.graphics.setColor(0, 0, 0, 0.58)
+      love.graphics.rectangle("fill", set_x - 1, hdr_y - 1, hdr_h + 2, hdr_h + 2, 5, 5)
       ui_w.rect_bevel(set_x, hdr_y, hdr_h, hdr_h, { 0.06, 0.09, 0.14, 0.98 }, P.gold, P.plumDark, P.gold)
-      hd.draw_gear_icon(set_x + hdr_h / 2, hdr_y + hdr_h / 2, hdr_h * 0.30, { 1.0, 0.92, 0.68, 1 })
+      hd.draw_gear_icon(set_x + hdr_h / 2, hdr_y + hdr_h / 2, hdr_h * 0.31, { 1.0, 0.92, 0.68, 1 })
       ui_w.hitbox(ctx.ui, "t_set", set_x, hdr_y, hdr_h, hdr_h, function() ctx.modal = { type = "settings" }; audio.play("click") end)
 
-      -- Top-right LIVE Ember capsule pill (exact same height hdr_h, cleanly aligned left of Settings!)
+      -- Top-right LIVE Ember capsule pill (exact same height hdr_h, clear gap left of Settings!)
       do
         local live_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
         if ctx.account then ctx.account.embers = live_emb end
-        local ew = math.max(hdr_h * 3.0, math.ceil(fw * 0.142))
+        local ew = math.floor(hdr_h * 3.15)
         local ex = set_x - hdr_gap - ew
         hd.draw_ember_pill(ex, hdr_y, ew, hdr_h, live_emb, ctx.bv.time)
         ui_w.hitbox(ctx.ui, "t_emb", ex, hdr_y, ew, hdr_h, function() ctx.modal = { type = "ember_details" }; audio.play("click") end)
@@ -3004,14 +3040,31 @@ function M.draw(mx, my, fx, fy, fw, fh)
   for i = 1, 9 do if st.slot.locks[i] then locks = locks + 1 end end
   local spin_cost = st.economy.spinCost + locks * cmd.lockCost
 
-  -- Top HUD Strip (clean edge-to-edge spacing!)
+  -- Top HUD Strip (clean edge-to-edge spacing, includes PWR X vs Y right beside stats!)
   local wave_cap = (st.mode == "boss_rush") and "/5" or (st.endless and "+" or "/12")
-  local morale_pct = math.max(20, math.min(130, 100 + (st.lives - 3) * 10 + (st.winStreak or 0) * 5))
   local acc_lv = (ctx.account and ctx.account.level) or 1
+  local apwr, epwr = 0, 0
+  if ctx.screen == "combat" and ctx.combatSim and ctx.combatSim.allyPower then
+    apwr, epwr = ctx.combatSim.allyPower, ctx.combatSim.enemyPower
+  else
+    local effs = {}
+    local active_p = get_active_units()
+    for i, u in ipairs(active_p) do effs[i] = units_mod.compute_effective_stats(u, st.relics) end
+    apwr = combat_mod.compute_army_power(effs)
+    local raw_e = math.floor(#(wdef.spawns or {}) * 185 * (wdef.scale or 1) + 0.5)
+    local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
+    epwr = math.max(raw_e, tgt_e)
+  end
+  local hud_stats = "W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  B" .. (st.economy.bandages or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or "")
+  local pwr_txt = "  PWR " .. tostring(apwr) .. " vs " .. tostring(epwr)
+  local hud_font = love.graphics.getFont and love.graphics.getFont() or nil
+  local stats_w = (hud_font and hud_font.getWidth) and hud_font:getWidth(hud_stats) or (#hud_stats * 6.5)
   ui_w.rect_bevel(fx + 8, 6, fw - 16, 30, P.plumMid, P.plumHi, P.plumDark, P.plumDark)
   love.graphics.setColor(P.goldLight)
-  love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  B" .. (st.economy.bandages or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
-  ui_w.button(ctx.ui, "hud_tr",  fx + fw - 332, 10, 56, 22, "Vault", { style = "gold", onClick = function() ctx.modal = { type = "treasury" }; audio.play("click") end })
+  love.graphics.print(hud_stats, fx + 16, 14)
+  love.graphics.setColor(epwr > apwr and P.crimson or P.gold)
+  love.graphics.print(pwr_txt, fx + 16 + stats_w, 14)
+  ui_w.button(ctx.ui, "hud_tr",  fx + fw - 332, 10, 56, 22, "Vault", { style = "gold", onClick = function() ctx.modal = { type = "treasury" }; pull_cloud_now(false); audio.play("click") end })
   ui_w.button(ctx.ui, "hud_sto", fx + fw - 270, 10, 56, 22, "Store", { style = "crimson", onClick = function() ctx.modal = { type = "store" }; pull_cloud_now(false); audio.play("click") end })
   ui_w.button(ctx.ui, "hud_map", fx + fw - 208, 10, 48, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
@@ -3176,25 +3229,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
       end
     end
   end
-  -- Top-left PWR badge inside arena (exact beveled design; arena name, wave pill, dots & triangle play removed)
-  do
-    local apwr, epwr = 0, 0
-    if ctx.screen == "combat" and ctx.combatSim and ctx.combatSim.allyPower then
-      apwr, epwr = ctx.combatSim.allyPower, ctx.combatSim.enemyPower
-    else
-      local effs = {}
-      local active_p = get_active_units()
-      for i, u in ipairs(active_p) do effs[i] = units_mod.compute_effective_stats(u, st.relics) end
-      apwr = combat_mod.compute_army_power(effs)
-      local raw_e = math.floor(#(wdef.spawns or {}) * 185 * (wdef.scale or 1) + 0.5)
-      local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
-      epwr = math.max(raw_e, tgt_e)
-    end
-    local pwr_w = math.min(156, math.max(112, bw - 28))
-    ui_w.rect_bevel(bx + 14, by + 12, pwr_w, 24, { 0.06, 0.09, 0.16, 0.94 }, epwr > apwr and P.crimson or P.gold, P.plumDark, P.plumDark)
-    love.graphics.setColor(epwr > apwr and P.crimson or P.goldLight)
-    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), bx + 16, by + 17, pwr_w - 4, "center")
-  end
+  -- Arena surface stays completely clean (PWR moved to top-left HUD strip!)
 
   -- Cancel Banner inside Arena (clamped cleanly inside bw!)
   if ctx.absorbMode or ctx.wildMode or ctx.nudgeMode or ctx.rotateMode then

@@ -287,13 +287,13 @@ function M.draw_ember_pill(ex, ey, ew, eh, amount, time)
   local gx = ex + r + 1
   local px = ex + ew - r - 1
 
-  -- 1. Soft grounding shadow under capsule
-  love.graphics.setColor(0, 0, 0, 0.62)
-  love.graphics.rectangle("fill", ex - 1, ey + 2, ew + 2, eh, r, r)
+  -- 1. Crisp grounding shadow under capsule (no spill into neighboring buttons)
+  love.graphics.setColor(0, 0, 0, 0.58)
+  love.graphics.rectangle("fill", ex, ey + 1, ew, eh, r, r)
 
   -- 2. Outer dark iron rim (eliminates any ghosting/bleed from underlying artwork)
   love.graphics.setColor(0.06, 0.04, 0.03, 1.0)
-  love.graphics.rectangle("fill", ex - 2, ey - 1, ew + 4, eh + 2, r + 1, r + 1)
+  love.graphics.rectangle("fill", ex - 1, ey - 1, ew + 2, eh + 2, r + 1, r + 1)
 
   -- 3. Brushed gold outer bevel frame
   love.graphics.setColor(0.76, 0.52, 0.14, 1.0)

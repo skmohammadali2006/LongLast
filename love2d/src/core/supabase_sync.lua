@@ -767,20 +767,19 @@ function M.push_snapshot(snapshot, cb)
       if cb then cb({ ok = false, error = last_error }) end
       return
     end
-    local baseline = read_wallet_baseline(uid) or {
-      embers = math.max(0, math.floor(tonumber(acc.embers) or 0)),
-      bankedGems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)),
-      bankedCoins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)),
-    }
-    authed_request("merge_wallet", "POST", "/rest/v1/rpc/merge_game_wallet_snapshot", {
+    local baseline = read_wallet_baseline(uid)
+    local rpc_args = {
       p_user_id = uid,
       p_local_embers = math.max(0, math.floor(tonumber(acc.embers) or 0)),
       p_local_gems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)),
       p_local_coins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)),
-      p_base_embers = baseline.embers,
-      p_base_gems = baseline.bankedGems,
-      p_base_coins = baseline.bankedCoins,
-    }, nil, function(wr)
+    }
+    if baseline then
+      rpc_args.p_base_embers = baseline.embers
+      rpc_args.p_base_gems = baseline.bankedGems
+      rpc_args.p_base_coins = baseline.bankedCoins
+    end
+    authed_request("merge_wallet", "POST", "/rest/v1/rpc/merge_game_wallet_snapshot", rpc_args, nil, function(wr)
       if not wr.ok or type(wr.data) ~= "table" then
         set_dirty(true, uid); status = "error"; last_error = (wr and wr.error) or "Wallet sync failed."
         if cb then cb({ ok = false, error = last_error }) end
@@ -789,6 +788,7 @@ function M.push_snapshot(snapshot, cb)
       acc.embers = math.max(0, math.floor(tonumber(wr.data.embers) or 0))
       acc.bankedGems = math.max(0, math.floor(tonumber(wr.data.banked_gems) or 0))
       acc.bankedCoins = math.max(0, math.floor(tonumber(wr.data.banked_coins) or 0))
+      if type(state_payload.meta) == "table" then state_payload.meta.embers = acc.embers end
       save_wallet_baseline(uid, acc)
       authed_request("push_state", "POST", "/rest/v1/player_game_state?on_conflict=user_id", state_payload, {
       Prefer = "resolution=merge-duplicates,return=minimal",
@@ -961,6 +961,11 @@ function M.pull_snapshot(cb)
                   a.embers = tonumber(profile.embers) or 0
                   a.bankedGems = tonumber(profile.banked_gems) or 0
                   a.bankedCoins = tonumber(profile.banked_coins) or 0
+                  local plv = tonumber(profile.level)
+                  if plv and (a.level == nil or plv >= (tonumber(a.level) or 0)) then
+                    a.level = plv
+                    if profile.xp ~= nil then a.xp = tonumber(profile.xp) or 0 end
+                  end
                 end
                 return a
               end)(),
