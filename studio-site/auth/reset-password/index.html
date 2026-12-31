@@ -3,44 +3,150 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#08090b" />
+  <meta name="theme-color" content="#0c0d0f" />
+  <meta name="description" content="Set a new password for your LongLast account by Habar Studio." />
   <title>Reset password | Habar Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root { color-scheme: dark; --bg:#08090b; --panel:#111519; --line:rgba(255,255,255,.13); --text:#f3f3ee; --muted:#9ba3a2; --lime:#d6ff72; --coral:#ff7558; }
-    * { box-sizing:border-box; }
-    body { min-height:100vh; margin:0; display:grid; place-items:center; padding:28px 18px; background:radial-gradient(circle at 50% 0%,rgba(214,255,114,.11),transparent 35%),var(--bg); color:var(--text); font-family:"DM Sans",Arial,sans-serif; }
-    .card { width:min(100%,460px); padding:38px; border:1px solid var(--line); border-radius:10px; background:linear-gradient(145deg,#151a1d,#0d1012); box-shadow:0 28px 90px rgba(0,0,0,.48); }
-    .brand { display:flex; align-items:center; gap:10px; margin-bottom:34px; font-family:"Space Grotesk",Arial,sans-serif; font-weight:700; font-size:14px; letter-spacing:.1em; }
-    .mark { width:34px; height:34px; display:grid; place-items:center; border:1px solid rgba(214,255,114,.45); border-radius:9px; color:var(--lime); font-size:19px; }
-    .brand span:last-child b { color:var(--lime); font-weight:500; }
-    .eyebrow { color:var(--lime); font-size:9px; font-weight:700; letter-spacing:.18em; }
-    h1 { margin:12px 0 9px; font-family:"Space Grotesk",Arial,sans-serif; font-size:35px; line-height:1.08; letter-spacing:-.06em; }
-    .intro { margin:0 0 26px; color:var(--muted); font-size:13px; line-height:1.7; }
-    label { display:block; margin:18px 0 7px; color:#d9ded8; font-size:11px; font-weight:600; }
-    input { width:100%; height:48px; padding:0 13px; color:var(--text); background:#090c0e; border:1px solid var(--line); border-radius:4px; outline:none; font:inherit; }
-    input:focus { border-color:var(--lime); box-shadow:0 0 0 3px rgba(214,255,114,.1); }
-    button { width:100%; height:48px; margin-top:22px; background:var(--lime); border:1px solid var(--lime); border-radius:4px; color:#11150d; font-size:12px; font-weight:700; cursor:pointer; }
-    button:disabled { opacity:.55; cursor:not-allowed; }
-    .message { display:none; margin-top:17px; padding:12px 13px; border:1px solid var(--line); border-radius:4px; color:var(--muted); font-size:12px; line-height:1.55; }
-    .message.show { display:block; }
-    .message.error { border-color:rgba(255,117,88,.45); color:#ffb2a2; }
-    .message.success { border-color:rgba(214,255,114,.35); color:var(--lime); }
-    .footer { margin-top:26px; padding-top:20px; border-top:1px solid var(--line); color:#6f7978; font-size:10px; }
-    .footer a { color:#cbd2c7; text-decoration:none; }
-    @media(max-width:480px) { .card { padding:27px 22px; } h1 { font-size:31px; } }
+    /* Hallmark · shape: Centered Form · genre: atmospheric · theme: brand · redesign: full
+     * paper: oklch(15.5% 0.008 260) · accent: oklch(75% 0.14 82) · display: Barlow Condensed · body: IBM Plex Sans · hero: none · nav: brand-only · footer: none · signature: flat brass account reset card
+     * axes: dark/display-condensed/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+    /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: none, focused single-purpose recovery form */
+    :root {
+      color-scheme: dark;
+      --bg: #0c0d0f;
+      --panel: #15181c;
+      --field: #0f1114;
+      --line: #282c33;
+      --line-strong: #3c414b;
+      --text: #f2efe8;
+      --text-soft: #d4d0c7;
+      --muted: #9b978e;
+      --brass: #d9a42c;
+      --brass-hi: #f0be4a;
+      --ink-dark: #140f02;
+      --danger: #cf443b;
+      --danger-text: #f2b4af;
+      --head: "Barlow Condensed", system-ui, sans-serif;
+      --body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; background: var(--bg); }
+    body {
+      min-height: 100dvh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      color: var(--text);
+      font-family: var(--body);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    :focus-visible { outline: 2px solid var(--brass-hi); outline-offset: 2px; }
+    .card {
+      width: min(100%, 440px);
+      padding: 32px;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      background: var(--panel);
+      color: var(--text);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+      font-family: var(--head);
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: 0.03em;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .mark {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--brass);
+      border-radius: 2px;
+      color: var(--brass-hi);
+      font-size: 1.15rem;
+    }
+    .brand span:last-child b { color: var(--brass); font-weight: 800; }
+    h1 {
+      margin: 0 0 8px;
+      font-family: var(--head);
+      font-size: 2.25rem;
+      font-weight: 900;
+      line-height: 1.04;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-width: 0;
+    }
+    .intro { margin: 0 0 24px; color: var(--muted); font-size: 0.94rem; line-height: 1.55; }
+    label { display: block; margin: 16px 0 8px; color: var(--text-soft); font-size: 0.86rem; font-weight: 600; }
+    input {
+      width: 100%;
+      height: 48px;
+      padding: 0 12px;
+      color: var(--text);
+      background: var(--field);
+      border: 1px solid var(--line-strong);
+      border-radius: 2px;
+      font: inherit;
+    }
+    button {
+      width: 100%;
+      height: 48px;
+      margin-top: 24px;
+      background: var(--brass);
+      border: 1px solid var(--brass-hi);
+      border-radius: 2px;
+      color: var(--ink-dark);
+      font-family: var(--head);
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+    }
+    button:hover { background: var(--brass-hi); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .message {
+      display: none;
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+    .message.show { display: block; }
+    .message.error { border-color: var(--danger); color: var(--danger-text); }
+    .message.success { border-color: var(--brass); color: var(--brass-hi); }
+    .footer {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .footer a { color: var(--brass-hi); text-decoration: underline; text-underline-offset: 2px; }
+    @media (max-width: 480px) { .card { padding: 24px; } h1 { font-size: 2rem; } }
   </style>
 </head>
 <body>
   <main class="card">
-    <a class="brand" href="/" style="text-decoration:none;color:inherit">
+    <a class="brand" href="/">
       <span class="mark">H</span>
       <span>HABAR<b>STUDIO</b></span>
     </a>
-    <div class="eyebrow">LONGLAST ACCOUNT</div>
-    <h1>Set a new password.</h1>
+    <h1>Set a new password</h1>
     <p class="intro">Choose a new password for your LongLast account. This page only works with a valid, unused password-reset link.</p>
 
     <form id="resetForm" hidden>

@@ -1276,8 +1276,8 @@ function drainCombatEvents() {
       battleRenderer.addPopup(ev.x, ev.y, ev.crit ? `${ev.amount}!!` : `-${ev.amount}`, ev.crit ? '#f6cf5e' : ev.color, ev.crit);
       battleRenderer.addSlash(ev.x, ev.y, ev.crit ? '#fef08a' : (combatSim?.swordColor || '#e2e8f0'));
       if (ev.crit) {
-        battleRenderer.triggerShake(5);
-        battleRenderer.addFireExplosion(ev.x, ev.y, 34);
+        battleRenderer.triggerShake(4);
+        battleRenderer.addFireExplosion(ev.x, ev.y, 20);
         battleRenderer.addLightning(ev.x, Math.max(0, ev.y - 0.8), ev.x, ev.y, '#c084fc');
         audio.crit();
       } else if (ev.blocked || ev.shielded) {
@@ -1295,15 +1295,14 @@ function drainCombatEvents() {
       audio.evolve();
     } else if (ev.type === 'death') {
       const pt = battleRenderer.cellCenter(ev.x, ev.y);
-      battleRenderer.addFireExplosion(ev.x, ev.y, 40);
-      battleRenderer.spawnBurst(pt.x, pt.y, ev.color || '#f97316', 14, 95);
+      battleRenderer.addFireExplosion(ev.x, ev.y, 24);
+      battleRenderer.spawnBurst(pt.x, pt.y, ev.color || '#f97316', 6, 75);
       battleRenderer.addGem(ev.x, ev.y);
-      battleRenderer.triggerShake(4.5);
+      battleRenderer.triggerShake(3);
       audio.death();
     } else if (ev.type === 'shockwave') {
-      battleRenderer.triggerShake(10);
-      battleRenderer.addFireExplosion(ev.x, ev.y, 64);
-      battleRenderer.addFirePatch(ev.x, ev.y, 2.8);
+      battleRenderer.triggerShake(6);
+      battleRenderer.addFireExplosion(ev.x, ev.y, 32);
       battleRenderer.addPillar(ev.x, ev.y, '#ef4444');
       audio.fireball();
     } else if (ev.type === 'corrupt_reel') {
@@ -1331,12 +1330,11 @@ function drainCombatEvents() {
     } else if (ev.type === 'ability') {
       battleRenderer.addPopup(ev.x, Math.max(0, ev.y - 0.3), ev.name, ev.color, false);
       if (/fire|ember|pyro|inferno|meteor|blast|blaze|burn|flame|ash|magma/i.test(ev.name || '')) {
-        battleRenderer.addFireExplosion(Math.min(4, ev.x + 0.8), ev.y, 52);
-        battleRenderer.addFirePatch(Math.min(4, ev.x + 1.0), ev.y, 2.6);
-        battleRenderer.triggerShake(6);
+        battleRenderer.addFireExplosion(Math.min(4, ev.x + 0.8), ev.y, 26);
+        battleRenderer.triggerShake(4);
         audio.fireball();
       } else if (/nova|storm|bloom|surge|lance/i.test(ev.name || '')) {
-        battleRenderer.addFireExplosion(Math.min(4, ev.x + 1.0), ev.y, 44);
+        battleRenderer.addFireExplosion(Math.min(4, ev.x + 1.0), ev.y, 22);
         battleRenderer.addLightning(ev.x, ev.y, Math.min(4, ev.x + 2), ev.y, '#e879f9');
         audio.lightning();
       } else {

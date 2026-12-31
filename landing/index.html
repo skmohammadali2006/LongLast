@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LongLast — Tactical Slot Auto-Battler for Android</title>
+  <title>LongLast: Tactical Slot Auto-Battler for Android</title>
   <meta name="description" content="Pull the 3x3 slot lever to recruit units, fuse matching heroes, and clear 8 arenas against escalating waves and 5 bosses." />
   <meta property="og:title" content="LongLast" />
   <meta property="og:description" content="3x3 slot-drafting auto-battler for Android by Habar Studio." />
@@ -34,7 +34,7 @@
         <a href="#bosses">Bosses</a>
         <a href="about.html">About</a>
         <a href="contact.html">Contact</a>
-        <a class="btn btn-sm btn-play" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get it on itch.io</a>
+        <a class="btn btn-sm btn-play" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get on itch.io</a>
       </nav>
     </div>
   </header>
@@ -44,7 +44,7 @@
       <div class="container hero-grid">
         <div>
           <h1 class="hero-title">LONG<span>LAST</span></h1>
-          <p class="hero-sub">A tactical auto-battler for Android. Pull the 3×3 reel to recruit your squad, merge matching heroes, and defend 8 arenas against waves and five bosses.</p>
+          <p class="hero-sub">Draft fighters on a 3×3 reel, merge matches, defend eight arenas.</p>
           <div class="hero-cta">
             <a class="btn btn-lg btn-play" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
             <a class="btn btn-lg btn-outline" href="#heroes">Characters</a>
@@ -65,15 +65,15 @@
         <dl class="spec-list">
           <div class="spec-item">
             <dt>Platform</dt>
-            <dd>Android (APK on itch.io)</dd>
+            <dd>Android APK on itch.io</dd>
           </div>
           <div class="spec-item">
-            <dt>Roster &amp; Maps</dt>
-            <dd>11+ fighters · 8 arenas</dd>
+            <dt>Roster &amp; maps</dt>
+            <dd>11 fighters, 8 arenas</dd>
           </div>
           <div class="spec-item">
             <dt>Saves</dt>
-            <dd>Offline Guest or email sync</dd>
+            <dd>Guest or email sync</dd>
           </div>
           <div class="spec-item">
             <dt>Ads</dt>
@@ -87,11 +87,11 @@
       <div class="container split">
         <div>
           <h2>How a Round Plays</h2>
-          <p>Each wave starts at the 3×3 slot board. Lock up to two tiles, nudge a reel, rotate a 2×2 square, or spend a Wild before you pull the lever and send your squad into battle.</p>
+          <p>Each wave starts on the 3×3 reel. Lock tiles, nudge a column, rotate a 2×2 block, or play a Wild before fighting.</p>
           <ul class="split-points">
-            <li>Sword clashes, chest-aimed fire projectiles, and shield blocks run in real time.</li>
-            <li>Bandages earned from waves and rewards revive fallen heroes mid-fight.</li>
-            <li>Pick which units enter combat and leave the rest on the bench.</li>
+            <li>Sword clashes, fire blasts, and shield blocks run live.</li>
+            <li>Bandages earned from waves revive fallen fighters mid-battle.</li>
+            <li>Choose active fighters and keep the rest in reserve.</li>
           </ul>
         </div>
         <div class="split-frame">
@@ -109,27 +109,27 @@
         <div class="ledger-grid">
           <div class="ledger-row">
             <h3>Locks, Nudges &amp; Rotations</h3>
-            <p>Hold strong tiles, push a column up or down, or rotate 2×2 clusters to finish a triple match.</p>
+            <p>Hold tiles, shift a column, or turn 2×2 blocks into triples.</p>
           </div>
           <div class="ledger-row">
             <h3>Absorb &amp; Evolve</h3>
-            <p>Feed duplicate recruits into your frontline to carry traits, elements, and stronger stat tiers.</p>
+            <p>Merge duplicates to keep traits and advance unit tiers.</p>
           </div>
           <div class="ledger-row">
             <h3>Branching World Maps</h3>
-            <p>Choose your path through standard fights, elites, shrines, treasure caches, and forge shops across 10 nodes.</p>
+            <p>Ten nodes per arena with fights, elites, shrines, and shops.</p>
           </div>
           <div class="ledger-row">
             <h3>12-Node Skill Tree</h3>
-            <p>Spend Embers earned from clears on permanent Economy, Combat, and Tactics upgrades.</p>
+            <p>Spend Embers on permanent Economy, Combat, and Tactics perks.</p>
           </div>
           <div class="ledger-row">
             <h3>Hero Forge &amp; Swords</h3>
-            <p>Create custom fighters, equip forged blades from the store, and unlock battle emotes and UI themes.</p>
+            <p>Build custom fighters, equip store blades, emotes, and themes.</p>
           </div>
           <div class="ledger-row">
             <h3>Battle Reports</h3>
-            <p>Every fight records damage totals locally and syncs to your account when signed in.</p>
+            <p>Every fight logs damage locally and syncs to your account.</p>
           </div>
         </div>
       </div>
@@ -139,21 +139,21 @@
       <div class="container">
         <div class="section-head">
           <h2>Characters</h2>
-          <p>Every frontline fighter, mage, ranger, and mercenary in the roster.</p>
+          <p>Frontline fighters, mages, rangers, and mercenaries.</p>
         </div>
         <div class="swipe-wrap">
           <div class="deck-stage" id="deckStage" tabindex="0" aria-label="Swipeable character cards"></div>
           <div class="deck-info">
-            <span class="deck-role" id="deckRole">Frontline</span>
             <h3 id="deckName">Vanguard</h3>
+            <p class="deck-role" id="deckRole">Frontline</p>
             <p class="deck-desc" id="deckDesc">Balanced sword duelist built to hold the center row and scale with forged blades.</p>
             <div class="deck-controls">
-              <button type="button" class="deck-btn" id="deckPrev" aria-label="Previous character">‹</button>
+              <button type="button" class="deck-btn" id="deckPrev" aria-label="Previous character"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
               <span class="deck-count" id="deckCount">1 / 11</span>
-              <button type="button" class="deck-btn" id="deckNext" aria-label="Next character">›</button>
+              <button type="button" class="deck-btn" id="deckNext" aria-label="Next character"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
               <button type="button" class="sfx-toggle on" data-sfx-toggle aria-pressed="true">Sound: On</button>
             </div>
-            <p class="deck-hint">Swipe or drag the card left or right.</p>
+            <p class="deck-hint">Swipe or drag the card.</p>
             <div class="deck-pills" id="deckPills"></div>
           </div>
         </div>
@@ -164,17 +164,17 @@
       <div class="container">
         <div class="section-head">
           <h2>Arenas</h2>
-          <p>Eight maps across the campaign and Infinite Mode.</p>
+          <p>Eight maps across Campaign and Infinite Mode.</p>
         </div>
         <div class="arena-tabs" id="arenaTabs" role="tablist" aria-label="Arenas"></div>
         <div class="arena-swipe-stage" id="arenaStage" tabindex="0" aria-label="Swipeable arenas"></div>
         <div class="arena-bar">
           <div class="deck-controls">
-            <button type="button" class="deck-btn" id="arenaPrev" aria-label="Previous arena">‹</button>
+            <button type="button" class="deck-btn" id="arenaPrev" aria-label="Previous arena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
             <span class="deck-count" id="arenaCount">1 / 8</span>
-            <button type="button" class="deck-btn" id="arenaNext" aria-label="Next arena">›</button>
+            <button type="button" class="deck-btn" id="arenaNext" aria-label="Next arena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
           </div>
-          <span class="muted">Swipe or drag left or right to switch arenas.</span>
+          <span class="muted">Swipe to switch arenas.</span>
         </div>
       </div>
     </section>
@@ -183,20 +183,20 @@
       <div class="container">
         <div class="section-head">
           <h2>Bosses</h2>
-          <p>Four featured portraits from the boss encounters.</p>
+          <p>Four featured boss encounters.</p>
         </div>
         <div class="swipe-wrap">
           <div class="deck-stage" id="bossStage" tabindex="0" aria-label="Swipeable boss cards"></div>
           <div class="deck-info">
-            <span class="deck-role" id="bossRole">Siege Juggernaut</span>
             <h3 id="bossName">Gatebreaker</h3>
+            <p class="deck-role" id="bossRole">Siege Juggernaut</p>
             <p class="deck-desc" id="bossDesc">Crushing heavy bruiser that slams the frontline with high-damage shockwaves.</p>
             <div class="deck-controls">
-              <button type="button" class="deck-btn" id="bossPrev" aria-label="Previous boss">‹</button>
+              <button type="button" class="deck-btn" id="bossPrev" aria-label="Previous boss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
               <span class="deck-count" id="bossCount">1 / 4</span>
-              <button type="button" class="deck-btn" id="bossNext" aria-label="Next boss">›</button>
+              <button type="button" class="deck-btn" id="bossNext" aria-label="Next boss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
             </div>
-            <p class="deck-hint">Swipe or drag the boss card left or right.</p>
+            <p class="deck-hint">Swipe or drag the card.</p>
             <div class="deck-pills" id="bossPills"></div>
           </div>
         </div>
@@ -211,23 +211,23 @@
         <div class="modes-list">
           <div class="mode-row">
             <h3>Campaign</h3>
-            <p>12 waves across 8 arenas ending with boss fights.</p>
+            <p>12 waves across 8 arenas ending in boss fights.</p>
           </div>
           <div class="mode-row">
             <h3>Infinite Mode</h3>
-            <p>Stages keep scaling 10–20% harder every level.</p>
+            <p>Each stage scales 10 to 20 percent harder.</p>
           </div>
           <div class="mode-row">
             <h3>Boss Rush</h3>
-            <p>Five world bosses back-to-back.</p>
+            <p>Five world bosses back to back.</p>
           </div>
           <div class="mode-row">
             <h3>Local 2P Duel</h3>
-            <p>Pass-and-play drafts and shareable Army Code matches.</p>
+            <p>Pass-and-play drafts and Army Code matches.</p>
           </div>
           <div class="mode-row">
             <h3>Forge Treasury</h3>
-            <p>Gems, Coins, and Health Bandages collected during runs.</p>
+            <p>Gems, Coins, and Bandages earned on runs.</p>
           </div>
         </div>
       </div>
@@ -239,11 +239,11 @@
           <img src="assets/app_icon.jpg" alt="LongLast icon" class="dl-icon" />
           <div>
             <h2>Get LongLast on itch.io</h2>
-            <p>Play offline as a Guest or sign in with email to keep heroes, swords, skill tree perks, and purchase records synced across Android devices.</p>
+            <p>Play offline as a Guest or sign in with email to keep saves, heroes, and purchase history synced.</p>
             <div class="dl-actions">
               <a class="btn btn-lg btn-play" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get the Game on itch.io</a>
             </div>
-            <p class="dl-note">Enable "Install unknown apps" once in Android settings when installing the APK directly.</p>
+            <p class="dl-note">Enable “Install unknown apps” once in Android settings when installing the APK.</p>
           </div>
         </div>
       </div>
@@ -257,15 +257,15 @@
         <div class="faq-list">
           <details open>
             <summary>Do I need an account to play?</summary>
-            <p>No. Tap Play Offline / Guest to start immediately. If you sign up later, your local progress moves into your account automatically.</p>
+            <p>No. Play offline as a Guest; signing up later moves local progress into your account automatically.</p>
           </details>
           <details>
             <summary>How do cloud saves work?</summary>
-            <p>When signed in, saves sync automatically after battles, upgrades, store purchases, and profile edits.</p>
+            <p>When signed in, progress syncs automatically after battles, upgrades, store orders, and profile edits.</p>
           </details>
           <details>
             <summary>How do I delete my account?</summary>
-            <p>Open Account → Hub → Delete Account inside the game, or send a request on the <a class="inline-link" href="contact.html">Contact</a> page.</p>
+            <p>Open Account, Hub, Delete Account in-game, or write via the <a class="inline-link" href="contact.html">Contact</a> page.</p>
           </details>
           <details>
             <summary>Are there forced ads?</summary>
@@ -284,14 +284,14 @@
             <img src="assets/app_icon.jpg" alt="LongLast" class="brand-icon sm" />
             <span class="brand-name">LONG<span>LAST</span></span>
           </div>
-          <p class="muted" style="margin-top:10px;max-width:280px;">Developed by <strong class="studio-highlight">Habar Studio</strong>.</p>
+          <p class="muted" style="margin-top:12px;max-width:280px;">Developed by <strong class="studio-highlight">Habar Studio</strong>.</p>
           <div class="studio-row">
             <img src="favicon.jpg" alt="Habar Studio" class="studio-logo" />
             <span class="muted">Habar Studio</span>
           </div>
         </div>
         <div class="footer-col">
-          <h4>Game</h4>
+          <h3>Game</h3>
           <a href="#gameplay">Gameplay</a>
           <a href="#heroes">Characters</a>
           <a href="#arenas">Arenas</a>
@@ -299,13 +299,13 @@
           <a href="#download">Download</a>
         </div>
         <div class="footer-col">
-          <h4>Studio</h4>
+          <h3>Studio</h3>
           <a href="about.html">About Us</a>
           <a href="contact.html">Contact Us</a>
           <a href="https://itch.io" target="_blank" rel="noopener noreferrer">itch.io</a>
         </div>
         <div class="footer-col">
-          <h4>Policies</h4>
+          <h3>Policies</h3>
           <a href="privacy.html">Privacy Policy</a>
           <a href="terms.html">Terms &amp; Conditions</a>
           <a href="refund-policy.html">Refund Policy</a>

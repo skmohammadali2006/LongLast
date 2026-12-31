@@ -661,19 +661,17 @@ local function drain_events()
       audio.play("arrow")
     elseif ev.type == "fire" then
       local fy = battle_view.body_y(py, ev.fromBoss)
-      battle_view.burst(ctx.bv, px, fy, { 1.0, 0.72, 0.22 }, 7)
+      battle_view.burst(ctx.bv, px, fy, { 1.0, 0.72, 0.22 }, 2)
       audio.play("fireball")
     elseif ev.type == "fire_impact" then
       local iy = battle_view.body_y(py, ev.isBoss)
-      battle_view.add_fire_blast(ctx.bv, px, iy, ev.isBoss and 46 or 36)
-      battle_view.add_fire(ctx.bv, px, iy, 2.4)
+      battle_view.add_fire_blast(ctx.bv, px, iy, ev.isBoss and 28 or 22)
     elseif ev.type == "dmg" then
       local hy = battle_view.body_y(py, ev.isBoss)
       battle_view.popup(ctx.bv, px, hy - 8, ev.crit and (ev.amount .. "!!") or ("-" .. ev.amount), ev.crit and P.gold or ev.color, ev.crit)
-      battle_view.add_fire(ctx.bv, px, hy, 2.8)
       if ev.crit then
-        ctx.bv.shake = 5
-        battle_view.add_fire_blast(ctx.bv, px, hy, 38)
+        ctx.bv.shake = 4
+        battle_view.add_fire_blast(ctx.bv, px, hy, 22)
         battle_view.add_lightning(ctx.bv, px, hy - 14, px, hy + 8, P.violet)
         battle_view.add_laser(ctx.bv, 310, hy, px, hy, P.crimson)
         audio.play("crit")
@@ -692,18 +690,17 @@ local function drain_events()
       audio.play("evolve")
     elseif ev.type == "death" then
       local dy = battle_view.body_y(py, ev.isBoss)
-      battle_view.add_fire_blast(ctx.bv, px, dy, 46)
-      battle_view.burst(ctx.bv, px, dy, ev.color, 12)
-      battle_view.add_fire(ctx.bv, px, dy, 3.6)
+      battle_view.add_fire_blast(ctx.bv, px, dy, 26)
+      battle_view.burst(ctx.bv, px, dy, ev.color, 6)
       battle_view.add_gem(ctx.bv, px, py)
-      ctx.bv.shake = 4
+      ctx.bv.shake = 3
       audio.play("death")
     elseif ev.type == "shockwave" then
       local sy = battle_view.body_y(py, true)
-      battle_view.add_fire_blast(ctx.bv, px, sy, 60)
+      battle_view.add_fire_blast(ctx.bv, px, sy, 34)
       battle_view.add_pillar(ctx.bv, px, py, P.crimson)
       audio.play("fireball")
-      ctx.bv.shake = 9
+      ctx.bv.shake = 6
     elseif ev.type == "banner" or ev.type == "telegraph" then
       notify(ev.text, 2.2)
       audio.play("boss")

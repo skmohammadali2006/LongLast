@@ -647,119 +647,57 @@ export class BattleRenderer {
     initSharedBackdrops();
   }
 
-  drawEmberGlow(x, y, radius = 10, seed = 0, intensity = 1.0) {
-    // Cinema-grade multi-layered roaring flame: curled smoke + radial heat bloom + 5 fluid Bezier tongues + incandescent core + cascading embers!
+  drawEmberGlow(x, y, radius = 6, seed = 0, intensity = 1.0) {
+    // Restrained small ember wisp so fighters remain completely clear during combat
     const ctx = this.ctx;
     const t = this.time;
-    const pulse = 0.72 + 0.28 * Math.sin(t * 11 + seed * 1.9);
-    const flicker = 0.85 + 0.15 * Math.sin(t * 23 + seed * 3.1);
-    const r = radius * (0.94 + 0.14 * pulse) * intensity;
-    const sway1 = Math.sin(t * 9.5 + seed * 1.7) * (r * 0.34);
-    const sway2 = Math.sin(t * 13.2 + seed * 2.9 + 1.4) * (r * 0.28);
-    const sway3 = Math.cos(t * 10.8 + seed * 0.9) * (r * 0.24);
+    const pulse = 0.78 + 0.22 * Math.sin(t * 10 + seed * 1.9);
+    const r = Math.min(5.5, Math.max(2.0, radius * 0.36)) * intensity;
+    const sway = Math.sin(t * 9 + seed * 1.7) * (r * 0.26);
 
-    // 1. Subtle rising dark-warm smoke puffs behind flame
-    ctx.save();
-    for (let i = 0; i < 2; i++) {
-      const sp = (t * 0.75 + seed * 0.4 + i * 0.5) % 1;
-      const smx = x + Math.sin(sp * 5 + seed + i * 2) * r * 0.55;
-      const smy = y - r * (0.9 + sp * 2.2);
-      ctx.globalAlpha = (1 - sp) * 0.26;
-      ctx.fillStyle = '#241410';
-      ctx.beginPath();
-      ctx.arc(smx, smy, r * (0.35 + sp * 0.48), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 2. Additive radial firelight bloom & layered fluid flame tongues
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(x, y - r * 0.35, 1, x, y - r * 0.35, r * 2.45);
-    halo.addColorStop(0, `rgba(255, 245, 190, ${(0.58 * flicker).toFixed(2)})`);
-    halo.addColorStop(0.32, `rgba(255, 150, 35, ${(0.42 * pulse).toFixed(2)})`);
-    halo.addColorStop(0.68, `rgba(220, 48, 12, ${(0.22 * pulse).toFixed(2)})`);
-    halo.addColorStop(1, 'rgba(180, 20, 0, 0)');
-    ctx.fillStyle = halo;
+    ctx.globalAlpha = 0.24 * pulse;
+    ctx.fillStyle = '#f97316';
     ctx.beginPath();
-    ctx.arc(x, y - r * 0.35, r * 2.45, 0, Math.PI * 2);
+    ctx.arc(x, y - r * 0.2, r * 1.35, 0, Math.PI * 2);
     ctx.fill();
 
-    const drawTongue = (ox, bw, h, sw, gradCols) => {
-      const fg = ctx.createLinearGradient(x + ox, y + r * 0.25, x + ox + sw, y - h);
-      fg.addColorStop(0, gradCols[0]);
-      fg.addColorStop(0.45, gradCols[1]);
-      fg.addColorStop(1, gradCols[2]);
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.moveTo(x + ox - bw, y + r * 0.22);
-      ctx.bezierCurveTo(
-        x + ox - bw * 1.15, y - h * 0.35,
-        x + ox - bw * 0.25 + sw * 0.55, y - h * 0.72,
-        x + ox + sw, y - h
-      );
-      ctx.bezierCurveTo(
-        x + ox + bw * 0.35 + sw * 0.45, y - h * 0.68,
-        x + ox + bw * 1.15, y - h * 0.32,
-        x + ox + bw, y + r * 0.22
-      );
-      ctx.closePath();
-      ctx.fill();
-    };
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.52, y + r * 0.12);
+    ctx.lineTo(x + sway, y - r * (1.35 + pulse * 0.25));
+    ctx.lineTo(x + r * 0.52, y + r * 0.12);
+    ctx.closePath();
+    ctx.fill();
 
-    // Outer crimson roaring body
-    drawTongue(0, r * 0.88, r * (2.05 + pulse * 0.5), sway1, [
-      'rgba(210, 38, 10, 0.85)', 'rgba(249, 100, 18, 0.78)', 'rgba(251, 146, 60, 0)',
-    ]);
-    // Left licking flame tongue
-    drawTongue(-r * 0.38, r * 0.52, r * (1.45 + flicker * 0.42), sway2 - r * 0.28, [
-      'rgba(234, 62, 12, 0.82)', 'rgba(251, 146, 60, 0.72)', 'rgba(253, 224, 71, 0)',
-    ]);
-    // Right licking flame tongue
-    drawTongue(r * 0.38, r * 0.5, r * (1.4 + pulse * 0.44), sway3 + r * 0.28, [
-      'rgba(234, 62, 12, 0.82)', 'rgba(251, 146, 60, 0.72)', 'rgba(253, 224, 71, 0)',
-    ]);
-    // Bright amber-gold main flame core
-    drawTongue(0, r * 0.54, r * (1.58 + flicker * 0.32), sway2 * 0.65, [
-      'rgba(255, 195, 45, 0.92)', 'rgba(254, 240, 138, 0.86)', 'rgba(255, 180, 40, 0)',
-    ]);
-    // Incandescent white-hot inner flame heart
-    drawTongue(0, r * 0.28, r * (0.95 + pulse * 0.22), sway1 * 0.3, [
-      'rgba(255, 255, 240, 0.98)', 'rgba(255, 248, 195, 0.88)', 'rgba(253, 224, 71, 0)',
-    ]);
+    ctx.globalAlpha = 0.48;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.ellipse(x + sway * 0.3, y - r * 0.2, r * 0.24, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 3. Cascading upward embers with velocity glow streaks
-    const emberCount = Math.max(4, Math.min(7, Math.round(r * 0.42)));
-    for (let i = 0; i < emberCount; i++) {
-      const ep = (t * (1.4 + (i % 3) * 0.35) + seed * 0.7 + i * (1 / emberCount)) % 1;
-      const ex = x + Math.sin(seed * 2.1 + i * 2.7 + t * 7.5) * r * (0.65 + ep * 0.55);
-      const ey = y - ep * r * 3.4;
-      const sz = (1 - ep * 0.55) * (i % 2 === 0 ? 2.1 : 1.5);
-      ctx.globalAlpha = (1 - ep) * 0.95;
-      ctx.strokeStyle = i % 2 === 0 ? '#fbbf24' : '#f97316';
-      ctx.lineWidth = sz;
-      ctx.beginPath();
-      ctx.moveTo(ex, ey);
-      ctx.lineTo(ex - sway1 * 0.14, ey + sz * 2.4);
-      ctx.stroke();
-      ctx.fillStyle = '#fffde6';
-      ctx.beginPath();
-      ctx.arc(ex, ey, sz * 0.55, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const ep = (t * 1.4 + seed) % 1;
+    ctx.globalAlpha = (1 - ep) * 0.48;
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(x + Math.sin(seed + t * 6) * r * 0.55, y - ep * r * 2.2, 1.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
-  addFireExplosion(col, row, radius = 44) {
+  addFireExplosion(col, row, radius = 22) {
     const pt = this.cellCenter(col, row);
+    const r = Math.min(18, Math.max(10, radius * 0.34));
     this.fireBlasts.push({
-      x: pt.x, y: pt.y - 20, radius,
-      life: 0.62, maxLife: 0.62,
+      x: pt.x, y: pt.y - 20, radius: r,
+      life: 0.24, maxLife: 0.24,
       seed: Math.random() * 12,
     });
-    if (this.fireBlasts.length > 10) this.fireBlasts.shift();
-    this.spawnBurst(pt.x, pt.y - 20, '#fbbf24', 12, 115);
-    this.spawnBurst(pt.x, pt.y - 20, '#ef4444', 10, 88);
+    if (this.fireBlasts.length > 4) this.fireBlasts.shift();
+    this.spawnBurst(pt.x, pt.y - 20, '#fbbf24', 2, 70);
+    this.spawnBurst(pt.x, pt.y - 20, '#ef4444', 2, 55);
   }
 
   drawPixelFlame(x, y, scale = 1.0, seed = 0) {
@@ -805,15 +743,16 @@ export class BattleRenderer {
     this.crescents.push({ x: pt.x, y: pt.y - 6, color, life: 0.36, maxLife: 0.36 });
   }
 
-  addFirePatch(col, row, dur = 3.2) {
+  addFirePatch(col, row, dur = 0.9) {
     const pt = this.cellCenter(col, row);
+    const d = Math.min(0.9, dur);
     this.firePatches.push({
-      x: pt.x + (Math.random() - 0.5) * 16,
-      y: pt.y - 18 + (Math.random() - 0.5) * 8,
-      life: dur, maxLife: dur,
+      x: pt.x + (Math.random() - 0.5) * 10,
+      y: pt.y + 8 + (Math.random() - 0.5) * 4,
+      life: d, maxLife: d,
       seed: Math.random() * 10,
     });
-    if (this.firePatches.length > 18) this.firePatches.shift();
+    if (this.firePatches.length > 3) this.firePatches.shift();
   }
 
   addLaser(fromCol, fromRow, toCol, toRow, color = '#ef4444') {
@@ -1412,11 +1351,9 @@ export class BattleRenderer {
     // Per-emote animated world VFX around/over character body!
     if (emote) this.drawEmoteCharacterFx(emote, drawCx, drawCy + bob, drawW, drawH);
 
-    // Engulfing multi-tongue flame aura around burning characters!
+    // Subtle single burn-status pip at foot edge so character stays 100% visible
     if (burn) {
-      this.drawEmberGlow(cx - drawW * 0.24, cy - drawH * 0.08 + bob, 8.5, bobPhase, 1.0);
-      this.drawEmberGlow(cx + drawW * 0.22, cy - drawH * 0.05 + bob, 7.5, bobPhase + 2.4, 0.92);
-      this.drawEmberGlow(cx, cy - drawH * 0.35 + bob, 8, bobPhase + 4.7, 0.95);
+      this.drawEmberGlow(cx + drawW * 0.28, cy + drawH * 0.22 + bob, 4.5, bobPhase, 0.75);
     }
     const visTop = hd
       ? (cy - (isBoss ? Math.round(scale * 26) : Math.round(scale * 22)) * 0.72)
@@ -1497,24 +1434,18 @@ export class BattleRenderer {
 
     // Boss HP Bar cleanly spanning top inside frame
     if (mode === 'combat' && combatSim) {
-      // Active burning ground tiles (Ash Colossus / Redrock Canyon) — roaring magma wall + undulating flames!
+      // Active burning ground tiles — faint floor edge glow so fighters remain fully readable
       if (combatSim.burningTiles && combatSim.burningTiles.length) {
         const bm = this.getBoardMetrics();
         for (const bt of combatSim.burningTiles) {
           const ry = bm.laneTop + bt.row * bm.cellH;
-          const lava = ctx.createLinearGradient(0, ry, 0, ry + bm.cellH);
-          lava.addColorStop(0, 'rgba(234, 88, 12, 0.14)');
-          lava.addColorStop(0.5, 'rgba(220, 38, 38, 0.34)');
-          lava.addColorStop(1, 'rgba(251, 146, 60, 0.22)');
-          ctx.fillStyle = lava;
-          ctx.fillRect(bm.wallW, Math.round(ry), Math.round(bm.gridW), Math.round(bm.cellH));
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.55)';
-          ctx.fillRect(bm.wallW, Math.round(ry), Math.round(bm.gridW), 2);
+          ctx.fillStyle = 'rgba(234, 88, 12, 0.12)';
+          ctx.fillRect(bm.wallW, Math.round(ry + bm.cellH - 10), Math.round(bm.gridW), 10);
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
           ctx.fillRect(bm.wallW, Math.round(ry + bm.cellH - 2), Math.round(bm.gridW), 2);
-          for (let fx = 0; fx < 8; fx++) {
-            const xPos = bm.wallW + ((fx + 0.5) / 8) * bm.gridW;
-            const yOff = Math.sin(this.time * 5 + fx * 1.4) * 4;
-            this.drawEmberGlow(xPos, ry + bm.cellH * 0.68 + yOff, 11 + (fx % 2) * 3, fx * 1.3 + bt.row, 1.05);
+          for (let fx = 0; fx < 3; fx++) {
+            const xPos = bm.wallW + ((fx + 0.5) / 3) * bm.gridW;
+            this.drawEmberGlow(xPos, ry + bm.cellH - 4, 4.5, fx * 1.3 + bt.row, 0.65);
           }
         }
       }
@@ -1804,88 +1735,48 @@ export class BattleRenderer {
           ctx.fillRect(-14, 1, 3, 2);
           ctx.restore();
         } else {
-          // Roaring multi-layered fire comet / arcane energy bolt with curling smoke, flame tongues & embers!
+          // Sleek compact bolt with short subtle trail so fighters stay clearly readable
           const isFire = p.kind !== 'aether' && p.kind !== 'hex';
           const outerCol = p.kind === 'aether' ? '#38bdf8' : p.kind === 'hex' ? '#a855f7' : '#dc2626';
           const midCol   = p.kind === 'aether' ? '#bae6fd' : p.kind === 'hex' ? '#e879f9' : '#f97316';
           const hotCol   = p.kind === 'aether' ? '#e0f2fe' : p.kind === 'hex' ? '#fae8ff' : '#fde047';
 
-          // Soft dark soot smoke wake behind firebolts
-          if (isFire) {
-            ctx.save();
-            for (let s = 7; s >= 2; s--) {
-              const pt0 = posAt(Math.max(0, t - s * 0.055));
-              ctx.globalAlpha = (1 - s / 8) * 0.28;
-              ctx.fillStyle = '#241410';
-              ctx.beginPath();
-              ctx.arc(pt0.x, pt0.y - s * 0.8 + Math.sin(this.time * 16 + s) * 2.5, 4 + s * 0.9, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          // 9-segment undulating roaring flame ribbon trail
-          for (let s = 8; s >= 1; s--) {
-            const u0 = Math.max(0, t - s * 0.048);
-            const pt0 = posAt(u0);
-            const wave = Math.sin(this.time * 28 + s * 1.6) * (isFire ? 3.2 : 1.5);
-            const nx = -Math.sin(ang) * wave;
-            const ny = Math.cos(ang) * wave;
-            ctx.globalAlpha = (1 - s / 9) * 0.78;
-            ctx.fillStyle = s > 5 ? outerCol : s > 2 ? midCol : hotCol;
+          for (let s = 3; s >= 1; s--) {
+            const pt0 = posAt(Math.max(0, t - s * 0.045));
+            ctx.globalAlpha = (1 - s / 4) * (isFire ? 0.45 : 0.58);
+            ctx.fillStyle = s === 3 ? outerCol : s === 2 ? midCol : hotCol;
             ctx.beginPath();
-            ctx.arc(pt0.x + nx, pt0.y + ny, Math.max(1.8, (isFire ? 9.5 : 7.2) - s * 0.85), 0, Math.PI * 2);
+            ctx.arc(pt0.x, pt0.y, Math.max(1.2, (isFire ? 3.5 : 3.8) - s * 0.7), 0, Math.PI * 2);
             ctx.fill();
           }
 
-          // Directional blazing fireball head with licking flame tips!
           ctx.save();
           ctx.translate(cur.x, cur.y);
           ctx.rotate(ang);
-          const fh = ctx.createRadialGradient(0, 0, 1, 0, 0, isFire ? 17 : 13);
-          fh.addColorStop(0, 'rgba(255,255,245,0.95)');
-          fh.addColorStop(0.32, isFire ? 'rgba(253,224,71,0.8)' : midCol);
-          fh.addColorStop(0.68, isFire ? 'rgba(249,115,22,0.45)' : outerCol);
-          fh.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = fh;
+          ctx.globalAlpha = isFire ? 0.28 : 0.34;
+          ctx.fillStyle = outerCol;
           ctx.beginPath();
-          ctx.arc(0, 0, isFire ? 17 : 13, 0, Math.PI * 2);
+          ctx.arc(0, 0, isFire ? 6.2 : 6.0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Outer jagged roaring flame silhouette trailing backward
+          ctx.globalAlpha = isFire ? 0.72 : 0.82;
           ctx.fillStyle = midCol;
-          const tailLen = 19 + Math.sin(this.time * 36) * 5;
           ctx.beginPath();
-          ctx.moveTo(7, 0);
-          ctx.quadraticCurveTo(3, -8, -tailLen, -2 + Math.sin(this.time * 30) * 3);
-          ctx.quadraticCurveTo(-8, 0, -tailLen * 0.85, 3 + Math.cos(this.time * 26) * 3);
-          ctx.quadraticCurveTo(3, 8, 7, 0);
+          ctx.moveTo(5, 0);
+          ctx.lineTo(1, -3.2);
+          ctx.lineTo(-8, 0);
+          ctx.lineTo(1, 3.2);
           ctx.closePath();
           ctx.fill();
 
-          // White-hot incandescent inner spearhead
+          ctx.globalAlpha = 0.9;
           ctx.fillStyle = hotCol;
           ctx.beginPath();
-          ctx.ellipse(1, 0, 6.2, 3.8, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.ellipse(2.2, 0, 3.2, 2.0, 0, 0, Math.PI * 2);
+          ctx.ellipse(0.5, 0, 3.0, 1.8, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-
-          // Trailing bright ember sparks snapping off the comet!
-          for (let i = 0; i < 3; i++) {
-            const sp = posAt(Math.max(0, t - 0.1 - i * 0.08));
-            const sy = Math.sin(this.time * 42 + i * 2.3 + t * 14) * 5;
-            ctx.globalAlpha = 0.9;
-            ctx.fillStyle = i === 0 ? '#ffffff' : '#fde047';
-            ctx.beginPath();
-            ctx.arc(sp.x, sp.y + sy, i === 0 ? 1.8 : 1.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
           ctx.restore();
         }
       }
@@ -1915,66 +1806,29 @@ export class BattleRenderer {
       ctx.fillRect(Math.round(av.x), Math.round(av.y - 2), 4, 4);
     }
 
-    // Roaring multi-layered ground fire blazes (fade gently as life expires!)
+    // Restrained ground embers (fade fast so fighters stay clear)
     for (const f of this.firePatches) {
-      const lifeRatio = Math.min(1, f.life / Math.max(0.4, f.maxLife * 0.35));
-      this.drawEmberGlow(f.x, f.y - 2, 13.5 * Math.max(0.45, lifeRatio), f.seed, lifeRatio);
+      const lifeRatio = Math.min(1, f.life / Math.max(0.25, f.maxLife * 0.4));
+      this.drawEmberGlow(f.x, f.y, 6 * Math.max(0.45, lifeRatio), f.seed, lifeRatio);
     }
 
-    // Explosive Fire Blasts (shockwave ring + radial roaring flame tongues + white-hot core + dark smoke!)
+    // Compact quick hit flash for fire impacts
     for (const b of this.fireBlasts) {
       const p = 1 - Math.max(0, b.life / b.maxLife);
       const fade = Math.max(0, b.life / b.maxLife);
       ctx.save();
       ctx.translate(Math.round(b.x), Math.round(b.y));
-      // Expanding dark smoke ring
-      ctx.globalAlpha = fade * 0.38;
-      ctx.fillStyle = '#241410';
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + b.seed;
-        const d = b.radius * (0.28 + p * 0.9);
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * d, Math.sin(a) * d * 0.72 - p * 18, 9 + p * 10, 0, Math.PI * 2);
-        ctx.fill();
-      }
       ctx.globalCompositeOperation = 'lighter';
-      // Shockwave heat ring
-      ctx.globalAlpha = fade * 0.85;
-      ctx.strokeStyle = p < 0.35 ? '#fef08a' : '#f97316';
-      ctx.lineWidth = Math.max(1.5, 6 * fade);
+      ctx.globalAlpha = fade * 0.42;
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = Math.max(1, 2 * fade);
       ctx.beginPath();
-      ctx.ellipse(0, 4, b.radius * (0.35 + p * 1.15), b.radius * (0.22 + p * 0.7), 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 2, b.radius * (0.4 + p * 0.85), b.radius * (0.28 + p * 0.52), 0, 0, Math.PI * 2);
       ctx.stroke();
-
-      // 10 radial roaring flame tongues fanning outward!
-      const rad = b.radius * (0.3 + p * 0.85);
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + b.seed * 0.5;
-        const len = rad * (0.75 + 0.35 * Math.sin(i * 3.1 + p * 10));
-        ctx.save();
-        ctx.rotate(a);
-        const fg = ctx.createLinearGradient(0, 0, len, 0);
-        fg.addColorStop(0, `rgba(255,255,240,${fade})`);
-        fg.addColorStop(0.4, `rgba(251,146,60,${fade * 0.9})`);
-        fg.addColorStop(1, 'rgba(220,38,38,0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.moveTo(0, -8 * fade);
-        ctx.quadraticCurveTo(len * 0.55, -12 * fade, len, 0);
-        ctx.quadraticCurveTo(len * 0.55, 12 * fade, 0, 8 * fade);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // White-hot center flash
-      const core = ctx.createRadialGradient(0, 0, 1, 0, 0, rad * 0.65);
-      core.addColorStop(0, `rgba(255,255,250,${fade})`);
-      core.addColorStop(0.5, `rgba(253,224,71,${fade * 0.7})`);
-      core.addColorStop(1, 'rgba(249,115,22,0)');
-      ctx.fillStyle = core;
+      ctx.globalAlpha = fade * 0.34;
+      ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.arc(0, 0, rad * 0.65, 0, Math.PI * 2);
+      ctx.arc(0, 0, b.radius * 0.34 * fade, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1997,33 +1851,20 @@ export class BattleRenderer {
       ctx.restore();
     }
 
-    // Towering roaring sky fire pillars (molten gradient core + rising base blaze + heat waves!)
+    // Slim translucent sky pillar strike
     for (const pl of this.pillars) {
       const a = Math.max(0, pl.life / pl.maxLife);
-      const pw = Math.round(24 + (1 - a) * 42);
+      const pw = Math.round(8 + (1 - a) * 10);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const pg = ctx.createLinearGradient(pl.x - pw / 2, 0, pl.x + pw / 2, 0);
-      pg.addColorStop(0, 'rgba(220,38,38,0)');
-      pg.addColorStop(0.28, pl.color);
-      pg.addColorStop(0.5, '#fff7d6');
-      pg.addColorStop(0.72, pl.color);
-      pg.addColorStop(1, 'rgba(220,38,38,0)');
-      ctx.globalAlpha = a * 0.95;
-      ctx.fillStyle = pg;
-      ctx.fillRect(Math.round(pl.x - pw / 2), 0, pw, Math.round(pl.y + 18));
-      // Undulating edge flames licking up the pillar
-      ctx.fillStyle = '#fde047';
-      ctx.globalAlpha = a * 0.85;
-      for (let k = 0; k < 5; k++) {
-        const ky = pl.y - ((this.time * 240 + k * 56) % (pl.y + 40));
-        const kx = pl.x + Math.sin(this.time * 18 + k * 2.1) * (pw * 0.35);
-        ctx.beginPath();
-        ctx.ellipse(kx, ky, 5, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.globalAlpha = a * 0.34;
+      ctx.fillStyle = pl.color;
+      ctx.fillRect(Math.round(pl.x - pw / 2), 0, pw, Math.round(pl.y + 10));
+      ctx.globalAlpha = a * 0.42;
+      ctx.fillStyle = '#fff7d6';
+      ctx.fillRect(Math.round(pl.x - pw * 0.2), 0, Math.round(pw * 0.4), Math.round(pl.y + 10));
       ctx.restore();
-      this.drawEmberGlow(pl.x, pl.y + 4, 18 * a, pl.x * 0.1, a);
+      this.drawEmberGlow(pl.x, pl.y + 6, 5 * a, pl.x * 0.1, a);
     }
 
     // Crescent energy slash waves (additive glow!)
