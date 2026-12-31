@@ -148,31 +148,26 @@ async function systemHealth(root){
  document.getElementById("healthRefresh").onclick=()=>systemHealth(root);
 }
 
-const balanceStatFields=[
- ["hp","HP"],["attack","Attack"],["magic","Magic"],["attack_speed","Attack speed"],
- ["armor","Armour"],["resistance","Resistance"],["range","Range"],["move_speed","Move speed"]
+
+const balanceCombatFields=[
+ ["armor_effectiveness","Armour effectiveness"],["critical_damage","Critical damage"],
+ ["healing","Healing received"],["player_damage_output","Player damage output"],
+ ["enemy_damage_output","Enemy damage output"],["ability_damage","Ability damage"]
 ];
-const balanceGlobalFields=[
- ["player_hp","Player HP"],["player_damage","Player damage"],["player_attack_speed","Player attack speed"],["player_defense","Player defence"],
- ["enemy_hp","Enemy HP"],["enemy_damage","Enemy damage"],["enemy_attack_speed","Enemy attack speed"],["enemy_defense","Enemy defence"],
- ["wave_difficulty","Wave difficulty"],["gold_rewards","Gold rewards"]
-];
-const balanceUnits=["vanguard","ironclad","skirmisher","arcanist","warg","wisp","sentinel","alchemist","knight","bombardier"];
-const balanceEnemies=["swarmer","shieldbearer","archer","assassin","healer","summoner","disruptor","mimic"];
-const balanceBosses=["gatebreaker","reel_eater","ash_colossus","mirror_queen","time_warden"];
-const balanceArenas=["ancient_forest","void_realm","volcanic_lands","frozen_kingdom","sky_citadel","sunken_sanctum","obsidian_caldera","starlight_nexus"];
-const balanceNames={
- vanguard:"Vanguard",ironclad:"Ironclad",skirmisher:"Skirmisher",arcanist:"Arcanist",warg:"Warg Rider",
- wisp:"Ember Wisp",sentinel:"Runeguard",alchemist:"Plaguewright",knight:"Storm Knight",bombardier:"Bombardier",
- swarmer:"Ash Crawler",shieldbearer:"Obsidian Guard",archer:"Cinder Bolt",assassin:"Shade Blade",healer:"Ember Mender",
- summoner:"Rift Caller",disruptor:"Null Hexer",mimic:"Shard Mimic",
- gatebreaker:"The Gatebreaker",reel_eater:"The Reel Eater",ash_colossus:"The Ash Colossus",
- mirror_queen:"The Mirror Queen",time_warden:"The Time Warden",
- ancient_forest:"Ancient Forest",void_realm:"Void Realm",volcanic_lands:"Volcanic Lands",frozen_kingdom:"Frozen Kingdom",
- sky_citadel:"Sky Citadel",sunken_sanctum:"Sunken Sanctum",obsidian_caldera:"Obsidian Caldera",starlight_nexus:"Starlight Nexus"
-};
+const arenaNodeTypes=["battle","elite","shop","shrine","treasure","boss"];
+const arenaEnemyIds=["swarmer","shieldbearer","archer","assassin","healer","summoner","disruptor","mimic"];
+function balanceField(path,label,value,type="text",extra=""){
+ const safe=String(value??"");
+ return '<label class="field balance-field"><span>'+esc(label)+'</span><input type="'+(type==="multiplier"||type==="number"?"number":"text")+'" value="'+esc(safe)+'" data-balance-path="'+esc(path)+'" data-balance-type="'+esc(type)+'" '+extra+' required></label>';
+}
+function balanceSelect(path,label,value,options){
+ return '<label class="field balance-field"><span>'+esc(label)+'</span><select data-balance-path="'+esc(path)+'" data-balance-type="text" required>'+options.map(v=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(v.replace(/_/g," "))+'</option>').join("")+'</select></label>';
+}
+function balanceList(path,label,value){
+ return balanceField(path,label,(Array.isArray(value)?value:[]).join(", "),"list",'placeholder="comma, separated, IDs"');
+}
 function balanceNumber(path,label,value){
- return '<label class="field balance-field"><span>'+esc(label)+'</span><input type="number" min="0.5" max="2" step="0.05" value="'+Number(value??1).toFixed(2)+'" data-balance-path="'+esc(path)+'" required></label>';
+ return balanceField(path,label,Number(value??1).toFixed(2),"multiplier",'min="0.5" max="2" step="0.05"');
 }
 function balanceGroup(title,ids,group,config){
  const rows=ids.map(id=>{
@@ -183,34 +178,58 @@ function balanceGroup(title,ids,group,config){
 }
 function balanceArenaGroup(config){
  const rows=balanceArenas.map(id=>{
-  const values=config.arenas?.[id]||{};
-  return '<article class="balance-card"><div class="balance-card-head"><strong>'+esc(balanceNames[id]||id)+'</strong><small>'+esc(id)+'</small></div><div class="balance-fields">'+balanceNumber('arenas.'+id+'.enemy_scale','Enemy scale',values.enemy_scale)+balanceNumber('arenas.'+id+'.gold_reward','Gold rewards',values.gold_reward)+'</div></article>';
+  const values=config.arenas?.[id]||{}, nodes=values.nodes||{};
+  const nodeRows=Object.keys(nodes).map(nodeId=>{
+   const node=nodes[nodeId]||{};
+   return '<details class="arena-node"><summary><strong>'+esc(node.name||nodeId)+'</strong><small>'+esc(nodeId)+' · '+esc(node.type||"battle")+'</small></summary><div class="balance-fields">'+
+    balanceField('arenas.'+id+'.nodes.'+nodeId+'.name','Node name',node.name||"","text",'maxlength="52"')+
+    balanceSelect('arenas.'+id+'.nodes.'+nodeId+'.type','Node type',node.type||"battle",arenaNodeTypes)+
+    balanceField('arenas.'+id+'.nodes.'+nodeId+'.x','Map X',node.x??50,"number",'min="5" max="95" step="1"')+
+    balanceField('arenas.'+id+'.nodes.'+nodeId+'.y','Map Y',node.y??50,"number",'min="5" max="95" step="1"')+
+    balanceField('arenas.'+id+'.nodes.'+nodeId+'.reward','Reward label',node.reward||"","text",'maxlength="90"')+
+    balanceList('arenas.'+id+'.nodes.'+nodeId+'.next','Route links',node.next||[])+
+    balanceField('arenas.'+id+'.nodes.'+nodeId+'.boss_id','Boss ID, optional',node.boss_id||"","text",'maxlength="40"')+
+   '</div></details>';
+  }).join("");
+  return '<article class="arena-editor"><div class="balance-card-head"><strong>'+esc(balanceNames[id]||id)+'</strong><small>'+esc(id)+'</small></div><div class="balance-fields balance-arena-meta">'+
+   balanceField('arenas.'+id+'.name','Arena name',values.name||balanceNames[id]||id,"text",'maxlength="52"')+
+   balanceField('arenas.'+id+'.short','Short name',values.short||id,"text",'maxlength="24"')+
+   balanceField('arenas.'+id+'.rule','Arena rule',values.rule||"","text",'maxlength="90"')+
+   balanceField('arenas.'+id+'.start_wave','Starting wave',values.start_wave??1,"number",'min="1" max="30" step="1"')+
+   balanceNumber('arenas.'+id+'.enemy_scale','Enemy scale',values.enemy_scale)+
+   balanceNumber('arenas.'+id+'.gold_reward','Gold reward',values.gold_reward)+
+   balanceField('arenas.'+id+'.boss_id','Arena boss ID',values.boss_id||"","text",'maxlength="40"')+
+   balanceList('arenas.'+id+'.enemies','Enemy roster',values.enemies||[])+
+   '</div><details class="arena-nodes"><summary><span>Branching map nodes</span><small>'+Object.keys(nodes).length+' nodes</small></summary><div class="arena-node-list">'+nodeRows+'</div></details></article>';
  }).join("");
- return '<details class="balance-group"><summary><span>Arenas</span><small>'+balanceArenas.length+' arenas · difficulty and reward</small></summary><div class="balance-card-grid">'+rows+'</div></details>';
+ return '<details class="balance-group"><summary><span>Arenas and map editor</span><small>'+balanceArenas.length+' arenas · map, enemies and branching nodes</small></summary><div class="arena-editor-list">'+rows+'</div></details>';
 }
+
 async function gameBalance(root){
  const data=await api("game.balance.get");
  const config=data.config||{};
  const global=config.global||{};
+ const combat=config.combat||{};
  const status=data.enabled!==false;
  const last=data.published_at?when(data.published_at):"Not published yet";
  const stateText=status?"Remote balance is active":"Remote balance is disabled. Bundled game values are in use.";
- root.innerHTML=heading("Live game configuration","Game balance controls","Change unit stats, enemy strength, bosses, arena difficulty and wave rewards. Changes publish to the Android and Windows clients.")+
+ root.innerHTML=heading("Live game configuration","Game balance controls","Edit fighter stats, enemy and boss strength, combat formulas, arena layouts and map routes. Published changes are downloaded by the Android and Windows game clients.")+
  '<div class="grid stats">'+stat("Configuration version","v"+fmt(data.version),"Published revision",true)+stat("Remote controls",status?"Enabled":"Disabled",stateText,status)+stat("Last publication",last,"UTC timestamp")+'</div>'+
  '<form id="balanceForm">'+
- panel("Publication status",'<label class="check"><input id="balanceEnabled" type="checkbox" '+(status?'checked':'')+'> Enable remote balance controls</label><p class="copy">Disable this switch to return all players to the balance values bundled in the game. It does not require a new APK or Windows build.</p>')+
- panel("Global multipliers",'<p class="copy">1.00× keeps the original game value. 0.80× reduces it by 20%. 1.20× increases it by 20%. Values are limited to 0.50× through 2.00×.</p><div class="balance-fields balance-global">'+balanceGlobalFields.map(([key,label])=>balanceNumber('global.'+key,label,global[key])).join("")+'</div>')+
+ panel("Publication status",'<label class="check"><input id="balanceEnabled" type="checkbox" '+(status?'checked':'')+'> Enable remote balance controls</label><p class="copy">Disable this switch to restore the bundled game balance. The game automatically returns to the built-in values after its next configuration fetch.</p>')+
+ panel("Global multipliers",'<p class="copy">1.00× keeps the current value. 0.80× reduces it by 20%. 1.20× increases it by 20%. Multiplier values are limited to 0.50× through 2.00×.</p><div class="balance-fields balance-global">'+balanceGlobalFields.map(([key,label])=>balanceNumber('global.'+key,label,global[key])).join("")+'</div>')+
+ panel("Combat formulas",'<p class="copy">These apply during combat. Armour effectiveness changes damage reduction from armour and resistance. Critical damage scales hits marked as critical. Healing adjusts all healing received.</p><div class="balance-fields balance-global">'+balanceCombatFields.map(([key,label])=>balanceNumber('combat.'+key,label,combat[key])).join("")+'</div>')+
  balanceGroup("Playable units",balanceUnits,"units",config)+
  balanceGroup("Enemy archetypes",balanceEnemies,"enemies",config)+
  balanceGroup("Boss encounters",balanceBosses,"bosses",config)+
  balanceArenaGroup(config)+
- '<div class="balance-savebar"><div><strong>Publish configuration</strong><small>New games and new waves will use this version after the client downloads it.</small></div><div class="actions"><button type="button" class="btn" id="balanceReset">Reset to 1.00×</button><button type="submit" class="btn primary" id="balancePublish">Save and publish</button></div></div></form>'+
- '<div class="notice" style="margin-top:14px">Changes are validated on the server and written to the audit trail. Existing combat encounters keep their already-created stats. Start a new run or wave to use the new balance.</div>';
+ '<div class="balance-savebar"><div><strong>Publish configuration</strong><small>Published changes apply to new encounters after clients download this version.</small></div><div class="actions"><button type="button" class="btn" id="balanceReset">Reset multipliers</button><button type="submit" class="btn primary" id="balancePublish">Save and publish</button></div></div></form>'+
+ '<div class="notice" style="margin-top:14px">The server validates every field and writes an audit entry. Existing combat encounters keep their current stats. Start a new run or arena node to use new values. The app checks for updated settings at startup.</div>';
  const form=document.getElementById("balanceForm");
  document.getElementById("balanceReset").onclick=()=>{
-  form.querySelectorAll("[data-balance-path]").forEach(input=>{input.value="1.00"});
+  form.querySelectorAll('[data-balance-type="multiplier"]').forEach(input=>{input.value="1.00"});
   document.getElementById("balanceEnabled").checked=true;
-  notify("All draft multipliers set to 1.00×. Save and publish to apply.");
+  notify("All multipliers reset to 1.00×. Map names, routes and node layouts were not changed.");
  };
  form.onsubmit=async e=>{
   e.preventDefault();
@@ -218,22 +237,38 @@ async function gameBalance(root){
   const draft=JSON.parse(JSON.stringify(config));
   draft.schema_version=1;
   draft.enabled=document.getElementById("balanceEnabled").checked;
-  const parts=(path)=>path.split(".");
   for(const input of form.querySelectorAll("[data-balance-path]")){
-   const value=Number(input.value);
-   if(!Number.isFinite(value)||value<0.5||value>2){
-    input.focus();notify("Every multiplier must be between 0.50 and 2.00.",true);return;
+   const raw=input.value;
+   const type=input.dataset.balanceType||"text";
+   let value=raw;
+   if(type==="multiplier"){
+    value=Number(raw);
+    if(!Number.isFinite(value)||value<0.5||value>2){input.focus();notify("Multipliers must be between 0.50 and 2.00.",true);return}
+   }else if(type==="number"){
+    value=Number(raw);
+    const min=input.min===""?-Infinity:Number(input.min),max=input.max===""?Infinity:Number(input.max);
+    if(!Number.isFinite(value)||value<min||value>max||((input.step==="1")&&!Number.isInteger(value))){input.focus();notify("Check the numeric value for "+(input.previousElementSibling?.textContent||"this field")+".",true);return}
+   }else if(type==="list"){
+    value=raw.split(",").map(v=>v.trim()).filter(Boolean);
+   }else{
+    value=String(raw||"").trim();
    }
-   const path=parts(input.dataset.balancePath);
+   const path=input.dataset.balancePath.split(".");
    let current=draft;
    for(let i=0;i<path.length-1;i++){current[path[i]]=current[path[i]]||{};current=current[path[i]]}
    current[path[path.length-1]]=value;
   }
-  if(!confirm("Publish version "+(Number(data.version||0)+1)+" of the game balance configuration? New sessions will use these values."))return;
+  for(const id of balanceArenas){
+   const nodes=draft.arenas?.[id]?.nodes||{};
+   const asObject={};
+   for(const [nodeId,node] of Object.entries(nodes))asObject[nodeId]=node;
+   draft.arenas[id].nodes=asObject;
+  }
+  if(!confirm("Publish game balance version "+(Number(data.version||0)+1)+"? This updates new game encounters and future sessions."))return;
   btn.disabled=true;btn.textContent="Publishing…";
   try{
    const result=await api("game.balance.update",{config:draft});
-   notify("Game balance v"+result.version+" published.");
+   notify("Game balance v"+result.version+" published and audited.");
    await load("game-balance");
   }catch(x){notify(err(x),true);btn.disabled=false;btn.textContent="Save and publish"}
  };
