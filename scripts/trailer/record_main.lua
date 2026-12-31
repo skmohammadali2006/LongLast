@@ -9,10 +9,6 @@ local full_x, full_y, full_w, full_h = 0, 0, VW, VH
 
 local FPS = 30
 local DT = 1 / FPS
-local TOTAL_FRAMES = 83 * FPS -- 83.00s real gameplay (opener + end card added in ffmpeg -> 90.00s!)
-local frame_idx = 0
-local waiting_shot = false
-local out_dir = os.getenv("CAPTURE_DIR") or "frames"
 
 -- Find internal upvalues cleanly without modifying love2d/
 local function get_uv(fn, target)
@@ -180,7 +176,8 @@ function love.load()
   local font = love.graphics.newFont(12)
   love.graphics.setFont(font)
   if love.window and love.window.setMode then
-    love.window.setMode(1280, 720, { fullscreen = false, vsync = 0, resizable = false })
+    love.window.setMode(1280, 720, { fullscreen = false, borderless = true, vsync = 0, resizable = false })
+    if love.window.setPosition then pcall(love.window.setPosition, 0, 0) end
   end
   recalc_viewport()
   app.init()
@@ -207,23 +204,30 @@ function love.load()
   ctx.screen = "menu"
   ctx.splashTimer = 0
   ctx.modal = nil
-  os.execute("mkdir -p " .. out_dir)
-  io.stderr:write("TRAILER_REC_STARTED frames=" .. TOTAL_FRAMES .. "\n")
+  io.stderr:write("TRAILER_REC_STARTED live_x11grab\n")
+  io.stderr:flush()
 end
 
--- Override love.run for deterministic exact 30fps fixed-step capture!
+-- Override love.run for smooth 30fps live capture via ffmpeg x11grab (zero glReadPixels stall!)
 function love.run()
   love.load()
-  while frame_idx < TOTAL_FRAMES do
+  local start_t = love.timer.getTime()
+  local next_frame_t = start_t
+  local end_s = 84.0
+  local count = 0
+  while true do
     if love.event then
       love.event.pump()
-      for name, a, b, c, d, e, f in love.event.poll() do
+      for name in love.event.poll() do
         if name == "quit" then return 0 end
       end
     end
 
-    local t = frame_idx * DT
-    script_step(t)
+    local now = love.timer.getTime()
+    local elapsed = now - start_t
+    if elapsed >= end_s then break end
+
+    script_step(elapsed)
     app.update(DT)
 
     love.graphics.origin()
@@ -233,29 +237,18 @@ function love.run()
     love.graphics.scale(scale, scale)
     app.draw(480, 270, full_x, full_y, full_w, full_h)
     love.graphics.pop()
-
-    -- Save exact frame as PNG (via raw FileData -> disk directly, zero async race!)
-    local path = string.format("%s/f_%05d.png", out_dir, frame_idx)
-    local done_cap = false
-    love.graphics.captureScreenshot(function(imgdata)
-      local fd = imgdata:encode("png")
-      local fh = io.open(path, "wb")
-      if fh then fh:write(fd:getString()); fh:close() end
-      done_cap = true
-    end)
     love.graphics.present()
-    -- Flush screenshot callback synchronously before next frame
-    local spins = 0
-    while not done_cap and spins < 100 do
-      if love.event then love.event.pump() end
-      spins = spins + 1
+
+    count = count + 1
+    if count % 150 == 0 then
+      io.stderr:write(string.format("LIVE_REC t=%.1fs frames=%d\n", elapsed, count))
+      io.stderr:flush()
     end
 
-    frame_idx = frame_idx + 1
-    if frame_idx % 300 == 0 then
-      io.stderr:write(string.format("CAPTURED %d/%d (%.1fs)\n", frame_idx, TOTAL_FRAMES, t))
-    end
+    next_frame_t = next_frame_t + DT
+    local wait_s = next_frame_t - love.timer.getTime()
+    if wait_s > 0.001 then love.timer.sleep(wait_s) end
   end
-  io.stderr:write("TRAILER_REC_DONE\n")
+  io.stderr:write(string.format("TRAILER_REC_DONE frames=%d\n", count))
   return 0
 end

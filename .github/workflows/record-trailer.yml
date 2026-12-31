@@ -10,7 +10,7 @@ jobs:
   record-real-gameplay:
     name: Capture Real LÖVE2D 11.5 Gameplay (1280x720 30fps)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -23,25 +23,39 @@ jobs:
 
       - name: Stage real game with trailer driver (untouched love2d/ assets & code!)
         run: |
-          mkdir -p capture_game/frames
+          mkdir -p capture_game
           cp -r love2d/src love2d/assets love2d/conf.lua capture_game/
           cp scripts/trailer/record_main.lua capture_game/main.lua
           sed -i 's/t.window.fullscreen = true/t.window.fullscreen = false/' capture_game/conf.lua
           sed -i 's/t.modules.audio = true/t.modules.audio = false/' capture_game/conf.lua
 
-      - name: Run real LÖVE2D engine & capture 83s @ 30fps (2490 exact frames)
+      - name: Record real LÖVE2D gameplay via Xvfb + ffmpeg x11grab (84s @ 30fps)
         run: |
-          export CAPTURE_DIR="$(pwd)/capture_game/frames"
           export LIBGL_ALWAYS_SOFTWARE=1
           export GALLIUM_DRIVER=llvmpipe
-          xvfb-run -a -s "-screen 0 1280x720x24" love capture_game
-          ls capture_game/frames | wc -l
+          Xvfb :99 -screen 0 1280x720x24 -ac +extension GLX +render -noreset &
+          XVFB_PID=$!
+          sleep 2
+          export DISPLAY=:99
 
-      - name: Encode raw gameplay MP4 (1280x720 30fps H.264)
-        run: |
-          ffmpeg -y -loglevel warning -framerate 30 -i capture_game/frames/f_%05d.png \
-            -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart \
+          # Launch real LÖVE2D game window (borderless 1280x720 at 0,0)
+          timeout 180 love capture_game > capture.log 2>&1 &
+          LOVE_PID=$!
+          # Give LÖVE2D a moment to preload HD assets synchronously before rolling camera!
+          for i in $(seq 1 30); do
+            if grep -q "TRAILER_REC_STARTED" capture.log 2>/dev/null; then break; fi
+            sleep 1
+          done
+          cat capture.log || true
+
+          # Record exact 83.5s real live gameplay straight from X11 framebuffer!
+          ffmpeg -y -loglevel warning -f x11grab -draw_mouse 0 -framerate 30 -video_size 1280x720 -i :99.0+0,0 \
+            -t 83.5 -c:v libx264 -preset veryfast -crf 19 -pix_fmt yuv420p -movflags +faststart \
             gameplay_real.mp4
+
+          kill "$LOVE_PID" 2>/dev/null || true
+          kill "$XVFB_PID" 2>/dev/null || true
+          cat capture.log || true
           ls -lh gameplay_real.mp4
           ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 gameplay_real.mp4
 
