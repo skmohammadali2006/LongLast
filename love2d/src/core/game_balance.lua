@@ -165,12 +165,14 @@ local function apply_arena_overrides(overrides)
       if type(item.enemies) == "table" and #item.enemies >= 1 then
         map.enemies = deep_copy(item.enemies)
       end
-      if type(item.nodes) == "table" and #item.nodes == #base.nodes then
+      if type(item.nodes) == "table" then
         local next_nodes = deep_copy(base.nodes)
         local valid = true
         local by_id = {}
         for _, node in ipairs(next_nodes) do by_id[node.id] = node end
+        local count = 0
         for node_id, change in pairs(item.nodes) do
+          count = count + 1
           local target = by_id[node_id]
           if not target or type(change) ~= "table" then
             valid = false
@@ -185,7 +187,7 @@ local function apply_arena_overrides(overrides)
           if type(change.boss_id) == "string" and change.boss_id ~= "" then target.bossId = change.boss_id end
           if change.boss_id == "" then target.bossId = nil end
         end
-        if valid then map.nodes = next_nodes end
+        if valid and count == #base.nodes then map.nodes = next_nodes end
       end
     end
   end
