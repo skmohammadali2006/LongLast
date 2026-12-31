@@ -1,4 +1,4 @@
-// Legacy Netlify/LongLast cache cleanup for the new Habar Studio Vercel site.
+// Legacy site cache cleanup for the Habar Studio Vercel site.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil(
