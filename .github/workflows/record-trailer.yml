@@ -1,0 +1,53 @@
+name: Record Real LongLast Gameplay Footage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record-real-gameplay:
+    name: Capture Real LÖVE2D 11.5 Gameplay (1280x720 30fps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install LÖVE2D 11.5, Xvfb, Mesa & FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y love xvfb ffmpeg mesa-utils libgl1-mesa-dri
+
+      - name: Stage real game with trailer driver (untouched love2d/ assets & code!)
+        run: |
+          mkdir -p capture_game/frames
+          cp -r love2d/src love2d/assets love2d/conf.lua capture_game/
+          cp scripts/trailer/record_main.lua capture_game/main.lua
+          sed -i 's/t.window.fullscreen = true/t.window.fullscreen = false/' capture_game/conf.lua
+          sed -i 's/t.modules.audio = true/t.modules.audio = false/' capture_game/conf.lua
+
+      - name: Run real LÖVE2D engine & capture 83s @ 30fps (2490 exact frames)
+        run: |
+          export CAPTURE_DIR="$(pwd)/capture_game/frames"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export GALLIUM_DRIVER=llvmpipe
+          xvfb-run -a -s "-screen 0 1280x720x24" love capture_game
+          ls capture_game/frames | wc -l
+
+      - name: Encode raw gameplay MP4 (1280x720 30fps H.264)
+        run: |
+          ffmpeg -y -loglevel warning -framerate 30 -i capture_game/frames/f_%05d.png \
+            -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart \
+            gameplay_real.mp4
+          ls -lh gameplay_real.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 gameplay_real.mp4
+
+      - name: Upload raw real gameplay MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: longlast-real-gameplay-capture
+          path: gameplay_real.mp4
+          retention-days: 7
