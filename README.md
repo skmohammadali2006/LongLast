@@ -50,8 +50,20 @@ Android and Windows PC are built as **separate** GitHub Actions artifacts — do
 - `studio-site/` — Production Habar Studio website (`habarstudio.fun`, Vercel)
 - `landing/` — Secondary static game, support and policy pages (Vercel-compatible)
 - `admin/` — Private LongLast operations portal (`admin.habarstudio.fun`, Vercel)
+- `love2d/src/core/game_balance.lua` — Remote, versioned balance and arena configuration with bundled offline defaults
+- `supabase/migrations/20261231000500_remote_game_balance_controls.sql` — Versioned remote game-balance and map-control schema
 - `supabase/` — Database schema & Edge Functions
 - `js/`, `css/`, `index.html`, `tests/` — Legacy web/PWA build & JS tests
+
+## Remote Game Balance
+
+The private admin portal includes a Game Balance editor for 10 playable units, 8 enemy archetypes, 5 bosses, 8 arenas, and all 80 arena nodes. It supports global multipliers, combat formulas, arena enemy rosters, map layout, node types, route links, rewards, and boss assignments.
+
+Published values are validated by the `habar-admin` Edge Function, written to `habar_game_control`, versioned, and added to the audit log. The public `habar-public-config` endpoint exposes only the public game configuration. It does not expose admin records or player data.
+
+The LÖVE2D client fetches the published config over TLS during startup. When a config is unavailable or disabled, the client uses its bundled content and formulas. Existing combat sessions keep their current copied combat state. Updated map data and difficulty apply to newly generated waves and runs.
+
+Multiplier fields are bounded from 0.50× to 2.00×. Map coordinates are bounded from 5 to 95. Starting wave values are bounded from 1 to 30. Node routes are validated against the node IDs of the same arena.
 
 ## Testing
 ```bash
