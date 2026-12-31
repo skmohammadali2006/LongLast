@@ -163,8 +163,12 @@ function balanceField(path,label,value,type="text",extra=""){
 function balanceSelect(path,label,value,options){
  return '<label class="field balance-field"><span>'+esc(label)+'</span><select data-balance-path="'+esc(path)+'" data-balance-type="text" required>'+options.map(v=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(v.replace(/_/g," "))+'</option>').join("")+'</select></label>';
 }
+function balanceOptionalField(path,label,value,type="text",extra=""){
+ const safe=String(value??"");
+ return '<label class="field balance-field"><span>'+esc(label)+'</span><input type="'+(type==="number"?"number":"text")+'" value="'+esc(safe)+'" data-balance-path="'+esc(path)+'" data-balance-type="'+esc(type)+'" '+extra+'></label>';
+}
 function balanceList(path,label,value){
- return balanceField(path,label,(Array.isArray(value)?value:[]).join(", "),"list",'placeholder="comma, separated, IDs"');
+ return balanceOptionalField(path,label,(Array.isArray(value)?value:[]).join(", "),"list",'placeholder="comma, separated, IDs"');
 }
 function balanceNumber(path,label,value){
  return balanceField(path,label,Number(value??1).toFixed(2),"multiplier",'min="0.5" max="2" step="0.05"');
@@ -188,7 +192,7 @@ function balanceArenaGroup(config){
     balanceField('arenas.'+id+'.nodes.'+nodeId+'.y','Map Y',node.y??50,"number",'min="5" max="95" step="1"')+
     balanceField('arenas.'+id+'.nodes.'+nodeId+'.reward','Reward label',node.reward||"","text",'maxlength="90"')+
     balanceList('arenas.'+id+'.nodes.'+nodeId+'.next','Route links',node.next||[])+
-    balanceField('arenas.'+id+'.nodes.'+nodeId+'.boss_id','Boss ID, optional',node.boss_id||"","text",'maxlength="40"')+
+    balanceOptionalField('arenas.'+id+'.nodes.'+nodeId+'.boss_id','Boss ID, optional',node.boss_id||"","text",'maxlength="40"')+
    '</div></details>';
   }).join("");
   return '<article class="arena-editor"><div class="balance-card-head"><strong>'+esc(balanceNames[id]||id)+'</strong><small>'+esc(id)+'</small></div><div class="balance-fields balance-arena-meta">'+
