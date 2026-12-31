@@ -240,6 +240,7 @@ function M.build_wave(biome_id, node_id)
   local row_idx = math.floor((100 - (n.y or 50)) / 18)
   local wave_num = math.max(1, m.startWave + math.min(2, math.floor(row_idx / 2)))
   return {
+    isMapNode = true,
     wave = wave_num,
     biome = m.id,
     name = (n.type == "elite" and "ELITE: " or "") .. n.name,
