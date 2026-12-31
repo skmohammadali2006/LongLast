@@ -93,14 +93,21 @@ language plpgsql
 set search_path = public, pg_temp
 as $$
 begin
-  if tg_table_name = 'profiles' and new.id is distinct from old.id then
-    raise exception 'Cannot change profile owner id';
-  elsif tg_table_name in ('player_game_state', 'battle_reports') and new.user_id is distinct from old.user_id then
-    raise exception 'Cannot change row owner user_id';
+  if tg_table_name = 'profiles' then
+    if new.id is distinct from old.id then
+      raise exception 'Cannot change profile owner id';
+    end if;
+  elsif tg_table_name in ('player_game_state', 'battle_reports', 'custom_heroes') then
+    if new.user_id is distinct from old.user_id then
+      raise exception 'Cannot change row owner user_id';
+    end if;
   end if;
   return new;
 end;
 $$;
+
+alter table public.profiles add column if not exists updated_at timestamptz not null default now();
+alter table public.player_game_state add column if not exists updated_at timestamptz not null default now();
 
 drop trigger if exists trg_profiles_updated_at on public.profiles;
 create trigger trg_profiles_updated_at
@@ -306,6 +313,8 @@ create table if not exists public.bug_reports (
   created_at timestamptz not null default now(),
   primary key (user_id, id)
 );
+
+alter table public.custom_heroes add column if not exists updated_at timestamptz not null default now();
 
 drop trigger if exists trg_custom_heroes_updated_at on public.custom_heroes;
 create trigger trg_custom_heroes_updated_at

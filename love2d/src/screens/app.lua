@@ -2010,11 +2010,21 @@ local function draw_modal(fx, fy, fw, fh)
         if #em_short > 26 then em_short = em_short:sub(1, 24) .. ".." end
         local is_err = (cs.status == "error")
         local is_busy = (cs.status == "syncing" or cs.status == "pending")
-        local st_txt = is_err and ("ERR: " .. tostring(cs.lastError or "offline"):sub(1, 28)) or (is_busy and "SYNCING..." or ("SYNCED" .. (cs.lastSyncAt and (" · " .. cs.lastSyncAt) or "")))
+        local st_txt = is_err and ("ERR: " .. tostring(cs.lastError or "offline")) or (is_busy and "SYNCING..." or ("SYNCED" .. (cs.lastSyncAt and (" · " .. cs.lastSyncAt) or "")))
         local st_col = is_err and P.crimson or (is_busy and P.gold or P.jade)
         ui_w.rect_bevel(mx + 24, my + 322, mw - 48, 52, { 0.06, 0.09, 0.15, 1 }, is_err and P.crimson or { 0.24, 0.34, 0.50 }, P.plumDark, is_err and P.crimson or { 0.24, 0.34, 0.50 })
-        love.graphics.setColor(P.gold); love.graphics.print(em_short, mx + 34, my + 331)
-        love.graphics.setColor(st_col); love.graphics.print(st_txt, mx + 34, my + 351)
+        love.graphics.setColor(P.gold); love.graphics.print(em_short, mx + 34, my + 328)
+        love.graphics.setColor(st_col)
+        if is_err then
+          love.graphics.push()
+          love.graphics.translate(mx + 34, my + 346)
+          love.graphics.scale(0.84, 0.84)
+          local ok_p = pcall(love.graphics.printf, st_txt, 0, 0, 352, "left")
+          if not ok_p then pcall(love.graphics.print, "ERR: Sync failed", 0, 0) end
+          love.graphics.pop()
+        else
+          love.graphics.print(st_txt, mx + 34, my + 350)
+        end
         ui_w.button(ctx.ui, "cl_out", mx + 336, my + 334, 78, 28, "Log Out", { style = "parch", onClick = do_logout })
         ui_w.button(ctx.ui, "cl_del", mx + 420, my + 334, 114, 28, "Delete Account", { style = "crimson", onClick = function()
           ctx.delMsg = nil; ctx.delMsgOk = false; ctx.delSubmitted = false

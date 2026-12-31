@@ -763,7 +763,7 @@ function M.push_snapshot(snapshot, cb)
     Prefer = "resolution=merge-duplicates,return=minimal",
   }, function(pr)
     if not pr.ok then
-      set_dirty(true, uid); status = "error"; last_error = pr.error or "Profile sync failed."
+      set_dirty(true, uid); status = "error"; last_error = "Profile: " .. (pr.error or "Sync failed.")
       if cb then cb({ ok = false, error = last_error }) end
       return
     end
@@ -781,7 +781,7 @@ function M.push_snapshot(snapshot, cb)
     end
     authed_request("merge_wallet", "POST", "/rest/v1/rpc/merge_game_wallet_snapshot", rpc_args, nil, function(wr)
       if not wr.ok or type(wr.data) ~= "table" then
-        set_dirty(true, uid); status = "error"; last_error = (wr and wr.error) or "Wallet sync failed."
+        set_dirty(true, uid); status = "error"; last_error = "Wallet: " .. ((wr and wr.error) or "Sync failed.")
         if cb then cb({ ok = false, error = last_error }) end
         return
       end
@@ -794,7 +794,7 @@ function M.push_snapshot(snapshot, cb)
       Prefer = "resolution=merge-duplicates,return=minimal",
     }, function(res)
       if not res.ok then
-        set_dirty(true, uid); status = "error"; last_error = res.error or "Sync failed."
+        set_dirty(true, uid); status = "error"; last_error = "State: " .. (res.error or "Sync failed.")
         if cb then cb({ ok = false, error = last_error }) end
         return
       end
@@ -894,7 +894,7 @@ function M.push_snapshot(snapshot, cb)
           Prefer = "resolution=merge-duplicates,return=minimal",
         }, function(rr)
           if rr.ok then finish_ok()
-          else set_dirty(true, uid); status = "error"; last_error = rr.error or "Reports sync failed."; if cb then cb({ ok = false, error = last_error }) end end
+          else set_dirty(true, uid); status = "error"; last_error = "Reports: " .. (rr.error or "Sync failed."); if cb then cb({ ok = false, error = last_error }) end end
         end)
       else
         finish_ok()
