@@ -168,9 +168,29 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
 
   local enemies = {}
   local e_uid = 1
+  local e_occupied = {}
+  local function place_enemy_free(pref_col, pref_row)
+    local r = math.max(0, math.min(2, math.floor((pref_row or 1) + 0.5)))
+    local c = math.max(2.9, math.min(4.5, tonumber(pref_col) or 4.0))
+    local key = string.format("%d:%.1f", r, c)
+    if not e_occupied[key] then e_occupied[key] = true; return c, r end
+    for _, dc in ipairs({ -0.55, -1.0, 0.35, -0.3 }) do
+      local nc = math.max(2.8, math.min(4.55, c + dc))
+      local nk = string.format("%d:%.1f", r, nc)
+      if not e_occupied[nk] then e_occupied[nk] = true; return nc, r end
+    end
+    for _, nr in ipairs({ 0, 1, 2 }) do
+      for _, nc in ipairs({ 4.2, 3.6, 3.1 }) do
+        local nk = string.format("%d:%.1f", nr, nc)
+        if not e_occupied[nk] then e_occupied[nk] = true; return nc, nr end
+      end
+    end
+    return c, r
+  end
   local function spawn_enemy(def_id, row, col, is_boss, custom_mult)
     local mult = custom_mult or foe_mult
     local def = is_boss and (content.BOSSES[def_id] or content.BOSSES.gatebreaker) or (content.ENEMIES[def_id] or content.ENEMIES.swarmer)
+    local sc, sr = place_enemy_free(col, row)
     local hp_pace = is_boss and 2.1 or 1.65
     local hp_mult = is_boss and math.max(1.0, 0.55 + mult * 0.45) or mult
     local atk_mult = is_boss and math.max(1.0, 0.62 + mult * 0.38) or math.max(1.0, 0.55 + mult * 0.52)
@@ -180,7 +200,7 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
       uid = "e_" .. tostring(e_uid), team = "enemy", enemyId = def.id,
       name = def.name, archetype = is_boss and "boss" or def.archetype,
       isBoss = is_boss and true or false, mechanic = def.mechanic,
-      x = col, y = row, homeX = col, homeY = row,
+      x = sc, y = sr, homeX = sc, homeY = sr,
       maxHp = hp, hp = hp, shield = 0,
       attack = math.floor(def.stats.attack * atk_mult),
       magicPower = math.floor((def.stats.magicPower or 0) * atk_mult),
@@ -792,6 +812,40 @@ function M.step_combat(sim, rng, dt)
     end
     end
   end
+
+  -- Pairwise anti-overlap separation so allies & villains stay clearly readable during melee!
+  local function separate_group(list, min_dx, min_dy, xmin, xmax)
+    local n = #list
+    for i = 1, n do
+      local a = list[i]
+      if a.alive then
+        for j = i + 1, n do
+          local b = list[j]
+          if b.alive then
+            local dx = b.x - a.x
+            local dy = b.y - a.y
+            local req_x = min_dx + ((a.isBoss or b.isBoss) and 0.22 or 0)
+            local req_y = min_dy + ((a.isBoss or b.isBoss) and 0.14 or 0)
+            if math.abs(dx) < req_x and math.abs(dy) < req_y then
+              local px = (req_x - math.abs(dx)) * 0.28
+              local py = (req_y - math.abs(dy)) * 0.34
+              local sx = (dx >= 0) and 1 or -1
+              local sy = (dy >= 0) and 1 or -1
+              if math.abs(dx) < 0.01 then sx = ((i % 2 == 0) and 1 or -1) end
+              if math.abs(dy) < 0.01 then sy = ((j % 2 == 0) and 1 or -1) end
+              -- Prefer separating along Y (rows) first so units fan out nicely across the ground plane
+              a.x = math.max(xmin, math.min(xmax, a.x - sx * px * 0.55))
+              b.x = math.max(xmin, math.min(xmax, b.x + sx * px * 0.55))
+              a.y = math.max(0.05, math.min(1.95, a.y - sy * py))
+              b.y = math.max(0.05, math.min(1.95, b.y + sy * py))
+            end
+          end
+        end
+      end
+    end
+  end
+  separate_group(sim.allies, 0.52, 0.46, 0.05, 4.15)
+  separate_group(sim.enemies, 0.58, 0.48, 0.45, 4.65)
 
   if #living(sim.allies) == 0 then sim.done = true; sim.outcome = "loss"
   elseif #living(sim.enemies) == 0 then sim.done = true; sim.outcome = "win"

@@ -718,7 +718,8 @@ local function tag_in_reserve(in_unit, mode)
   ctx.selectedUid = in_unit.uid
   audio.play("evolve")
   local ar = ctx.arenaRect or { x = 280, y = 54, w = 606, h = 278 }
-  local px, py = battle_view.cell_center(ar.x, ar.y, ar.w, ar.h, res.x, res.y)
+  local cur_biome = (ctx.state and ctx.state.arenaMap and ctx.state.arenaMap.biomeId) or (ctx.state and ctx.state.preferredBiome) or "ancient_forest"
+  local px, py = battle_view.cell_center(ar.x, ar.y, ar.w, ar.h, res.x, res.y, cur_biome)
   battle_view.burst(ctx.bv, px, py, P.jade, 12)
   notify(in_unit.name .. " tagged in!")
 end
@@ -774,9 +775,10 @@ local function drain_events()
   if not ctx.combatSim then return end
   local ar = ctx.arenaRect or { x = 280, y = 54, w = 606, h = 278 }
   local bx, by, bw, bh = ar.x, ar.y, ar.w, ar.h
+  local cur_biome = ctx.combatSim.biomeId or (ctx.state and ctx.state.preferredBiome) or "ancient_forest"
   while #ctx.combatSim.events > 0 do
     local ev = table.remove(ctx.combatSim.events, 1)
-    local px, py = battle_view.cell_center(bx, by, bw, bh, ev.x or 2, ev.y or 1)
+    local px, py = battle_view.cell_center(bx, by, bw, bh, ev.x or 2, ev.y or 1, cur_biome)
     if ev.type == "clash" then
       battle_view.add_clash(ctx.bv, px, py, ev.color or P.goldLight)
       audio.play("clash")
@@ -1362,9 +1364,9 @@ local function draw_modal(fx, fy, fw, fh)
     local col_pct = math.min(100, math.floor((found_total / math.max(1, total_items)) * 100 + 0.5))
 
     draw_modal_title("COLLECTION  ·  " .. found_total .. "/" .. total_items .. " (" .. col_pct .. "%)", mx, my + 8, mw)
-    local tabs = { { "units", "Units" }, { "bosses", "Bosses" }, { "cores", "Cores" }, { "synergies", "Synergies" }, { "trophies", "Trophies" } }
+    local tabs = { { "units", "Units" }, { "enemies", "Villains" }, { "bosses", "Bosses" }, { "cores", "Cores" }, { "synergies", "Synergies" }, { "trophies", "Trophies" } }
     for i, t in ipairs(tabs) do
-      ui_w.button(ctx.ui, "ct_" .. t[1], mx + 24 + (i - 1) * 119, my + 36, 112, 24, t[2], { active = ctx.codexTab == t[1], style = "parch", onClick = function() ctx.codexTab = t[1]; ctx.codexSel = nil; audio.play("click") end })
+      ui_w.button(ctx.ui, "ct_" .. t[1], mx + 24 + (i - 1) * 100, my + 36, 94, 24, t[2], { active = ctx.codexTab == t[1], style = "parch", onClick = function() ctx.codexTab = t[1]; ctx.codexSel = nil; audio.play("click") end })
     end
     -- Progress bar matching HTML Collection modal
     ui_w.rect_bevel(mx + 24, my + 65, mw - 48, 8, { 0.12, 0.14, 0.20, 1 }, P.plumDark, P.plumDark, P.plumDark)
@@ -1439,6 +1441,36 @@ local function draw_modal(fx, fy, fw, fh)
           love.graphics.setColor(P.inkSoft); love.graphics.print("- " .. ev.name .. " (" .. ev.branch .. ")", rp_x + 12, rp_y + 214 + (ei - 1) * 16)
         end
       end
+    elseif ctx.codexTab == "enemies" then
+      local e_list = { "swarmer", "shieldbearer", "archer", "assassin", "healer", "summoner", "disruptor", "mimic" }
+      local sel_id = (ctx.codexSel and content.ENEMIES[ctx.codexSel]) and ctx.codexSel or e_list[1]
+      ctx.codexSel = sel_id
+      for i, eid in ipairs(e_list) do
+        local en = content.ENEMIES[eid]
+        local col_i, row_i = (i - 1) % 4, math.floor((i - 1) / 4)
+        local gx, gy = lp_x + 12 + col_i * 82, lp_y + 14 + row_i * 116
+        local active = (eid == sel_id)
+        ui_w.rect_bevel(gx, gy, 76, 108, active and { 1.0, 0.94, 0.68, 1 } or { 0.14, 0.16, 0.24, 1 }, active and P.gold or P.crimson, P.plumDark, active and P.gold or P.plumDark)
+        draw_hd_or_px(eid, gx + 38, gy + 46, 56, 1, { 1, 1, 1 })
+        love.graphics.setColor(active and P.ink or { 0.96, 0.92, 0.84, 1 })
+        local short_e = en.name:match("([^ ]+)$") or en.name
+        love.graphics.printf(short_e:sub(1, 10), gx + 2, gy + 84, 72, "center")
+        local pick = eid
+        ui_w.hitbox(ctx.ui, "cxe_" .. eid, gx, gy, 76, 108, function() ctx.codexSel = pick; audio.play("click") end)
+      end
+      local se = content.ENEMIES[sel_id]
+      ui_w.rect_bevel(rp_x + 12, rp_y + 12, 68, 68, { 0.10, 0.10, 0.16, 1 }, P.crimson, P.plumDark, P.plumDark)
+      draw_hd_or_px(sel_id, rp_x + 46, rp_y + 46, 60, 1, { 1, 1, 1 })
+      love.graphics.setColor(P.ink); love.graphics.printf(se.name, rp_x + 86, rp_y + 18, rp_w - 96, "left")
+      love.graphics.setColor(P.inkSoft); love.graphics.printf(string.upper(se.archetype or "enemy"), rp_x + 86, rp_y + 40, rp_w - 96, "left")
+      local est = se.stats
+      love.graphics.setColor(P.crimson)
+      love.graphics.print("HP " .. est.maxHp .. "  ·  ATK " .. est.attack, rp_x + 12, rp_y + 96)
+      love.graphics.setColor(P.ink)
+      love.graphics.print("ARM " .. est.armor .. "   RES " .. est.resistance .. "   RNG " .. string.format("%.1f", est.range), rp_x + 12, rp_y + 118)
+      love.graphics.print("SPD " .. string.format("%.2f", est.attackSpeed) .. "   MOV " .. string.format("%.2f", est.moveSpeed), rp_x + 12, rp_y + 138)
+      love.graphics.setColor(P.inkSoft)
+      love.graphics.printf("Spawns across Campaign waves, Endless mode & branching Arena maps.", rp_x + 12, rp_y + 168, rp_w - 24, "left")
     elseif ctx.codexTab == "bosses" then
       local sel_id = (ctx.codexSel and content.BOSSES[ctx.codexSel]) and ctx.codexSel or b_list[1]
       ctx.codexSel = sel_id
@@ -3666,7 +3698,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
           local anchor = sel_u or st.units[1]
           if anchor then ax, ay, auid = anchor.col or 1.5, anchor.row or 1.0, anchor.uid end
         end
-        local epx, epy = battle_view.cell_center(bx + 8, by + 8, bw - 16, bh - 16, ax, ay)
+        local epx, epy = battle_view.cell_center(bx + 8, by + 8, bw - 16, bh - 16, ax, ay, (ctx.combatSim and ctx.combatSim.biomeId) or (ctx.state and ctx.state.preferredBiome) or "ancient_forest")
         battle_view.add_emote(ctx.bv, ax, ay, em, auid, epx, epy)
         audio.play_emote(em.id)
         notify("Emote: " .. em.label, 1.6)

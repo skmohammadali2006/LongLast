@@ -368,9 +368,29 @@ local function draw_biome(biome_id, x, y, w, h, lane_top, lane_bot, time)
   end
 end
 
-function M.cell_center(x, y, w, h, col, row)
-  local lane_top = y + h * 0.48
-  local lane_bot = y + h * 0.90
+-- Per-arena playable floor planes matched to each arena JPEG so ALL characters stand on solid ground!
+local BIOME_LANES = {
+  ancient_forest    = { top = 0.46, bot = 0.88 },
+  ashen_sanctum     = { top = 0.46, bot = 0.88 },
+  void_realm        = { top = 0.34, bot = 0.86 },
+  deep_cavern       = { top = 0.34, bot = 0.86 },
+  volcanic_lands    = { top = 0.44, bot = 0.88 },
+  redrock_canyon    = { top = 0.44, bot = 0.88 },
+  frozen_kingdom    = { top = 0.30, bot = 0.84 },
+  frostveil_citadel = { top = 0.30, bot = 0.84 },
+  sky_citadel       = { top = 0.62, bot = 0.90 },
+  sunken_sanctum    = { top = 0.63, bot = 0.90 },
+  obsidian_caldera  = { top = 0.61, bot = 0.83 },
+  starlight_nexus   = { top = 0.56, bot = 0.85 },
+}
+
+local function get_lanes(biome_id, y, h)
+  local cfg = BIOME_LANES[biome_id or "ancient_forest"] or BIOME_LANES.ancient_forest
+  return y + h * cfg.top, y + h * cfg.bot
+end
+
+function M.cell_center(x, y, w, h, col, row, biome_id)
+  local lane_top, lane_bot = get_lanes(biome_id, y, h)
   local wall_w = 24
   local grid_w = w - wall_w - 20
   local grid_h = lane_bot - lane_top
@@ -382,8 +402,8 @@ end
 function M.draw(bv, ui, x, y, w, h, opts)
   local sx = bv.shake > 0 and (math.random() - 0.5) * bv.shake or 0
   local sy = bv.shake > 0 and (math.random() - 0.5) * bv.shake or 0
-  local lane_top = y + h * 0.48
-  local lane_bot = y + h * 0.90
+  local biome_id = opts.biomeId or "ancient_forest"
+  local lane_top, lane_bot = get_lanes(biome_id, y, h)
   local wall_w = 24
   local grid_w = w - wall_w - 20
   local grid_h = lane_bot - lane_top
@@ -472,32 +492,54 @@ function M.draw(bv, ui, x, y, w, h, opts)
     local img = sprites.get(id, { flipX = flip_x, flash = flash, outline = outline })
     local hd_sp = (not flash) and hd.get_sprite(id) or nil
     local dw, dh = img:getWidth() * scale, img:getHeight() * scale
-    local bob = math.sin(bv.time * 4.5 + cx * 0.05) * 2
+    local bob = math.sin(bv.time * 4.5 + cx * 0.05) * 1.6
     local em = get_emote_for(bv, uid)
     local edx, edy, erot, esx, esy = get_emote_pose(em)
-    -- Glowing threat aura ring on enemies/bosses OR custom dual-tone aura ring on allies!
+
+    -- Clamp X inside playable floor margins so characters never clip off edges/ledges
+    cx = math.max(x + wall_w + 18, math.min(x + w - 22, cx))
+
+    -- Single exact ground-contact anchor (feet ALWAYS touch the shadow & aura ring on EVERY arena!)
+    local foot_y = math.min(lane_bot + 1, cy + math.min(cell_h * 0.42, is_boss and 22 or 16))
+    -- Adaptive height cap so characters fit crisply without piling over rows on narrow bridge arenas
+    local max_hd_h = is_boss and math.max(58, math.min(92, cell_h * 2.55)) or math.max(42, math.min(68, cell_h * 1.85))
+    local target_sz = is_boss and math.min(scale * 25, max_hd_h) or math.min(scale * 21, max_hd_h)
+    local hw, hh, s_fit
+    if hd_sp then
+      s_fit = target_sz / math.max(hd_sp.w, hd_sp.h)
+      hw, hh = hd_sp.w * s_fit, hd_sp.h * s_fit
+    else
+      hw, hh = dw, dh
+    end
+    local vis_top_y = foot_y - hh
+    local vis_half_w = hw * 0.5
+    local ring_rx = math.max(12, math.min(is_boss and 36 or 24, hw * (is_boss and 0.48 or 0.44)))
+    local ring_ry = is_boss and 7 or 4.5
+
+    -- Glowing threat aura ring (enemies/bosses) or custom aura ring (allies) firmly under boots
     if is_enemy or is_boss then
-      love.graphics.setColor(is_boss and 1.0 or 0.96, is_boss and 0.28 or 0.30, is_boss and 0.28 or 0.38, is_boss and 0.92 or 0.70)
-      love.graphics.setLineWidth(is_boss and 3 or 2)
-      love.graphics.ellipse("line", cx + edx, cy + dh * 0.34, dw * (is_boss and 0.56 or 0.44), is_boss and 8 or 5)
+      love.graphics.setColor(is_boss and 1.0 or 0.96, is_boss and 0.28 or 0.30, is_boss and 0.28 or 0.38, is_boss and 0.92 or 0.72)
+      love.graphics.setLineWidth(is_boss and 2.8 or 1.8)
+      love.graphics.ellipse("line", cx + edx, foot_y, ring_rx, ring_ry)
     else
       local acol = custom_col or (evo_ready and P.gold or P.sky)
       love.graphics.setColor(acol[1], acol[2], acol[3], 0.72)
-      love.graphics.setLineWidth(2)
-      love.graphics.ellipse("line", cx + edx, cy + dh * 0.34, dw * 0.44, 5)
+      love.graphics.setLineWidth(1.8)
+      love.graphics.ellipse("line", cx + edx, foot_y, ring_rx, ring_ry)
     end
     -- Rotating golden rune circle behind charged Arcanist/Pyromancer
     if not is_enemy and (id == "arcanist" or id == "pyromancer") and (not en_pct or en_pct >= 0.5) then
       love.graphics.setBlendMode("add")
-      love.graphics.setColor(1.0, 0.88, 0.32, 0.55)
+      love.graphics.setColor(1.0, 0.88, 0.32, 0.52)
       love.graphics.setLineWidth(1.5)
-      love.graphics.circle("line", cx + edx + 8, cy + edy - 10 + bob, 14)
+      love.graphics.circle("line", cx + edx + 8, foot_y - hh * 0.55 + bob, 13)
       love.graphics.setBlendMode("alpha")
     end
-    love.graphics.setColor(0.12, 0.09, 0.12, 0.35)
-    love.graphics.ellipse("fill", cx + edx, cy + dh * 0.35, dw * 0.36, is_boss and 7 or 4)
+    -- Solid contact shadow directly under boots
+    love.graphics.setColor(0.08, 0.06, 0.09, 0.48)
+    love.graphics.ellipse("fill", cx + edx, foot_y, ring_rx * 0.88, is_boss and 6 or 3.8)
     love.graphics.push()
-    love.graphics.translate(cx + edx, cy + edy + bob)
+    love.graphics.translate(cx + edx, foot_y + edy + bob)
     if erot ~= 0 then love.graphics.rotate(erot) end
     love.graphics.scale(esx, esy)
     if is_enemy then
@@ -506,18 +548,12 @@ function M.draw(bv, ui, x, y, w, h, opts)
     else
       love.graphics.setColor(1, 1, 1, 1)
     end
-    local vis_top_y = cy - dh * 0.62
-    local vis_half_w = dw * 0.5
     if hd_sp then
-      local target_sz = is_boss and (scale * 26) or (scale * 22)
-      local s_fit = target_sz / math.max(hd_sp.w, hd_sp.h)
-      local hw, hh = hd_sp.w * s_fit, hd_sp.h * s_fit
-      local fx = (flip_x and -1 or 1)
-      vis_top_y = cy - hh * 0.72
-      vis_half_w = hw * 0.5
-      love.graphics.draw(hd_sp.img, hd_sp.quad, fx * (-hw / 2), -hh * 0.72, 0, fx * s_fit, s_fit)
+      -- Native left-facing villain sprites stay facing LEFT toward heroes; right-facing sprites respect flip_x
+      local fx = (flip_x and not hd.is_left_facing(id)) and -1 or 1
+      love.graphics.draw(hd_sp.img, hd_sp.quad, fx * (-hw / 2), -hh + 2, 0, fx * s_fit, s_fit)
     else
-      love.graphics.draw(img, -dw / 2, -dh * 0.62, 0, scale, scale)
+      love.graphics.draw(img, -dw / 2, -dh + 2, 0, scale, scale)
     end
     love.graphics.pop()
     if custom_crest and not is_enemy then
@@ -530,50 +566,50 @@ function M.draw(bv, ui, x, y, w, h, opts)
       if em.id == "emote_crown" then
         love.graphics.setBlendMode("add")
         love.graphics.setColor(1.0, 0.88, 0.32, 0.28)
-        love.graphics.rectangle("fill", cx - 18, cy - dh * 1.4, 36, dh * 1.6)
+        love.graphics.rectangle("fill", cx - 18, foot_y - hh - 20, 36, hh + 24)
         love.graphics.setBlendMode("alpha")
         love.graphics.setColor(1.0, 0.86, 0.20)
-        love.graphics.polygon("fill", cx - 10, cy - dh * 0.9, cx - 12, cy - dh * 1.05, cx - 5, cy - dh * 0.96, cx, cy - dh * 1.12, cx + 5, cy - dh * 0.96, cx + 12, cy - dh * 1.05, cx + 10, cy - dh * 0.9)
+        love.graphics.polygon("fill", cx - 10, vis_top_y - 2, cx - 12, vis_top_y - 12, cx - 5, vis_top_y - 6, cx, vis_top_y - 16, cx + 5, vis_top_y - 6, cx + 12, vis_top_y - 12, cx + 10, vis_top_y - 2)
       elseif em.id == "emote_hold" then
         love.graphics.setBlendMode("add")
         love.graphics.setColor(0.22, 0.74, 0.97, 0.35)
-        love.graphics.circle("fill", cx, cy - 6, 28 + math.sin(et * 12) * 3)
+        love.graphics.circle("fill", cx, foot_y - hh * 0.5, 26 + math.sin(et * 12) * 3)
         love.graphics.setColor(0.49, 0.83, 0.99, 0.9)
         love.graphics.setLineWidth(2)
-        love.graphics.circle("line", cx, cy - 6, 28 + math.sin(et * 12) * 3)
+        love.graphics.circle("line", cx, foot_y - hh * 0.5, 26 + math.sin(et * 12) * 3)
         love.graphics.setBlendMode("alpha")
       elseif em.id == "emote_boom" then
         love.graphics.setBlendMode("add")
         love.graphics.setColor(1.0, 0.42, 0.12, math.max(0, 1 - et))
-        love.graphics.circle("fill", cx, cy - 8, 22 + et * 28)
+        love.graphics.circle("fill", cx, foot_y - hh * 0.5, 20 + et * 26)
         love.graphics.setColor(1.0, 0.92, 0.30, math.max(0, 1 - et))
-        love.graphics.circle("fill", cx, cy - 8, 12 + et * 14)
+        love.graphics.circle("fill", cx, foot_y - hh * 0.5, 11 + et * 13)
         love.graphics.setBlendMode("alpha")
       elseif em.id == "emote_cold" then
         love.graphics.setColor(0.49, 0.83, 0.99, 0.85)
-        love.graphics.ellipse("line", cx, cy + dh * 0.3, 28, 7)
+        love.graphics.ellipse("line", cx, foot_y, 26, 7)
       elseif em.id == "emote_laugh" then
         love.graphics.setColor(0.98, 0.57, 0.24, 0.95)
-        love.graphics.print("HA!", cx + 18, cy - 26 - (et * 28) % 24)
-        love.graphics.print("HA!", cx - 32, cy - 18 - ((et + 0.4) * 28) % 24)
+        love.graphics.print("HA!", cx + 18, vis_top_y - (et * 28) % 24)
+        love.graphics.print("HA!", cx - 32, vis_top_y + 8 - ((et + 0.4) * 28) % 24)
       elseif em.id == "emote_charge" then
         love.graphics.setColor(0.94, 0.27, 0.27, 0.9)
         love.graphics.setLineWidth(2)
-        love.graphics.line(cx - 32, cy - 14, cx - 14, cy - 14)
-        love.graphics.line(cx - 36, cy - 4, cx - 16, cy - 4)
+        love.graphics.line(cx - 32, foot_y - hh * 0.55, cx - 14, foot_y - hh * 0.55)
+        love.graphics.line(cx - 36, foot_y - hh * 0.35, cx - 16, foot_y - hh * 0.35)
       end
     end
 
     if shield and shield > 0 then
       love.graphics.setColor(P.sky)
       love.graphics.setLineWidth(2)
-      love.graphics.rectangle("line", cx - dw * 0.5, cy - dh * 0.64 + bob, dw, dh)
+      love.graphics.rectangle("line", cx - hw * 0.5, foot_y - hh + bob, hw, hh)
     end
 
     if not is_boss then
       local bw, bh = 36, 5
       local bx = cx - bw / 2
-      local by = math.max(y + 20, vis_top_y - 13 + bob)
+      local by = math.max(y + 18, vis_top_y - 10 + bob)
       love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", bx - 1, by - 1, bw + 2, bh + (en_pct and 5 or 2))
       love.graphics.setColor(0.18, 0.12, 0.16); love.graphics.rectangle("fill", bx, by, bw, bh)
       love.graphics.setColor(is_enemy and P.crimson or P.jade); love.graphics.rectangle("fill", bx, by, bw * math.max(0, hp_pct), bh)
@@ -594,20 +630,41 @@ function M.draw(bv, ui, x, y, w, h, opts)
   end
 
   if opts.mode == "prep" or opts.mode == "title" then
+    local prep_list = {}
     for _, u in ipairs(opts.units or {}) do
       local cx, cy = cell_center(u.col, u.row)
       local eff = opts.computeStats and opts.computeStats(u) or { maxHp = 200 }
       local rim = (u.readyToEvolve and not u.evolutionId) and P.gold
         or (opts.selectedUnit and opts.selectedUnit.uid == u.uid) and P.goldLight
         or u.advanced and P.sky or { 1, 0.98, 0.94 }
-      draw_entity(u.evolutionId or u.baseId, cx, cy, 3.0, false, false, (u.currentHp or eff.maxHp) / eff.maxHp, nil, false, false, rim, 0, u.readyToEvolve and not u.evolutionId, u.locked, u.uid, u.customPrimary, u.customCrest)
+      prep_list[#prep_list + 1] = {
+        sortY = cy, id = u.evolutionId or u.baseId, cx = cx, cy = cy, sc = 2.9,
+        flip = false, hp = (u.currentHp or eff.maxHp) / eff.maxHp, isEnemy = false, isBoss = false,
+        rim = rim, evo = u.readyToEvolve and not u.evolutionId, locked = u.locked,
+        uid = u.uid, ccol = u.customPrimary, ccrest = u.customCrest,
+      }
     end
     if opts.waveDef then
-      for i, sp in ipairs(opts.waveDef.spawns or {}) do
-        local cx, cy = cell_center(sp.col, sp.row)
-        local sc = sp.isBoss and 3.8 or 2.8
-        draw_entity(sp.id, cx + (i % 2) * 8 - 4, cy, sc, true, false, 1, nil, true, sp.isBoss, nil, 0, false, false)
+      local col_used = {}
+      for _, sp in ipairs(opts.waveDef.spawns or {}) do
+        local ecol = sp.col
+        local ck = tostring(math.floor(ecol + 0.5))
+        -- Smart prep stagger so enemies in the same column fan out clearly instead of stacking!
+        if col_used[ck] then
+          local off = (sp.row == 0 and -0.42) or (sp.row == 2 and -0.34) or 0.24
+          ecol = math.max(2.9, math.min(4.45, ecol + off))
+        end
+        col_used[ck] = true
+        local cx, cy = cell_center(ecol, sp.row)
+        prep_list[#prep_list + 1] = {
+          sortY = cy, id = sp.id, cx = cx, cy = cy, sc = sp.isBoss and 3.6 or 2.75,
+          flip = true, hp = 1, isEnemy = true, isBoss = sp.isBoss,
+        }
       end
+    end
+    table.sort(prep_list, function(a, b) return a.sortY < b.sortY end)
+    for _, p in ipairs(prep_list) do
+      draw_entity(p.id, p.cx, p.cy, p.sc, p.flip, false, p.hp, nil, p.isEnemy, p.isBoss, p.rim, 0, p.evo, p.locked, p.uid, p.ccol, p.ccrest)
     end
   elseif opts.mode == "combat" and opts.combatSim then
     local sim = opts.combatSim
@@ -655,8 +712,9 @@ function M.draw(bv, ui, x, y, w, h, opts)
         local sw_col = is_ally and (sim.swordColor or { 0.96, 0.81, 0.37 }) or { 0.98, 0.44, 0.52 }
         local ang = pa_t > 0 and (dir * (0.48 + math.sin(pa_t * math.pi) * 0.42))
           or (sw_t > 0 and (dir * (-0.75 + math.sin((1 - sw_t) * math.pi) * 1.68)) or (dir * 0.28))
+        local hand_y = math.min(lane_bot, cy + math.min(cell_h * 0.42, u.isBoss and 22 or 16)) - (u.isBoss and 34 or 22)
         love.graphics.push()
-        love.graphics.translate(cx + lunge_x + dir * 13, cy - 6)
+        love.graphics.translate(cx + lunge_x + dir * 13, hand_y)
         love.graphics.rotate(ang)
         -- Hilt & crossguard
         love.graphics.setColor(0.36, 0.24, 0.14, 1)

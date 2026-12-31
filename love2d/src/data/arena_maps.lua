@@ -7,7 +7,7 @@ M.MAPS = {
   ancient_forest = {
     id = "ancient_forest", name = "Sunlit Glade", short = "Glade", accent = { 0.29, 0.87, 0.50 },
     rule = "+10% Heal Potency", startWave = 1, baseScale = 1.15, bossId = "gatebreaker",
-    enemies = { "swarmer", "shieldbearer", "archer" },
+    enemies = { "swarmer", "shieldbearer", "archer", "assassin", "healer" },
     nodes = {
       { id = "g1",  x = 50, y = 90, type = "battle",   name = "Oak Crossing",     next = { "g2" }, reward = "+40g" },
       { id = "g2",  x = 26, y = 80, type = "treasure", name = "Millbrook Cache",  next = { "g3" },       reward = "+55g · +1 Wild" },
@@ -24,7 +24,7 @@ M.MAPS = {
   void_realm = {
     id = "void_realm", name = "Deep Cavern", short = "Cavern", accent = { 0.22, 0.74, 0.97 },
     rule = "+10% MAG & Spirit", startWave = 4, baseScale = 1.60, bossId = "mirror_queen",
-    enemies = { "swarmer", "disruptor", "assassin", "shieldbearer" },
+    enemies = { "swarmer", "disruptor", "assassin", "shieldbearer", "summoner" },
     nodes = {
       { id = "c1",  x = 50, y = 90, type = "battle",   name = "Sunken Stairs",    next = { "c2" }, reward = "+50g" },
       { id = "c2",  x = 26, y = 80, type = "shrine",   name = "Echo Spring",      next = { "c3" },       reward = "Full Heal · +15 HP" },
@@ -41,7 +41,7 @@ M.MAPS = {
   volcanic_lands = {
     id = "volcanic_lands", name = "Redrock Canyon", short = "Canyon", accent = { 0.98, 0.57, 0.24 },
     rule = "Enhanced Burn DoT", startWave = 7, baseScale = 2.10, bossId = "ash_colossus",
-    enemies = { "shieldbearer", "archer", "healer", "mimic" },
+    enemies = { "shieldbearer", "archer", "healer", "mimic", "swarmer" },
     nodes = {
       { id = "r1",  x = 50, y = 90, type = "battle",   name = "Dust Trail",       next = { "r2" }, reward = "+60g" },
       { id = "r2",  x = 26, y = 80, type = "shop",     name = "Caravan Tent",     next = { "r3" },       reward = "Forge Shop" },
@@ -58,7 +58,7 @@ M.MAPS = {
   frozen_kingdom = {
     id = "frozen_kingdom", name = "Frostveil Citadel", short = "Frostveil", accent = { 0.49, 0.83, 0.99 },
     rule = "Enemy Chill -10% SPD", startWave = 10, baseScale = 2.65, bossId = "time_warden",
-    enemies = { "shieldbearer", "summoner", "disruptor", "assassin" },
+    enemies = { "shieldbearer", "summoner", "disruptor", "assassin", "mimic" },
     nodes = {
       { id = "f1",  x = 50, y = 90, type = "battle",   name = "Snowline Gate",    next = { "f2" }, reward = "+70g" },
       { id = "f2",  x = 26, y = 80, type = "shrine",   name = "Hearth Camp",      next = { "f3" },       reward = "Full Heal · +15 HP" },
@@ -75,7 +75,7 @@ M.MAPS = {
   sky_citadel = {
     id = "sky_citadel", name = "Sky Citadel", short = "Sky", accent = { 0.99, 0.88, 0.28 },
     rule = "+10% SPD & +12% Crit", startWave = 1, baseScale = 1.35, bossId = "gatebreaker",
-    enemies = { "archer", "shieldbearer", "swarmer" },
+    enemies = { "archer", "shieldbearer", "swarmer", "healer", "disruptor" },
     nodes = {
       { id = "s1", x = 50, y = 90, type = "battle", name = "Cloud Terrace", next = { "s2" }, reward = "+50g" },
       { id = "s2", x = 26, y = 80, type = "treasure", name = "Gilded Reliquary", next = { "s3" }, reward = "+60g · +1 Wild" },
@@ -92,7 +92,7 @@ M.MAPS = {
   sunken_sanctum = {
     id = "sunken_sanctum", name = "Sunken Sanctum", short = "Sunken", accent = { 0.18, 0.83, 0.75 },
     rule = "Tidal Mend & +15% MAG", startWave = 4, baseScale = 1.75, bossId = "mirror_queen",
-    enemies = { "disruptor", "healer", "shieldbearer", "assassin" },
+    enemies = { "disruptor", "healer", "shieldbearer", "assassin", "summoner" },
     nodes = {
       { id = "u1", x = 50, y = 90, type = "battle", name = "Flooded Gate", next = { "u2" }, reward = "+55g" },
       { id = "u2", x = 26, y = 80, type = "shrine", name = "Coral Spring", next = { "u3" }, reward = "Full Heal · +15 HP" },
@@ -109,7 +109,7 @@ M.MAPS = {
   obsidian_caldera = {
     id = "obsidian_caldera", name = "Obsidian Caldera", short = "Caldera", accent = { 0.98, 0.45, 0.09 },
     rule = "Magma Forge +35% Burn", startWave = 7, baseScale = 2.35, bossId = "ash_colossus",
-    enemies = { "shieldbearer", "archer", "summoner", "mimic" },
+    enemies = { "shieldbearer", "archer", "summoner", "mimic", "assassin" },
     nodes = {
       { id = "o1", x = 50, y = 90, type = "battle", name = "Basalt Span", next = { "o2" }, reward = "+65g" },
       { id = "o2", x = 26, y = 80, type = "shop", name = "Cinder Smith", next = { "o3" }, reward = "Forge Shop" },
@@ -126,7 +126,7 @@ M.MAPS = {
   starlight_nexus = {
     id = "starlight_nexus", name = "Starlight Nexus", short = "Starlight", accent = { 0.75, 0.52, 0.99 },
     rule = "+25% Energy & Astral Crits", startWave = 10, baseScale = 2.85, bossId = "reel_eater",
-    enemies = { "disruptor", "summoner", "assassin", "mimic" },
+    enemies = { "disruptor", "summoner", "assassin", "mimic", "healer" },
     nodes = {
       { id = "n1", x = 50, y = 90, type = "battle", name = "Star Slab", next = { "n2" }, reward = "+75g" },
       { id = "n2", x = 26, y = 80, type = "shrine", name = "Astral Lens", next = { "n3" }, reward = "Full Heal · +15 HP" },
@@ -216,25 +216,31 @@ end
 function M.build_wave(biome_id, node_id)
   local m = M.MAPS[biome_id] or M.MAPS.ancient_forest
   local n = M.get_node(m.id, node_id) or m.nodes[1]
+  local pool = m.enemies or { "swarmer", "shieldbearer", "archer" }
+  local n_idx = 1
+  for ni, nd in ipairs(m.nodes or {}) do if nd.id == n.id then n_idx = ni; break end end
+  local function pick_e(off)
+    return pool[((n_idx - 1 + off) % #pool) + 1] or pool[1]
+  end
   local spawns = {}
   if n.type == "boss" then
     spawns = {
-      { id = n.bossId or m.bossId, row = 1, col = 4, isBoss = true },
-      { id = m.enemies[1], row = 0, col = 4 },
-      { id = m.enemies[2] or m.enemies[1], row = 2, col = 4 },
+      { id = n.bossId or m.bossId, row = 1, col = 3.92, isBoss = true },
+      { id = pick_e(0), row = 0, col = 3.25 },
+      { id = pick_e(1), row = 2, col = 3.35 },
     }
   elseif n.type == "elite" then
     spawns = {
-      { id = m.enemies[2] or m.enemies[1], row = 0, col = 4 },
-      { id = m.enemies[3] or m.enemies[1], row = 1, col = 3 },
-      { id = m.enemies[1], row = 2, col = 4 },
-      { id = m.enemies[4] or m.enemies[2] or m.enemies[1], row = 1, col = 4 },
+      { id = pick_e(0), row = 0, col = 3.50 },
+      { id = pick_e(1), row = 1, col = 3.05 },
+      { id = pick_e(2), row = 2, col = 3.55 },
+      { id = pick_e(3), row = 1, col = 3.98 },
     }
   else
     spawns = {
-      { id = m.enemies[1], row = 0, col = 4 },
-      { id = m.enemies[2] or m.enemies[1], row = 1, col = 4 },
-      { id = m.enemies[3] or m.enemies[1], row = 2, col = 4 },
+      { id = pick_e(0), row = 0, col = 3.45 },
+      { id = pick_e(1), row = 1, col = 3.98 },
+      { id = pick_e(2), row = 2, col = 3.35 },
     }
   end
   local row_idx = math.floor((100 - (n.y or 50)) / 18)

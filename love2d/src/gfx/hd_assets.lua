@@ -41,21 +41,21 @@ local SPRITE_FILES = {
   fang_stalker     = "assets/warg.jpg",
   alpha_dire       = "assets/warg.jpg",
   obsidian_guard   = "assets/orc.jpg",
-  swarmer          = "assets/orc.jpg",
+  swarmer          = "assets/villain_swarmer.jpg",
   shieldbearer     = "assets/orc.jpg",
-  ash_crawler      = "assets/orc.jpg",
-  archer           = "assets/skirmisher.jpg",
-  cinder_bolt      = "assets/skirmisher.jpg",
-  disruptor        = "assets/arcanist.jpg",
-  null_hexer       = "assets/arcanist.jpg",
-  summoner         = "assets/arcanist.jpg",
-  rift_caller      = "assets/arcanist.jpg",
-  assassin         = "assets/warg.jpg",
-  shade_blade      = "assets/warg.jpg",
-  healer           = "assets/sunweaver.jpg",
-  ember_mender     = "assets/sunweaver.jpg",
-  mimic            = "assets/ironclad.jpg",
-  shard_mimic      = "assets/ironclad.jpg",
+  ash_crawler      = "assets/villain_swarmer.jpg",
+  archer           = "assets/villain_archer.jpg",
+  cinder_bolt      = "assets/villain_archer.jpg",
+  disruptor        = "assets/villain_disruptor.jpg",
+  null_hexer       = "assets/villain_disruptor.jpg",
+  summoner         = "assets/villain_summoner.jpg",
+  rift_caller      = "assets/villain_summoner.jpg",
+  assassin         = "assets/villain_assassin.jpg",
+  shade_blade      = "assets/villain_assassin.jpg",
+  healer           = "assets/villain_healer.jpg",
+  ember_mender     = "assets/villain_healer.jpg",
+  mimic            = "assets/villain_mimic.jpg",
+  shard_mimic      = "assets/villain_mimic.jpg",
   alchemist        = "assets/alchemist.jpg",
   mire_apothecar   = "assets/alchemist.jpg",
   ember_chemist    = "assets/alchemist.jpg",
@@ -76,31 +76,44 @@ local SPRITE_FILES = {
   wild             = "assets/wild.jpg",
   gatebreaker      = "assets/gatebreaker.jpg",
   mirror_queen     = "assets/mirror_queen.jpg",
-  ash_colossus     = "assets/gatebreaker.jpg",
+  ash_colossus     = "assets/ash_colossus.jpg",
   time_warden      = "assets/time_warden.jpg",
   reel_eater       = "assets/reel_eater.jpg",
 }
 
+-- Sprites drawn natively facing LEFT (enemies/bosses) so they never get flipped backwards!
+local LEFT_FACING = {
+  obsidian_guard = true, swarmer = true, shieldbearer = true, ash_crawler = true,
+  archer = true, cinder_bolt = true, disruptor = true, null_hexer = true,
+  summoner = true, rift_caller = true, assassin = true, shade_blade = true,
+  healer = true, ember_mender = true, mimic = true, shard_mimic = true,
+  gatebreaker = true, mirror_queen = true, ash_colossus = true, time_warden = true, reel_eater = true,
+}
+
+function M.is_left_facing(id)
+  return LEFT_FACING[id] == true
+end
+
 local ENEMY_TINTS = {
-  swarmer        = { 1.00, 0.86, 0.86 },
-  shieldbearer   = { 0.92, 0.82, 0.88 },
-  archer         = { 1.00, 0.68, 0.64 },
-  cinder_bolt    = { 1.00, 0.68, 0.64 },
-  disruptor      = { 0.82, 0.64, 1.00 },
-  null_hexer     = { 0.82, 0.64, 1.00 },
-  summoner       = { 0.72, 0.56, 1.00 },
-  rift_caller    = { 0.72, 0.56, 1.00 },
-  assassin       = { 0.70, 0.58, 0.86 },
-  shade_blade    = { 0.70, 0.58, 0.86 },
-  healer         = { 1.00, 0.82, 0.60 },
-  ember_mender   = { 1.00, 0.82, 0.60 },
-  mimic          = { 0.86, 0.68, 0.98 },
-  shard_mimic    = { 0.86, 0.68, 0.98 },
-  gatebreaker    = { 1.00, 0.54, 0.44 },
-  mirror_queen   = { 0.66, 0.94, 1.00 },
-  ash_colossus   = { 1.00, 0.58, 0.32 },
-  time_warden    = { 0.60, 0.90, 1.00 },
-  reel_eater     = { 1.00, 0.42, 0.58 },
+  swarmer        = { 1.00, 1.00, 1.00 },
+  shieldbearer   = { 1.00, 1.00, 1.00 },
+  archer         = { 1.00, 1.00, 1.00 },
+  cinder_bolt    = { 1.00, 1.00, 1.00 },
+  disruptor      = { 1.00, 1.00, 1.00 },
+  null_hexer     = { 1.00, 1.00, 1.00 },
+  summoner       = { 1.00, 1.00, 1.00 },
+  rift_caller    = { 1.00, 1.00, 1.00 },
+  assassin       = { 1.00, 1.00, 1.00 },
+  shade_blade    = { 1.00, 1.00, 1.00 },
+  healer         = { 1.00, 1.00, 1.00 },
+  ember_mender   = { 1.00, 1.00, 1.00 },
+  mimic          = { 1.00, 1.00, 1.00 },
+  shard_mimic    = { 1.00, 1.00, 1.00 },
+  gatebreaker    = { 1.00, 1.00, 1.00 },
+  mirror_queen   = { 1.00, 1.00, 1.00 },
+  ash_colossus   = { 1.00, 1.00, 1.00 },
+  time_warden    = { 1.00, 1.00, 1.00 },
+  reel_eater     = { 1.00, 1.00, 1.00 },
 }
 
 local logo_fonts = nil
@@ -526,7 +539,7 @@ local function load_chroma_sprite(path)
       r = (r + g) * 0.5
       b = (b + g) * 0.5
     end
-    if a > 0.08 then
+    if a > 0.25 then
       if x < min_x then min_x = x end
       if y < min_y then min_y = y end
       if x > max_x then max_x = x end

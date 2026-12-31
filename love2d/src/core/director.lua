@@ -31,17 +31,18 @@ function M.get_wave_def(wave_num, mode, preferred_biome)
     end
     return base
   end
-  -- Endless Wave (W13+)
+  -- Endless Wave (W13+) — rotates through ALL 8 enemy archetypes & ALL 5 bosses!
   local extra = wave_num - #meta.WAVES
-  local biomes = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom" }
+  local biomes = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom", "sky_citadel", "sunken_sanctum", "obsidian_caldera", "starlight_nexus" }
+  local all_enemies = { "swarmer", "shieldbearer", "archer", "assassin", "healer", "summoner", "disruptor", "mimic" }
   local biome = preferred_biome or biomes[((extra - 1) % #biomes) + 1]
   local is_boss = (wave_num % 4 == 0)
   local spawns = {
-    { id = is_boss and BOSS_ORDER[((extra - 1) % #BOSS_ORDER) + 1] or "shieldbearer", row = 1, col = 4, isBoss = is_boss },
-    { id = "assassin", row = 0, col = 4 },
-    { id = "healer", row = 2, col = 4 },
-    { id = "archer", row = 0, col = 3 },
-    { id = "disruptor", row = 2, col = 3 },
+    { id = is_boss and BOSS_ORDER[((extra - 1) % #BOSS_ORDER) + 1] or all_enemies[((extra + 1) % #all_enemies) + 1], row = 1, col = 3.95, isBoss = is_boss },
+    { id = all_enemies[((extra + 0) % #all_enemies) + 1], row = 0, col = 3.50 },
+    { id = all_enemies[((extra + 2) % #all_enemies) + 1], row = 2, col = 3.50 },
+    { id = all_enemies[((extra + 3) % #all_enemies) + 1], row = 0, col = 3.05 },
+    { id = all_enemies[((extra + 4) % #all_enemies) + 1], row = 2, col = 3.98 },
   }
   local base_top = meta.WAVES[#meta.WAVES].scale
   return {
