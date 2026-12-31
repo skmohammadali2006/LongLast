@@ -11,6 +11,7 @@
 --   * Checks ALL 3 pull endpoints so errors never wipe local reports
 local json = require("src.core.json")
 local cfg = require("src.core.supabase_config")
+local https_loader = require("src.core.https_loader")
 
 local M = {}
 
@@ -97,22 +98,13 @@ local function minimal_session(raw)
 end
 
 local function load_native_https()
-  local ok_lh, lhttps = pcall(require, "https")
-  if ok_lh and lhttps and lhttps.request then return lhttps end
-  local ok_dl, fn = pcall(package.loadlib, "libhttps.so", "luaopen_https")
-  if ok_dl and type(fn) == "function" then
-    local ok_m, mod = pcall(fn)
-    if ok_m and mod and mod.request then return mod end
-  end
-  return nil
+  return https_loader.load()
 end
 
 function M.has_tls()
   if cached_has_tls ~= nil then return cached_has_tls end
-  if load_native_https() then cached_has_tls = true; return true end
-  if pcall(require, "ssl.https") then cached_has_tls = true; return true end
-  cached_has_tls = false
-  return false
+  cached_has_tls = https_loader.has_tls()
+  return cached_has_tls
 end
 
 local function format_cfg_error()
@@ -230,21 +222,18 @@ function M.get_status()
 end
 
 local THREAD_WORKER = [[
-  local in_chan_name = ...
+  local in_chan_name, base_dir = ...
   local in_chan = love.thread.getChannel(in_chan_name)
   local ok_j, json = pcall(require, "src.core.json")
 
-  -- Load native Android / LÖVE 12 lua-https ONCE per worker thread (zero repeated dlopen / JVM attach churn!)
+  -- Load native lua-https (Windows https.dll / Android libhttps.so / LOVE 12) ONCE per worker thread
   local lhttps = nil
   do
-    local ok_lh, m = pcall(require, "https")
-    if ok_lh and m and m.request then lhttps = m end
+    local ok_hl, hl = pcall(require, "src.core.https_loader")
+    if ok_hl and hl and hl.load then lhttps = hl.load(base_dir) end
     if not lhttps then
-      local ok_dl, fn = pcall(package.loadlib, "libhttps.so", "luaopen_https")
-      if ok_dl and type(fn) == "function" then
-        local ok_m, mod = pcall(fn)
-        if ok_m and mod and mod.request then lhttps = mod end
-      end
+      local ok_lh, m = pcall(require, "https")
+      if ok_lh and m and m.request then lhttps = m end
     end
   end
 
@@ -335,7 +324,7 @@ local function ensure_worker()
   local ok, ch = pcall(function()
     local c = love.thread.getChannel(WORKER_CHAN_NAME)
     local t = love.thread.newThread(THREAD_WORKER)
-    t:start(WORKER_CHAN_NAME)
+    t:start(WORKER_CHAN_NAME, https_loader.get_base_dir() or "")
     worker_thread = t
     return c
   end)
@@ -345,6 +334,14 @@ local function ensure_worker()
   end
   worker_failed = true
   return false
+end
+
+function M.shutdown()
+  if worker_req_chan then
+    pcall(function() worker_req_chan:push("__QUIT__") end)
+  end
+  worker_req_chan = nil
+  worker_thread = nil
 end
 
 local function launch_next()

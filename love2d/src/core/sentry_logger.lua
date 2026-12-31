@@ -2,11 +2,12 @@
 -- Public write-only DSN (safe for client APK bundles). Zero PII, rate-limited.
 -- Queues offline/no-TLS errors safely to disk instead of crashing.
 local json = require("src.core.json")
+local https_loader = require("src.core.https_loader")
 
 local M = {}
 
 M.DSN = "https://a826a61ba6d4430b16f77f23d0f5f473@o4512690291671040.ingest.de.sentry.io/4512690344099920"
-M.RELEASE = "longlast@1.0.0"
+M.RELEASE = "longlast@1.0.1"
 M.ENVIRONMENT = "production"
 
 local QUEUE_FILE = "longlast_sentry_queue_v1.json"
@@ -62,16 +63,13 @@ local function save_queue(q)
 end
 
 local THREAD_SEND = [[
-  local url, body = ...
+  local url, body, base_dir = ...
   local lhttps = nil
-  local ok_lh, m = pcall(require, "https")
-  if ok_lh and m and m.request then lhttps = m end
+  local ok_hl, hl = pcall(require, "src.core.https_loader")
+  if ok_hl and hl and hl.load then lhttps = hl.load(base_dir) end
   if not lhttps then
-    local ok_dl, fn = pcall(package.loadlib, "libhttps.so", "luaopen_https")
-    if ok_dl and type(fn) == "function" then
-      local ok_m, mod = pcall(fn)
-      if ok_m and mod and mod.request then lhttps = mod end
-    end
+    local ok_lh, m = pcall(require, "https")
+    if ok_lh and m and m.request then lhttps = m end
   end
   if lhttps and lhttps.request then
     pcall(lhttps.request, url, {
@@ -104,7 +102,7 @@ local THREAD_SEND = [[
 local cached_s_tls = nil
 local function s_has_tls()
   if cached_s_tls ~= nil then return cached_s_tls end
-  cached_s_tls = (pcall(require, "https") or pcall(package.loadlib, "libhttps.so", "luaopen_https") or pcall(require, "ssl.https")) and true or false
+  cached_s_tls = https_loader.has_tls()
   return cached_s_tls
 end
 
@@ -132,7 +130,7 @@ local function send_envelope(event)
   if s_has_tls() and type(love) == "table" and love.thread then
     local ok = pcall(function()
       local t = love.thread.newThread(THREAD_SEND)
-      t:start(endpoint.envelope_url, body)
+      t:start(endpoint.envelope_url, body, https_loader.get_base_dir() or "")
     end)
     if ok then return true end
   end

@@ -6,12 +6,13 @@
 -- SECURITY: NEVER paste a personal API key (`phx_...`) in client code!
 -- Defaults: ZERO PII (anonymous device ID), offline-safe, rate-limited.
 local json = require("src.core.json")
+local https_loader = require("src.core.https_loader")
 
 local M = {
   api_key = "phc_nVXe2HgW37Nh2QUWDK2wpHUR2gSrYYiFwNr8GTXPhE3v",
   host = "https://eu.i.posthog.com",
   project_id = "426058",
-  app_version = "1.0.0",
+  app_version = "1.0.1",
   max_events = 100,
 }
 
@@ -64,17 +65,14 @@ local function scrub_props(props)
 end
 
 local THREAD_POST = [[
-  local chan_name = ...
+  local chan_name, base_dir = ...
   local in_chan = love.thread.getChannel(chan_name)
   local lhttps = nil
-  local ok_lh, m = pcall(require, "https")
-  if ok_lh and m and m.request then lhttps = m end
+  local ok_hl, hl = pcall(require, "src.core.https_loader")
+  if ok_hl and hl and hl.load then lhttps = hl.load(base_dir) end
   if not lhttps then
-    local ok_dl, fn = pcall(package.loadlib, "libhttps.so", "luaopen_https")
-    if ok_dl and type(fn) == "function" then
-      local ok_m, mod = pcall(fn)
-      if ok_m and mod and mod.request then lhttps = mod end
-    end
+    local ok_lh, m = pcall(require, "https")
+    if ok_lh and m and m.request then lhttps = m end
   end
   local ok_ssl, https = pcall(require, "ssl.https")
   local ok_ltn, ltn12 = pcall(require, "ltn12")
@@ -116,7 +114,7 @@ local cached_ph_tls = nil
 
 local function ph_has_tls()
   if cached_ph_tls ~= nil then return cached_ph_tls end
-  cached_ph_tls = (pcall(require, "https") or pcall(package.loadlib, "libhttps.so", "luaopen_https") or pcall(require, "ssl.https")) and true or false
+  cached_ph_tls = https_loader.has_tls()
   return cached_ph_tls
 end
 
@@ -126,13 +124,21 @@ local function ensure_ph_worker()
   local ok, ch = pcall(function()
     local c = love.thread.getChannel(WORKER_CHAN)
     local t = love.thread.newThread(THREAD_POST)
-    t:start(WORKER_CHAN)
+    t:start(WORKER_CHAN, https_loader.get_base_dir() or "")
     ph_thread = t
     return c
   end)
   if ok and ch then ph_chan = ch; return true end
   ph_failed = true
   return false
+end
+
+function M.shutdown()
+  if ph_chan then
+    pcall(function() ph_chan:push("__QUIT__") end)
+  end
+  ph_chan = nil
+  ph_thread = nil
 end
 
 function M.capture(event_name, props)

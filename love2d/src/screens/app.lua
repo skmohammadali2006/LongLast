@@ -3335,7 +3335,12 @@ end
 function M.keypressed(key)
   if ctx.textFocus then
     if key == "backspace" then
-      backspace_input()
+      local ctrl = (type(love) == "table" and love.keyboard and love.keyboard.isDown)
+        and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl") or love.keyboard.isDown("lgui") or love.keyboard.isDown("rgui"))
+      if ctrl then ctx.inputs[ctx.textFocus] = "" else backspace_input() end
+      return
+    elseif key == "delete" then
+      ctx.inputs[ctx.textFocus] = ""
       return
     elseif key == "tab" then
       local shift = (type(love) == "table" and love.keyboard and love.keyboard.isDown)
@@ -3383,6 +3388,12 @@ function M.wheelmoved(y)
     if y < 0 and (ctx.synPage or 1) < max_page then ctx.synPage = (ctx.synPage or 1) + 1
     elseif y > 0 and (ctx.synPage or 1) > 1 then ctx.synPage = (ctx.synPage or 1) - 1 end
   end
+end
+
+function M.on_quit()
+  if ctx.meta then pcall(save.save_meta, ctx.meta) end
+  if ctx.state and ctx.state.saveSlot then pcall(save.save_run, ctx.state.saveSlot, ctx.state) end
+  pcall(audio.stop_music)
 end
 
 return M

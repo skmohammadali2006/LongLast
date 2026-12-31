@@ -1,8 +1,13 @@
--- LongLast — Main LÖVE2D 11.5 Entry Point (Desktop + Native Android Touch & Back Button)
+-- LongLast — Main LÖVE2D 11.5 Entry Point (Windows PC + Native Android Touch & Back Button)
 -- Fullscreen Edge-to-Edge Renderer: zero black pillar bars on 20:9 / ultrawide / tablet screens!
 -- Safe 960x540 layout stays crisp and centered while backgrounds & frames fill 100% of physical display.
+local https_loader = require("src.core.https_loader")
+https_loader.add_search_paths()
+
 local app = require("src.screens.app")
 local sentry = require("src.core.sentry_logger")
+local posthog = require("src.core.posthog_analytics")
+local supabase = require("src.core.supabase_sync")
 
 local VW, VH = 960, 540
 local scale = 1
@@ -10,8 +15,11 @@ local offset_x, offset_y = 0, 0
 local full_x, full_y, full_w, full_h = 0, 0, VW, VH
 local last_vx, last_vy = 480, 270
 
-local function recalc_viewport()
-  local ww, wh = love.graphics.getDimensions()
+local function recalc_viewport(w, h)
+  local ww, wh = w, h
+  if not ww or not wh then
+    ww, wh = love.graphics.getDimensions()
+  end
   ww = math.max(1, ww or VW)
   wh = math.max(1, wh or VH)
   scale = math.max(0.001, math.min(ww / VW, wh / VH))
@@ -27,6 +35,21 @@ local function to_virtual(x, y)
   local vx = (x - offset_x) / math.max(0.001, scale)
   local vy = (y - offset_y) / math.max(0.001, scale)
   return vx, vy
+end
+
+local function toggle_fullscreen()
+  if not (love.window and love.window.getFullscreen and love.window.setFullscreen) then return end
+  local is_fs = false
+  pcall(function() is_fs = love.window.getFullscreen() end)
+  if is_fs then
+    pcall(love.window.setFullscreen, false)
+    if love.window.setMode then
+      pcall(love.window.setMode, 1280, 720, { resizable = true, vsync = 1, minwidth = 640, minheight = 360, highdpi = true })
+    end
+  else
+    pcall(love.window.setFullscreen, true, "desktop")
+  end
+  recalc_viewport()
 end
 
 function love.load()
@@ -49,21 +72,6 @@ function love.load()
   app.init()
 end
 
-local function toggle_fullscreen()
-  if not (love.window and love.window.getFullscreen and love.window.setFullscreen) then return end
-  local is_fs = false
-  pcall(function() is_fs = love.window.getFullscreen() end)
-  if is_fs then
-    pcall(love.window.setFullscreen, false)
-    if love.window.setMode then
-      pcall(love.window.setMode, 1280, 720, { resizable = true, vsync = 1, minwidth = 640, minheight = 360, highdpi = true })
-    end
-  else
-    pcall(love.window.setFullscreen, true, "desktop")
-  end
-  recalc_viewport()
-end
-
 local orig_errorhandler = love.errorhandler
 function love.errorhandler(msg)
   local tb = (debug and debug.traceback) and debug.traceback("", 2) or ""
@@ -71,8 +79,8 @@ function love.errorhandler(msg)
   if orig_errorhandler then return orig_errorhandler(msg) end
 end
 
-function love.resize()
-  recalc_viewport()
+function love.resize(w, h)
+  recalc_viewport(w, h)
 end
 
 function love.update(dt)
@@ -148,7 +156,7 @@ function love.keypressed(key)
   if key == "v" and ctrl_down and love.system and love.system.getClipboardText and app.textinput then
     local ok_cb, clip = pcall(love.system.getClipboardText)
     if ok_cb and type(clip) == "string" and #clip > 0 then
-      local clean = clip:gsub("[\r\n]", "")
+      local clean = clip:gsub("[\r\n\t]", "")
       if #clean > 0 then app.textinput(clean) end
     end
     return
@@ -173,4 +181,11 @@ end
 
 function love.wheelmoved(_, y)
   if app.wheelmoved then app.wheelmoved(y) end
+end
+
+function love.quit()
+  if app.on_quit then pcall(app.on_quit) end
+  if posthog and posthog.shutdown then pcall(posthog.shutdown) end
+  if supabase and supabase.shutdown then pcall(supabase.shutdown) end
+  return false
 end

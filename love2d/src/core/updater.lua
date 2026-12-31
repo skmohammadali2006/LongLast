@@ -4,6 +4,7 @@
 --   * Fails silently when offline, unconfigured, or if TLS (ssl.https) is unavailable.
 --   * Never locks out paid or offline players.
 local json = require("src.core.json")
+local https_loader = require("src.core.https_loader")
 
 local M = {}
 
@@ -66,11 +67,17 @@ function M.parse_latest(body)
 end
 
 local THREAD_CODE = [[
-  local url, timeout, chan_name = ...
+  local url, timeout, chan_name, base_dir = ...
   local out = love.thread.getChannel(chan_name)
   local ok, res = pcall(function()
-    local ok_lh, lhttps = pcall(require, "https")
-    if ok_lh and lhttps and lhttps.request then
+    local lhttps = nil
+    local ok_hl, hl = pcall(require, "src.core.https_loader")
+    if ok_hl and hl and hl.load then lhttps = hl.load(base_dir) end
+    if not lhttps then
+      local ok_lh, m = pcall(require, "https")
+      if ok_lh and m and m.request then lhttps = m end
+    end
+    if lhttps and lhttps.request then
       local code, body = lhttps.request(url, { method = "GET", timeout = timeout })
       if tonumber(code) == 200 and type(body) == "string" then
         return body
@@ -117,7 +124,7 @@ function M.start_check(opts)
   local ok, th = pcall(function()
     result_channel = love.thread.getChannel(chan_name)
     local t = love.thread.newThread(THREAD_CODE)
-    t:start(url, opts.timeout or M.TIMEOUT_SECONDS, chan_name)
+    t:start(url, opts.timeout or M.TIMEOUT_SECONDS, chan_name, https_loader.get_base_dir() or "")
     return t
   end)
   if not ok or not th then

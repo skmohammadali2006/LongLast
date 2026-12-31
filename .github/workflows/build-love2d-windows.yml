@@ -105,12 +105,20 @@ jobs:
           if errorlevel 1 exit /b 1
           lib /nologo /def:lua51.def /out:lua51-dev\lib\lua51.lib /machine:x64
           if errorlevel 1 exit /b 1
-          cmake -B lua-https-build -S lua-https-src -A x64 -DLUA_INCLUDE_DIR="%CD%\lua51-dev\include" -DLUA_LIBRARY="%CD%\lua51-dev\lib\lua51.lib" -DCMAKE_INSTALL_PREFIX="%CD%\lua-https-install"
+          cmake -B lua-https-build -S lua-https-src -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DLUA_INCLUDE_DIR="%CD%\lua51-dev\include" -DLUA_LIBRARY="%CD%\lua51-dev\lib\lua51.lib" -DCMAKE_INSTALL_PREFIX="%CD%\lua-https-install"
           if errorlevel 1 exit /b 1
           cmake --build lua-https-build --config Release --target install
           if errorlevel 1 exit /b 1
           dumpbin /exports lua-https-install\https.dll | findstr luaopen_https
           if errorlevel 1 exit /b 1
+          dumpbin /dependents lua-https-install\https.dll > https_deps.txt
+          type https_deps.txt
+          findstr /I "VCRUNTIME140 MSVCP140" https_deps.txt >nul
+          if %ERRORLEVEL%==0 (
+            echo ERROR: https.dll depends on dynamic MSVC runtime!
+            exit /b 1
+          )
+          exit /b 0
           "@
           Set-Content -Path "build_https.bat" -Value $bat -Encoding ASCII
           cmd /c build_https.bat
@@ -199,6 +207,36 @@ jobs:
           Get-ChildItem "dist\LongLast" | Format-Table Name, Length
           if (-not (Test-Path "dist\LongLast\LongLast.exe")) { throw "LongLast.exe missing" }
           if (-not (Test-Path "dist\LongLast\https.dll")) { throw "https.dll missing" }
+
+          # Real Windows LÖVE 11.5 LuaJIT runtime verification of https.dll loading from a separate CWD
+          $smokeDir = Join-Path $env:TEMP "ll_win_smoke"
+          Remove-Item -Recurse -Force $smokeDir -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+          $distAbs = (Resolve-Path "dist\LongLast").Path
+          @'
+          function love.conf(t)
+            t.console = true
+            t.modules.window = false
+            t.modules.graphics = false
+            t.modules.audio = false
+            t.modules.sound = false
+            t.modules.image = false
+          end
+          '@ | Set-Content -Path "$smokeDir\conf.lua" -Encoding ASCII
+          @"
+          local dist = [[$distAbs]]
+          package.cpath = dist .. "\\?.dll;" .. package.cpath
+          local ok, mod = pcall(require, "https")
+          if not ok or type(mod) ~= "table" or type(mod.request) ~= "function" then
+            io.stderr:write("FAIL: require('https') failed: " .. tostring(mod) .. "\n")
+            os.exit(1)
+          end
+          local code, body = mod.request("https://example.com")
+          print("SMOKE_OK: https.dll loaded cleanly! request code=" .. tostring(code) .. " bytes=" .. tostring(type(body)=="string" and #body or 0))
+          os.exit(0)
+          "@ | Set-Content -Path "$smokeDir\main.lua" -Encoding UTF8
+          & "love-bin\lovec.exe" "$smokeDir"
+          if ($LASTEXITCODE -ne 0) { throw "Windows LÖVE 11.5 https.dll smoke test failed!" }
 
           # Compress final release zip
           $zipPath = "dist\LongLast-$env:VERSION-Windows-x64.zip"
