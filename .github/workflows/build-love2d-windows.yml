@@ -105,7 +105,7 @@ jobs:
           if errorlevel 1 exit /b 1
           lib /nologo /def:lua51.def /out:lua51-dev\lib\lua51.lib /machine:x64
           if errorlevel 1 exit /b 1
-          cmake -B lua-https-build -S lua-https-src -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DLUA_INCLUDE_DIR="%CD%\lua51-dev\include" -DLUA_LIBRARY="%CD%\lua51-dev\lib\lua51.lib" -DCMAKE_INSTALL_PREFIX="%CD%\lua-https-install"
+          cmake -B lua-https-build -S lua-https-src -A x64 -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DLUA_INCLUDE_DIR="%CD%\lua51-dev\include" -DLUA_LIBRARY="%CD%\lua51-dev\lib\lua51.lib" -DCMAKE_INSTALL_PREFIX="%CD%\lua-https-install"
           if errorlevel 1 exit /b 1
           cmake --build lua-https-build --config Release --target install
           if errorlevel 1 exit /b 1
