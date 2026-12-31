@@ -49,7 +49,7 @@ The configured owner allowlist entry is `habarstudio@rediffmail.com`, with the a
 
 ## Game balance publication
 
-The Game Balance page publishes a versioned configuration through the `habar-admin` Edge Function. All multipliers are restricted to 0.50× through 2.00×. Arena starting waves are restricted to 1–30. Node map coordinates are restricted to 5–95. The server rejects unknown entity IDs and invalid route links.
+The Game Balance page publishes a versioned configuration through the `habar-admin` Edge Function. The 20 evolutions have separate bonus multipliers and do not require changing the corresponding base unit. All multipliers are restricted to 0.50× through 2.00×. Arena starting waves are restricted to 1–30. Node map coordinates are restricted to 5–95. The server rejects unknown entity IDs and invalid route links.
 
 The LÖVE2D client downloads the published configuration over TLS at startup. The game keeps bundled defaults for offline launches and when remote controls are disabled. Existing active fights keep their copied combat values. New runs and newly generated waves use the current published version.
 
