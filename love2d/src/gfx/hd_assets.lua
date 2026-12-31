@@ -276,6 +276,97 @@ function M.draw_ember_gem(cx, cy, r, time)
   love.graphics.circle("fill", cx - r * 0.22, cy - r * 0.38, math.max(1.2, r * 0.20))
 end
 
+-- Faceted cyan-sapphire hexagonal Astral Gem icon (distinct from orange Ember diamond)
+function M.draw_astral_gem(cx, cy, r, time)
+  local pulse = 0.72 + 0.28 * math.sin((time or 0) * 3.4 + 1.1)
+  love.graphics.setBlendMode("add")
+  love.graphics.setColor(0.18, 0.78, 1.0, 0.26 * pulse)
+  love.graphics.circle("fill", cx, cy, r * 1.55)
+  love.graphics.setBlendMode("alpha")
+  local w, h1, h2 = r * 0.88, r * 0.56, r * 1.08
+  -- Outer deep sapphire hexagon
+  love.graphics.setColor(0.06, 0.42, 0.78, 1)
+  love.graphics.polygon("fill", cx, cy - h2, cx + w, cy - h1, cx + w, cy + h1, cx, cy + h2, cx - w, cy + h1, cx - w, cy - h1)
+  -- Left upper bright cyan facet
+  love.graphics.setColor(0.46, 0.90, 1.0, 1)
+  love.graphics.polygon("fill", cx, cy - h2, cx, cy, cx - w, cy - h1)
+  -- Right upper sky-blue facet
+  love.graphics.setColor(0.18, 0.74, 0.98, 1)
+  love.graphics.polygon("fill", cx, cy - h2, cx + w, cy - h1, cx, cy)
+  -- Inner flat crown table glint
+  love.graphics.setColor(0.84, 0.98, 1.0, 0.9)
+  love.graphics.polygon("fill", cx, cy - h2 * 0.55, cx + w * 0.45, cy - h1 * 0.45, cx, cy + h2 * 0.15, cx - w * 0.45, cy - h1 * 0.45)
+  -- Crisp dark navy outline + specular spark
+  love.graphics.setColor(0.04, 0.14, 0.26, 0.92)
+  love.graphics.setLineWidth(1.2)
+  love.graphics.polygon("line", cx, cy - h2, cx + w, cy - h1, cx + w, cy + h1, cx, cy + h2, cx - w, cy + h1, cx - w, cy - h1)
+  love.graphics.setColor(1, 1, 1, 0.95)
+  love.graphics.circle("fill", cx - r * 0.25, cy - r * 0.35, math.max(1.1, r * 0.18))
+end
+
+-- Crisp stamped metallic gold Valor Coin icon (distinct circular coin)
+function M.draw_valor_coin(cx, cy, r, time)
+  local pulse = 0.72 + 0.28 * math.sin((time or 0) * 3.0 + 2.2)
+  love.graphics.setBlendMode("add")
+  love.graphics.setColor(1.0, 0.84, 0.20, 0.22 * pulse)
+  love.graphics.circle("fill", cx, cy, r * 1.48)
+  love.graphics.setBlendMode("alpha")
+  -- Dark bronze outer rim
+  love.graphics.setColor(0.28, 0.17, 0.03, 1)
+  love.graphics.circle("fill", cx, cy, r * 1.04)
+  -- Rich golden bevel edge
+  love.graphics.setColor(0.86, 0.58, 0.08, 1)
+  love.graphics.circle("fill", cx, cy, r * 0.95)
+  -- Bright warm gold face
+  love.graphics.setColor(1.0, 0.84, 0.24, 1)
+  love.graphics.circle("fill", cx, cy - r * 0.05, r * 0.76)
+  -- Embossed inner ring
+  love.graphics.setColor(0.68, 0.42, 0.05, 0.85)
+  love.graphics.setLineWidth(1.1)
+  love.graphics.circle("line", cx, cy, r * 0.68)
+  -- Center star/diamond stamp
+  love.graphics.setColor(0.92, 0.62, 0.08, 0.95)
+  love.graphics.polygon("fill", cx, cy - r * 0.38, cx + r * 0.26, cy, cx, cy + r * 0.38, cx - r * 0.26, cy)
+  love.graphics.setColor(1.0, 0.98, 0.72, 0.92)
+  love.graphics.polygon("fill", cx, cy - r * 0.38, cx + r * 0.12, cy - r * 0.06, cx - r * 0.18, cy)
+  -- Upper specular highlight arc
+  love.graphics.setColor(1.0, 0.98, 0.80, 0.80)
+  love.graphics.ellipse("fill", cx - r * 0.18, cy - r * 0.44, r * 0.34, r * 0.14)
+end
+
+-- Royal Forge Box 3-currency bundle icon (Ember + Astral Gem + Valor Coin)
+function M.draw_royal_box(cx, cy, r, time)
+  local pulse = 0.70 + 0.30 * math.sin((time or 0) * 3.2)
+  love.graphics.setBlendMode("add")
+  love.graphics.setColor(0.75, 0.50, 0.98, 0.26 * pulse)
+  love.graphics.circle("fill", cx, cy, r * 1.6)
+  love.graphics.setBlendMode("alpha")
+  local sr = r * 0.56
+  M.draw_ember_gem(cx - r * 0.48, cy - r * 0.28, sr, time)
+  M.draw_astral_gem(cx + r * 0.48, cy - r * 0.28, sr, time)
+  M.draw_valor_coin(cx, cy + r * 0.40, sr * 0.98, time)
+end
+
+-- Smart currency icon selector for Store packs
+function M.draw_pack_icon(pk, cx, cy, r, time)
+  if type(pk) == "table" then
+    local e = tonumber(pk.embers) or 0
+    local g = tonumber(pk.gems) or 0
+    local c = tonumber(pk.coins) or 0
+    if (e > 0 and g > 0) or (e > 0 and c > 0) or (g > 0 and c > 0) then
+      M.draw_royal_box(cx, cy, r, time)
+      return
+    elseif g > 0 then
+      M.draw_astral_gem(cx, cy, r, time)
+      return
+    elseif c > 0 then
+      M.draw_valor_coin(cx, cy, r, time)
+      return
+    end
+  end
+  M.draw_ember_gem(cx, cy, r, time)
+end
+
 local function format_int(n)
   local s = tostring(math.max(0, math.floor(tonumber(n) or 0)))
   local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()

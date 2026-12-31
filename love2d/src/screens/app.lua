@@ -109,7 +109,7 @@ local function has(list, id)
   return false
 end
 
-local build_cloud_snapshot, apply_cloud_snapshot
+local build_cloud_snapshot, apply_cloud_snapshot, sync_cloud_now
 
 function M.init()
   local check = registry.validate()
@@ -639,6 +639,72 @@ local function set_deploy_limit(lim)
   save.save_run(ctx.state.saveSlot, ctx.state)
 end
 
+local function remove_deployed_unit(uid)
+  if not ctx.state or not ctx.state.units or ctx.screen ~= "prep" then return false, "Can only remove before fighting starts." end
+  if #ctx.state.units <= 1 then return false, "Keep at least 1 hero in your squad." end
+  for i, u in ipairs(ctx.state.units) do
+    if u.uid == uid then
+      if u.locked then return false, "Unlock this hero first to remove it." end
+      local removed = table.remove(ctx.state.units, i)
+      if removed.storeHeroId and ctx.state.deployedStoreHeroes then
+        for j = #ctx.state.deployedStoreHeroes, 1, -1 do
+          if ctx.state.deployedStoreHeroes[j] == removed.storeHeroId then
+            table.remove(ctx.state.deployedStoreHeroes, j)
+          end
+        end
+      end
+      if ctx.state.deployLimit and ctx.state.deployLimit >= #ctx.state.units then
+        ctx.state.deployLimit = nil
+      end
+      if ctx.selectedUid == uid and ctx.state.units[1] then
+        ctx.selectedUid = ctx.state.units[math.min(i, #ctx.state.units)].uid
+      end
+      ctx.stateSavedAt = os.time()
+      save.save_run(ctx.state.saveSlot, ctx.state)
+      sync_cloud_now()
+      return true, removed
+    end
+  end
+  return false, "Hero not found."
+end
+
+local function replace_unit_with_hero(target_uid, hero, is_store)
+  if not ctx.state or not ctx.state.units or ctx.screen ~= "prep" then return false, "Can only replace before fighting starts." end
+  for i, old_u in ipairs(ctx.state.units) do
+    if old_u.uid == target_uid then
+      if old_u.locked then return false, "Unlock this hero first to replace it." end
+      if old_u.storeHeroId and ctx.state.deployedStoreHeroes then
+        for j = #ctx.state.deployedStoreHeroes, 1, -1 do
+          if ctx.state.deployedStoreHeroes[j] == old_u.storeHeroId then
+            table.remove(ctx.state.deployedStoreHeroes, j)
+          end
+        end
+      end
+      local nu
+      if is_store then
+        nu = units_mod.create_unit(hero.unitId or "vanguard", old_u.row or 0, old_u.col or 2, { advanced = true })
+        nu.name = hero.name
+        nu.storeHeroId = hero.id
+        nu.currentHp = units_mod.compute_effective_stats(nu, ctx.state.relics).maxHp
+        ctx.state.deployedStoreHeroes = ctx.state.deployedStoreHeroes or {}
+        if not has(ctx.state.deployedStoreHeroes, hero.id) then
+          ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = hero.id
+        end
+      else
+        nu = custom_heroes.build_unit(hero, old_u.row or 0, old_u.col or 2)
+      end
+      nu.benched = old_u.benched and true or false
+      ctx.state.units[i] = nu
+      ctx.selectedUid = nu.uid
+      ctx.stateSavedAt = os.time()
+      save.save_run(ctx.state.saveSlot, ctx.state)
+      sync_cloud_now()
+      return true, nu
+    end
+  end
+  return false, "Target slot not found."
+end
+
 local function tag_in_reserve(in_unit, mode)
   if ctx.screen ~= "combat" or not ctx.combatSim or ctx.combatSim.done then return end
   local tag_opts = { metaUnlocks = ctx.meta.unlocks or {}, equippedSword = ctx.meta.equippedSword }
@@ -778,7 +844,7 @@ local function drain_events()
   end
 end
 
-local function sync_cloud_now()
+sync_cloud_now = function()
   ctx.lastLocalMutationAt = os.time()
   ctx.livePullTimer = 4.5
   if not supabase.is_signed_in() then return false end
@@ -1730,22 +1796,64 @@ local function draw_modal(fx, fy, fw, fh)
 
   elseif m.type == "treasury" then
     local eco = ctx.state and ctx.state.economy or { gems = 0, coins = 0 }
-    draw_modal_title("FORGE TREASURY  ·  GEMS " .. tostring(eco.gems or 0) .. "  ·  COINS " .. tostring(eco.coins or 0), mx, my + 8, mw)
-    love.graphics.setColor(0.22, 0.78, 0.98); love.graphics.print("ASTRAL GEMS (" .. tostring(eco.gems or 0) .. ")  —  Earned from Bosses, Jackpots & Milestones", mx + 24, my + 48)
-    ui_w.button(ctx.ui, "tr_evo", mx + 24, my + 74, 290, 58, "EVO BOOST · 3 Gems\nUnlock Evolution on 1 hero", { style = "sky", onClick = function()
+    local fnt_tr = love.graphics.getFont and love.graphics.getFont() or nil
+    local function text_w(s)
+      local ok_w, w = pcall(function() return fnt_tr and fnt_tr:getWidth(s) or (#tostring(s) * 6.8) end)
+      return ok_w and w or (#tostring(s) * 6.8)
+    end
+    local function print_with_icon(txt, x, y, icon_fn, r)
+      love.graphics.print(txt, x, y)
+      local ix = x + text_w(txt) + (r or 6) + 5
+      icon_fn(ix, y + 7, r or 6, ctx.bv.time)
+      return ix + (r or 6) + 5
+    end
+    local function draw_treasury_btn(id, bx_t, by_t, bw_t, bh_t, style, line1, line2, icon_fn, fn)
+      ui_w.button(ctx.ui, id, bx_t, by_t, bw_t, bh_t, "", { style = style, onClick = fn })
+      local tw1 = text_w(line1) + 18
+      local tx1 = bx_t + (bw_t - tw1) / 2
+      love.graphics.setColor((style == "parch") and P.ink or { 1, 0.98, 0.90, 1 })
+      if line2 then
+        local y1 = (bh_t >= 54) and (by_t + 11) or (by_t + 8)
+        local y2 = (bh_t >= 54) and (by_t + 33) or (by_t + 28)
+        print_with_icon(line1, tx1, y1, icon_fn, 6)
+        love.graphics.setColor((style == "parch") and P.inkSoft or { 0.95, 0.93, 0.85, 0.92 })
+        love.graphics.printf(line2, bx_t + 6, y2, bw_t - 12, "center")
+      else
+        print_with_icon(line1, tx1, by_t + math.floor((bh_t - 14) / 2), icon_fn, 6)
+      end
+    end
+    -- Centered header with crisp Gem & Coin icons right after each value
+    local hdr_a = "FORGE TREASURY  ·  GEMS " .. tostring(eco.gems or 0)
+    local hdr_b = "  ·  COINS " .. tostring(eco.coins or 0)
+    local hdr_tw = text_w(hdr_a) + 18 + text_w(hdr_b) + 18
+    local hx0 = mx + (mw - hdr_tw) / 2
+    love.graphics.setColor(P.plumDark); love.graphics.rectangle("fill", mx + 24, my + 8, mw - 48, 26, 4, 4)
+    love.graphics.setColor(P.goldLight)
+    local hx1 = print_with_icon(hdr_a, hx0, my + 14, hd.draw_astral_gem, 6)
+    love.graphics.setColor(P.goldLight)
+    print_with_icon(hdr_b, hx1, my + 14, hd.draw_valor_coin, 6)
+
+    love.graphics.setColor(0.22, 0.78, 0.98)
+    local g_end = print_with_icon("ASTRAL GEMS (" .. tostring(eco.gems or 0) .. ")", mx + 24, my + 48, hd.draw_astral_gem, 6)
+    love.graphics.setColor(0.56, 0.84, 0.98)
+    love.graphics.print("  —  Bosses, Jackpots & Milestones", g_end + 2, my + 48)
+    draw_treasury_btn("tr_evo", mx + 24, my + 74, 290, 58, "sky", "EVO BOOST · 3 Gems", "Unlock Evolution on 1 hero", hd.draw_astral_gem, function()
       local r = run_mgr.exchange_gems(ctx.state, ctx.meta, "evo_boost")
       if r.ok then audio.play("evolve"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
-    end })
-    ui_w.button(ctx.ui, "tr_vlt", mx + 326, my + 74, 290, 58, "VAULT CHEST · 5 Gems\nRandom Core or +90 Gold", { style = "gold", onClick = function()
+    end)
+    draw_treasury_btn("tr_vlt", mx + 326, my + 74, 290, 58, "gold", "VAULT CHEST · 5 Gems", "Random Core or +90 Gold", hd.draw_astral_gem, function()
       local r = run_mgr.exchange_gems(ctx.state, ctx.meta, "vault_chest")
       if r.ok then audio.play("chest"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
-    end })
-    love.graphics.setColor(0.96, 0.72, 0.30); love.graphics.print("VALOR COINS (" .. tostring(eco.coins or 0) .. ")  —  Earned from Match-3 & Wave Clears", mx + 24, my + 160)
-    ui_w.button(ctx.ui, "tr_hl", mx + 24, my + 184, 290, 44, "SQUAD HEAL · 3 Coins (100% HP)", { style = "parch", onClick = function()
+    end)
+    love.graphics.setColor(0.96, 0.72, 0.30)
+    local c_end = print_with_icon("VALOR COINS (" .. tostring(eco.coins or 0) .. ")", mx + 24, my + 160, hd.draw_valor_coin, 6)
+    love.graphics.setColor(0.94, 0.80, 0.48)
+    love.graphics.print("  —  Match-3 & Wave Clears", c_end + 2, my + 160)
+    draw_treasury_btn("tr_hl", mx + 24, my + 184, 290, 48, "parch", "SQUAD HEAL · 3 Coins", "100% HP to all allies", hd.draw_valor_coin, function()
       local r = run_mgr.exchange_coins(ctx.state, "heal_all")
       if r.ok then audio.play("heal"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
-    end })
-    ui_w.button(ctx.ui, "tr_bd", mx + 326, my + 184, 290, 44, "+2 BANDAGES · 2 Coins (Revive!)", { style = "sky", onClick = function()
+    end)
+    draw_treasury_btn("tr_bd", mx + 326, my + 184, 290, 48, "sky", "+2 BANDAGES · 2 Coins", "Revive or heal in battle", hd.draw_valor_coin, function()
       local r = run_mgr.exchange_coins(ctx.state, "bandage_pack")
       if r.ok then
         ctx.meta.bandagesCollected = (ctx.meta.bandagesCollected or 0) + 2
@@ -1754,15 +1862,15 @@ local function draw_modal(fx, fy, fw, fh)
         save.save_meta(ctx.meta); audio.play("heal"); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now()
       end
       notify(r.msg or r.reason)
-    end })
-    ui_w.button(ctx.ui, "tr_tn", mx + 24, my + 236, 290, 44, "WAR TONIC · 4 Coins (+24HP/+6ATK)", { style = "crimson", onClick = function()
+    end)
+    draw_treasury_btn("tr_tn", mx + 24, my + 240, 290, 48, "crimson", "WAR TONIC · 4 Coins", "+24 HP / +6 ATK boost", hd.draw_valor_coin, function()
       local r = run_mgr.exchange_coins(ctx.state, "tonic")
       if r.ok then audio.play("evolve"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
-    end })
-    ui_w.button(ctx.ui, "tr_cp", mx + 326, my + 236, 290, 44, "BANNER · 8 Coins (+1 Army Cap)", { style = "gold", onClick = function()
+    end)
+    draw_treasury_btn("tr_cp", mx + 326, my + 240, 290, 48, "gold", "BANNER · 8 Coins", "+1 Army Cap slot", hd.draw_valor_coin, function()
       local r = run_mgr.exchange_coins(ctx.state, "cap_banner")
       if r.ok then audio.play("jackpot"); ctx.stateSavedAt = os.time(); save.save_run(ctx.state.saveSlot, ctx.state); sync_cloud_now() end; notify(r.msg or r.reason)
-    end })
+    end)
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "update" then
@@ -2177,6 +2285,12 @@ local function draw_modal(fx, fy, fw, fh)
         local ry = hy + 38 + (idx - 1) * 32
         if ry > my + mh - 66 then break end
         love.graphics.setColor(P.ink); love.graphics.print(h.name .. " (" .. h.baseId .. " · " .. (h.element ~= "" and h.element or "steel") .. ")", mx + 24, ry + 6)
+        local dep_uid = nil
+        if ctx.state and ctx.state.units then
+          for _, du in ipairs(ctx.state.units) do
+            if du.customHeroId == h.id then dep_uid = du.uid; break end
+          end
+        end
         ui_w.button(ctx.ui, "ah_ed_" .. h.id, mx + mw - 242, ry, 56, 24, "Edit", { style = "parch", onClick = function()
           local stc = h.stats or {}
           ctx.heroDraft = { id = h.id, baseId = h.baseId, element = h.element or "", trait = h.trait or "loyal", primaryIdx = h.primaryIdx or 1, secondaryIdx = h.secondaryIdx or 2, crest = h.crest or "*", stats = { hp = stc.hp or 0, atk = stc.atk or 0, arm = stc.arm or 0, spd = stc.spd or 0 } }
@@ -2184,15 +2298,27 @@ local function draw_modal(fx, fy, fw, fh)
           ctx.modal = { type = "hero_forge" }
           audio.play("click")
         end })
-        ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 24, "Deploy", { style = "sky", onClick = function()
-          if ctx.state and ctx.screen == "prep" then
-            local fr, fc = find_free_deploy_cell((h.baseId == "arcanist" or h.baseId == "skirmisher") and 0 or 2)
-            local cu = custom_heroes.build_unit(h, fr, fc)
-            cu.benched = false
-            ctx.state.units[#ctx.state.units + 1] = cu
-            notify(h.name .. " deployed!")
-          else notify("Start a run first to deploy") end
-        end })
+        if dep_uid and ctx.screen == "prep" then
+          ui_w.button(ctx.ui, "ah_rm_" .. h.id, mx + mw - 180, ry, 80, 24, "Remove", { style = "plum", onClick = function()
+            local ok, res = remove_deployed_unit(dep_uid)
+            if ok then notify(h.name .. " removed from squad!") else notify(res) end
+            audio.play("click")
+          end })
+        else
+          ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 24, "Deploy", { style = "sky", onClick = function()
+            if ctx.state and ctx.screen == "prep" then
+              local fr, fc = find_free_deploy_cell((h.baseId == "arcanist" or h.baseId == "skirmisher") and 0 or 2)
+              local cu = custom_heroes.build_unit(h, fr, fc)
+              cu.benched = false
+              ctx.state.units[#ctx.state.units + 1] = cu
+              ctx.selectedUid = cu.uid
+              ctx.stateSavedAt = os.time()
+              save.save_run(ctx.state.saveSlot, ctx.state)
+              sync_cloud_now()
+              notify(h.name .. " deployed!")
+            else notify("Start a run first to deploy") end
+          end })
+        end
         ui_w.button(ctx.ui, "ah_del_" .. h.id, mx + mw - 92, ry, 68, 24, "Delete", { style = "crimson", onClick = function() custom_heroes.delete(h.id); sync_cloud_now(); notify("Deleted") end })
       end
       if #chs == 0 then love.graphics.setColor(P.inkSoft); love.graphics.print("No custom heroes yet. Tap '+ Create Custom'!", mx + 186, hy + 12) end
@@ -2337,20 +2463,51 @@ local function draw_modal(fx, fy, fw, fh)
       ui_w.button(ctx.ui, "st_t_" .. t[1], mx + 24 + (i - 1) * 119, my + 38, 113, 26, t[2], { active = ctx.storeTab == t[1], style = "parch", onClick = function() ctx.storeTab = t[1]; audio.play("click") end })
     end
     if ctx.storeTab == "pack" then
+      local fnt_st = love.graphics.getFont and love.graphics.getFont() or nil
+      local function st_tw(s)
+        local ok_w, w = pcall(function() return fnt_st and fnt_st:getWidth(s) or (#tostring(s) * 6.8) end)
+        return ok_w and w or (#tostring(s) * 6.8)
+      end
       for i, pk in ipairs(store_cat.PACKS) do
         local bx = mx + 24 + ((i - 1) % 2) * 300
         local by = my + 74 + math.floor((i - 1) / 2) * 62
         local pc = pk.color or P.gold
         ui_w.rect_bevel(bx, by, 290, 54, { 0.08, 0.12, 0.20, 1 }, pc, P.plumDark, pc)
-        hd.draw_ember_gem(bx + 24, by + 27, 9, ctx.bv.time)
-        love.graphics.setColor(pc); love.graphics.print(fit_text(pk.name, 162), bx + 44, by + 8)
-        love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print(fit_text(pk.desc, 162), bx + 44, by + 29)
+        hd.draw_pack_icon(pk, bx + 25, by + 27, 10, ctx.bv.time)
+        love.graphics.setColor(pc); love.graphics.print(fit_text(pk.name, 160), bx + 46, by + 9)
+        love.graphics.setColor(0.84, 0.88, 0.94)
+        love.graphics.push()
+        love.graphics.translate(bx + 46, by + 30)
+        love.graphics.scale(0.84, 0.84)
+        love.graphics.print(fit_text(pk.desc, 190), 0, 0)
+        love.graphics.pop()
         local pid = pk.id
         ui_w.button(ctx.ui, "pk_" .. pid, bx + 214, by + 12, 68, 30, pk.price, { style = "gold", onClick = function()
           ctx.modal = { type = "pack_checkout", packId = pid }; audio.play("click")
         end })
       end
-      love.graphics.setColor(P.inkSoft); love.graphics.print("Banked: Gems " .. tostring(acc.bankedGems or 0) .. "  ·  Coins " .. tostring(acc.bankedCoins or 0) .. "  (Auto-added to next run!)", mx + 24, my + mh - 36)
+      local bk_x = mx + 24
+      local bk_y = my + mh - 36
+      love.graphics.setColor(P.inkSoft)
+      love.graphics.print("Banked: ", bk_x, bk_y)
+      bk_x = bk_x + st_tw("Banked: ")
+      local gt = tostring(acc.bankedGems or 0)
+      love.graphics.setColor(0.22, 0.78, 0.98)
+      love.graphics.print(gt, bk_x, bk_y)
+      bk_x = bk_x + st_tw(gt) + 10
+      hd.draw_astral_gem(bk_x, bk_y + 7, 6, ctx.bv.time)
+      bk_x = bk_x + 18
+      local ct = tostring(acc.bankedCoins or 0)
+      love.graphics.setColor(0.96, 0.72, 0.30)
+      love.graphics.print(ct, bk_x, bk_y)
+      bk_x = bk_x + st_tw(ct) + 10
+      hd.draw_valor_coin(bk_x, bk_y + 7, 6, ctx.bv.time)
+      bk_x = bk_x + 16
+      local note_max = (mx + mw - 134) - bk_x
+      if note_max > 60 then
+        love.graphics.setColor(P.inkSoft)
+        love.graphics.print(fit_text("· Auto-added to next run", note_max), bk_x, bk_y)
+      end
       ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
     else
     local list = store_cat.by_type(ctx.storeTab)
@@ -2433,7 +2590,7 @@ local function draw_modal(fx, fy, fw, fh)
     if not pk then ctx.modal = { type = "store" }; return end
     draw_modal_title("TEBEX SECURE CHECKOUT", mx, my + 12, mw)
     ui_w.rect_bevel(mx + 90, my + 62, mw - 180, 126, { 0.06, 0.09, 0.16, 1 }, pk.color or P.gold, P.plumDark, pk.color or P.gold)
-    hd.draw_ember_gem(mx + mw / 2, my + 92, 13, ctx.bv.time)
+    hd.draw_pack_icon(pk, mx + mw / 2, my + 92, 13, ctx.bv.time)
     love.graphics.setColor(1, 0.96, 0.80); love.graphics.printf(pk.name, mx + 90, my + 118, mw - 180, "center")
     love.graphics.setColor(0.82, 0.88, 0.96); love.graphics.printf(pk.desc, mx + 90, my + 138, mw - 180, "center")
     love.graphics.setColor(pk.color or P.gold); love.graphics.printf(pk.price, mx + 90, my + 162, mw - 180, "center")
@@ -2475,7 +2632,7 @@ local function draw_modal(fx, fy, fw, fh)
     if not pk or not order.orderId then ctx.modal = { type = "store" }; return end
     draw_modal_title("PAYMENT VERIFICATION", mx, my + 12, mw)
     ui_w.rect_bevel(mx + 90, my + 62, mw - 180, 126, { 0.06, 0.09, 0.16, 1 }, pk.color or P.gold, P.plumDark, pk.color or P.gold)
-    hd.draw_ember_gem(mx + mw / 2, my + 92, 13, ctx.bv.time)
+    hd.draw_pack_icon(pk, mx + mw / 2, my + 92, 13, ctx.bv.time)
     love.graphics.setColor(1, 0.96, 0.80); love.graphics.printf(pk.name, mx + 90, my + 118, mw - 180, "center")
     love.graphics.setColor(pk.color or P.gold); love.graphics.printf(pk.price, mx + 90, my + 142, mw - 180, "center")
     love.graphics.setColor(0.82, 0.88, 0.96); love.graphics.printf("Order " .. tostring(order.orderId):sub(1, 8) .. "…", mx + 90, my + 166, mw - 180, "center")
@@ -2604,14 +2761,88 @@ local function draw_modal(fx, fy, fw, fh)
         sync_cloud_now()
         audio.play("evolve"); notify((is_edit and "Re-forged " or "Forged ") .. res.name .. " (-" .. forge_cost .. " Emb)!"); set_text_focus(nil)
         if ctx.state and ctx.screen == "prep" then
-          local fr, fc = find_free_deploy_cell((res.baseId == "arcanist" or res.baseId == "skirmisher") and 0 or 2)
-          local cu = custom_heroes.build_unit(res, fr, fc); cu.benched = false
-          ctx.state.units[#ctx.state.units + 1] = cu
+          local replaced_idx = nil
+          if is_edit and ctx.state.units then
+            for ui_i, eu in ipairs(ctx.state.units) do
+              if eu.customHeroId == res.id then replaced_idx = ui_i; break end
+            end
+          end
+          if replaced_idx then
+            local old_u = ctx.state.units[replaced_idx]
+            local cu = custom_heroes.build_unit(res, old_u.row or 0, old_u.col or 2)
+            cu.benched = old_u.benched and true or false
+            ctx.state.units[replaced_idx] = cu
+            ctx.selectedUid = cu.uid
+          else
+            local fr, fc = find_free_deploy_cell((res.baseId == "arcanist" or res.baseId == "skirmisher") and 0 or 2)
+            local cu = custom_heroes.build_unit(res, fr, fc); cu.benched = false
+            ctx.state.units[#ctx.state.units + 1] = cu
+            ctx.selectedUid = cu.uid
+          end
+          ctx.stateSavedAt = os.time()
           save.save_run(ctx.state.saveSlot, ctx.state)
+          sync_cloud_now()
         end
       else notify(res) end
     end })
     ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 32, "Close", { style = "parch", onClick = function() set_text_focus(nil); ctx.modal = nil end })
+
+  elseif m.type == "replace_unit" then
+    local target_uid = m.targetUid
+    local target_u = nil
+    if ctx.state and ctx.state.units then
+      for _, u in ipairs(ctx.state.units) do if u.uid == target_uid then target_u = u; break end end
+    end
+    draw_modal_title("REPLACE HERO  ·  " .. (target_u and tostring(target_u.name) or "Slot"), mx, my + 8, mw)
+    local opts = {}
+    for _, h in ipairs(custom_heroes.load_all()) do
+      opts[#opts + 1] = { hero = h, isStore = false, label = h.name, sub = "Custom · " .. tostring(h.baseId or "vanguard") .. " · " .. ((h.element and h.element ~= "") and h.element or "steel"), sprite = h.baseId or "vanguard" }
+    end
+    local acc = ctx.account or accounts.get_active()
+    for _, sh in ipairs(store_cat.by_type("character")) do
+      if accounts.owns(acc, sh.id) then
+        opts[#opts + 1] = { hero = sh, isStore = true, label = sh.name, sub = "Store · " .. tostring(sh.unitId or "vanguard"), sprite = sh.sprite or sh.unitId or "vanguard" }
+      end
+    end
+    if #opts == 0 then
+      love.graphics.setColor(P.inkSoft)
+      love.graphics.printf("No saved Custom or Store heroes yet.\nCreate one in Hero Forge or unlock one in Store!", mx + 40, my + 120, mw - 80, "center")
+    else
+      for i = 1, math.min(8, #opts) do
+        local op = opts[i]
+        local cx_o = mx + 24 + ((i - 1) % 2) * 300
+        local cy_o = my + 56 + math.floor((i - 1) / 2) * 66
+        ui_w.rect_bevel(cx_o, cy_o, 290, 56, { 0.09, 0.13, 0.22, 1 }, op.isStore and P.gold or P.sky, P.plumDark, op.isStore and P.gold or P.sky)
+        local sp = hd.get_sprite(op.sprite)
+        if sp then
+          local sf = 42 / math.max(sp.w, sp.h)
+          love.graphics.setColor(1, 1, 1)
+          love.graphics.draw(sp.img, sp.quad, cx_o + 28 - sp.w * sf / 2, cy_o + 28 - sp.h * sf / 2, 0, sf, sf)
+        end
+        local function safe_trunc(s, max_ch)
+          s = tostring(s or "")
+          local out, i, n, len = {}, 1, 0, #s
+          while i <= len and n < max_ch do
+            local b = s:byte(i)
+            local sz = (b < 0x80) and 1 or ((b >= 0xF0) and 4 or ((b >= 0xE0) and 3 or ((b >= 0xC0) and 2 or 1)))
+            if i + sz - 1 > len then break end
+            out[#out + 1] = s:sub(i, i + sz - 1)
+            i = i + sz; n = n + 1
+          end
+          return (i <= len) and (table.concat(out) .. "..") or s
+        end
+        love.graphics.setColor(op.isStore and P.goldLight or P.sky)
+        love.graphics.print(safe_trunc(op.label, 19), cx_o + 54, cy_o + 10)
+        love.graphics.setColor(0.80, 0.86, 0.94)
+        love.graphics.print(safe_trunc(op.sub, 24), cx_o + 54, cy_o + 30)
+        ui_w.button(ctx.ui, "rep_pick_" .. i, cx_o + 210, cy_o + 14, 72, 28, "Use", { style = "gold", onClick = function()
+          local ok, res = replace_unit_with_hero(target_uid, op.hero, op.isStore)
+          if ok then audio.play("evolve"); notify("Replaced with " .. res.name .. "!"); ctx.modal = nil else notify(res) end
+        end })
+      end
+    end
+    ui_w.button(ctx.ui, "rep_forge", mx + 24, my + mh - 44, 150, 32, "Open Hero Forge", { style = "sky", onClick = function() ctx.modal = { type = "hero_forge" }; pull_cloud_now(false); audio.play("click") end })
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 32, "Cancel", { style = "parch", onClick = function() ctx.modal = nil end })
 
   elseif m.type == "world_map" then
     local prog = ctx.state and ctx.state.arenaMap or arena_maps.create_progress("ancient_forest")
@@ -3353,12 +3584,17 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
   ui_w.button(ctx.ui, "btn_emote", bx + 342, 404, 64, 24, "Emote", { active = ctx.emoteOpen, style = "parch", onClick = function() ctx.emoteOpen = not ctx.emoteOpen; audio.play("click") end })
   if #st.units >= 2 and ctx.screen == "prep" then
-    love.graphics.setColor(P.goldLight); love.graphics.print("Fight:", bx + 412, 409)
-    local btn_count = math.min(4, #st.units - 1)
+    love.graphics.setColor(P.goldLight); love.graphics.print("Fight:", bx + 410, 409)
+    local dl_x0 = bx + 448
+    local all_w = 54
+    local step = 24
+    local avail = math.max(step, right_edge - dl_x0 - all_w - 6)
+    local max_fit = math.max(5, math.floor(avail / step))
+    local btn_count = math.min(#st.units - 1, max_fit)
     for n = 1, btn_count do
-      ui_w.button(ctx.ui, "dl_" .. n, bx + 452 + (n - 1) * 26, 404, 24, 24, tostring(n), { active = st.deployLimit == n, onClick = function() set_deploy_limit(n) end })
+      ui_w.button(ctx.ui, "dl_" .. n, dl_x0 + (n - 1) * step, 404, 22, 24, tostring(n), { active = st.deployLimit == n, onClick = function() set_deploy_limit(n) end })
     end
-    ui_w.button(ctx.ui, "dl_all", bx + 452 + btn_count * 26 + 4, 404, 62, 24, "ALL(" .. #st.units .. ")", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
+    ui_w.button(ctx.ui, "dl_all", dl_x0 + btn_count * step + 4, 404, all_w, 24, "ALL(" .. #st.units .. ")", { active = st.deployLimit == nil, onClick = function() set_deploy_limit(nil) end })
   elseif #st.units >= 2 and ctx.screen == "combat" and ctx.combatSim then
     local bx_t = bx + 414
     for _, u in ipairs(st.units) do
@@ -3471,6 +3707,18 @@ function M.draw(mx, my, fx, fy, fw, fh)
     ui_w.button(ctx.ui, "in_ab", right_edge - 144, 446, 68, 26, ctx.absorbMode and "Cancel" or "Absorb", { active = ctx.absorbMode, disabled = ctx.screen ~= "prep" or #st.units < 2, onClick = function() ctx.absorbMode = not ctx.absorbMode; ctx.wildMode = false end })
     if sel_u.readyToEvolve and not sel_u.evolutionId then
       ui_w.button(ctx.ui, "in_ev", right_edge - 70, 446, 60, 26, "Evolve", { style = "gold", onClick = function() ctx.modal = { type = "evolve", unit = sel_u } end })
+    end
+    if ctx.screen == "prep" then
+      ui_w.button(ctx.ui, "in_rep", right_edge - 144, 478, 68, 24, "Replace", { style = "sky", disabled = sel_u.locked, onClick = function()
+        ctx.modal = { type = "replace_unit", targetUid = sel_u.uid }
+        pull_cloud_now(false)
+        audio.play("click")
+      end })
+      ui_w.button(ctx.ui, "in_rm", right_edge - 70, 478, 60, 24, "Remove", { style = "crimson", disabled = sel_u.locked or #st.units < 2, onClick = function()
+        local ok, res = remove_deployed_unit(sel_u.uid)
+        if ok then notify("Removed " .. res.name .. " from squad") else notify(res) end
+        audio.play("click")
+      end })
     end
   end
 

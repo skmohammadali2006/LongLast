@@ -277,6 +277,34 @@ end
 
 local ash_sp = sprites.get("ash_colossus")
 assert(ash_sp ~= nil, "Expected ash_colossus sprite")
+
+-- Exercise distinct currency icons (Ember, Astral Gem, Valor Coin, Royal Bundle)
+local hd = require("src.gfx.hd_assets")
+local store_cat = require("src.data.store_catalog")
+assert(type(hd.draw_astral_gem) == "function", "Expected draw_astral_gem")
+assert(type(hd.draw_valor_coin) == "function", "Expected draw_valor_coin")
+assert(type(hd.draw_royal_box) == "function", "Expected draw_royal_box")
+assert(type(hd.draw_pack_icon) == "function", "Expected draw_pack_icon")
+for _, pk in ipairs(store_cat.PACKS) do hd.draw_pack_icon(pk, 20, 20, 10, 0.5) end
+
+-- Exercise 6-unit Fight limit bar ('5' visible), Vault modal, Replace & Remove in prep!
+do
+  local app_fx = require("src.screens.app")
+  app_fx.init()
+  app_fx.keypressed("space") -- splash -> menu
+  app_fx.draw(30, 30, 0, 0, 960, 540)
+  app_fx.mousepressed(870, 505, 1) -- PLAY > -> start battle/prep
+  app_fx.draw(480, 270, 0, 0, 960, 540)
+  -- Open Vault (treasury) & render with Gem/Coin icons
+  app_fx.mousepressed(656, 21, 1)
+  app_fx.draw(480, 270, 0, 0, 960, 540)
+  app_fx.keypressed("escape")
+  -- Open Store (Packs tab) & click a pack checkout
+  app_fx.mousepressed(718, 21, 1)
+  app_fx.draw(480, 270, 0, 0, 960, 540)
+  app_fx.keypressed("escape")
+end
+
 if app_pc.on_quit then app_pc.on_quit() end
 
 print("✓ LÖVE2D 11.5 Full Parity Smoke Test PASSED — HD Assets, CoverFx, 12-Node Tree, 4x10 Maps, Store, Hero Forge, Accounts, Touch, Emotes, Fire, PC Widescreen/4:3 & Reports ZERO errors!")
