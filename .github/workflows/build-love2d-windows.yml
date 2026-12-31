@@ -1,0 +1,228 @@
+name: Build LÖVE2D Windows PC (.exe)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'love2d/**'
+      - 'icons/**'
+      - '.github/workflows/build-love2d-windows.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    name: Build LongLast Windows x64 (.exe + https.dll)
+    runs-on: windows-latest
+    env:
+      VERSION: "1.0.1"
+      VERSION_WIN: "1.0.1.0"
+      HAS_BUTLER: ${{ secrets.BUTLER_API_KEY != '' && secrets.ITCH_TARGET != '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python & Pillow
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Generate LongLast.ico (multi-size) & window_icon.png
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          from PIL import Image
+          im = Image.open("icons/app_icon.jpg").convert("RGBA")
+          im.resize((256, 256), Image.LANCZOS).save("love2d/assets/window_icon.png", "PNG")
+          sizes = [(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)]
+          im.save("LongLast.ico", format="ICO", sizes=sizes)
+          print("Generated love2d/assets/window_icon.png and LongLast.ico")
+          PY
+
+      - name: Download official LÖVE 11.5 Windows x64 runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip" -OutFile "love-win64.zip"
+          Expand-Archive -Path "love-win64.zip" -DestinationPath "love-rt" -Force
+          Move-Item "love-rt/love-11.5-win64" "love-bin"
+          Get-ChildItem "love-bin" | Format-Table Name, Length
+
+      - name: Build native lua-https (https.dll, Windows SChannel TLS, linked to LÖVE lua51.dll)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Load Visual Studio x64 toolchain (dumpbin, lib, cl, cmake)
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) { throw "Visual Studio C++ tools not found" }
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+
+          # Clone love2d/lua-https & standard Lua 5.1 headers
+          git clone --depth 1 https://github.com/love2d/lua-https.git lua-https-src
+          git clone --depth 1 --branch v5.1.5 https://github.com/lua/lua.git lua51-src
+
+          New-Item -ItemType Directory -Force -Path "lua51-dev\include" | Out-Null
+          New-Item -ItemType Directory -Force -Path "lua51-dev\lib" | Out-Null
+          foreach ($h in @("lua.h","luaconf.h","lualib.h","lauxlib.h")) {
+            if (Test-Path "lua51-src\src\$h") {
+              Copy-Item "lua51-src\src\$h" "lua51-dev\include\$h" -Force
+            } elseif (Test-Path "lua51-src\$h") {
+              Copy-Item "lua51-src\$h" "lua51-dev\include\$h" -Force
+            } else {
+              throw "Header $h not found in lua51-src"
+            }
+          }
+
+          @'
+          import re
+          lines = open("exports.txt", "r", encoding="utf-8", errors="ignore").read().splitlines()
+          syms = []
+          for l in lines:
+              m = re.match(r"\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)", l)
+              if m:
+                  s = m.group(1)
+                  if s != "(forwarded" and "=" not in s:
+                      syms.append(s)
+          if not any("luaL_newstate" in s or "lua_pcall" in s for s in syms):
+              raise SystemExit(f"ERROR: unexpected exports from lua51.dll (count={len(syms)})")
+          with open("lua51.def", "w", encoding="ascii") as f:
+              f.write("LIBRARY lua51\nEXPORTS\n" + "\n".join(syms) + "\n")
+          print(f"Exported {len(syms)} symbols to lua51.def")
+          '@ | Set-Content -Path "make_def.py" -Encoding UTF8
+
+          # Generate lua51.lib directly from LÖVE 11.5's exact lua51.dll exports (100% ABI match)
+          $bat = @"
+          @echo off
+          call "$vcvars" >nul
+          if errorlevel 1 exit /b 1
+          dumpbin /exports love-bin\lua51.dll > exports.txt
+          if errorlevel 1 exit /b 1
+          python make_def.py
+          if errorlevel 1 exit /b 1
+          lib /nologo /def:lua51.def /out:lua51-dev\lib\lua51.lib /machine:x64
+          if errorlevel 1 exit /b 1
+          cmake -B lua-https-build -S lua-https-src -A x64 -DLUA_INCLUDE_DIR="%CD%\lua51-dev\include" -DLUA_LIBRARY="%CD%\lua51-dev\lib\lua51.lib" -DCMAKE_INSTALL_PREFIX="%CD%\lua-https-install"
+          if errorlevel 1 exit /b 1
+          cmake --build lua-https-build --config Release --target install
+          if errorlevel 1 exit /b 1
+          dumpbin /exports lua-https-install\https.dll | findstr luaopen_https
+          if errorlevel 1 exit /b 1
+          "@
+          Set-Content -Path "build_https.bat" -Value $bat -Encoding ASCII
+          cmd /c build_https.bat
+          if ($LASTEXITCODE -ne 0) { throw "Failed to build https.dll" }
+          Get-Item "lua-https-install\https.dll" | Format-List Name, Length
+
+      - name: Package game.love (with all assets & window_icon.png)
+        shell: pwsh
+        run: |
+          $stage = "love-stage"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "love2d/conf.lua" "$stage/"
+          Copy-Item "love2d/main.lua" "$stage/"
+          Copy-Item "love2d/src" "$stage/src" -Recurse
+          Copy-Item "love2d/assets" "$stage/assets" -Recurse
+          # Use forward-slash zip entries via Python so LÖVE/PhysFS resolves every path cleanly
+          python - <<'PY'
+          import os, zipfile
+          root = "love-stage"
+          with zipfile.ZipFile("game.love", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for dirpath, _, filenames in os.walk(root):
+                  for fn in filenames:
+                      if fn == ".DS_Store":
+                          continue
+                      full = os.path.join(dirpath, fn)
+                      arc = os.path.relpath(full, root).replace("\\", "/")
+                      zf.write(full, arc)
+          print(f"Packaged game.love ({os.path.getsize('game.love') / (1024*1024):.2f} MiB)")
+          PY
+
+      - name: Fuse LongLast.exe, embed icon & metadata, assemble dist/LongLast
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "dist\LongLast" | Out-Null
+
+          # Copy official LÖVE runtime DLLs (skip lovec.exe console launcher & love.ico)
+          $files = @("love.dll","lua51.dll","mpg123.dll","msvcp120.dll","msvcr120.dll","OpenAL32.dll","SDL2.dll","license.txt")
+          foreach ($f in $files) {
+            if (Test-Path "love-bin\$f") { Copy-Item "love-bin\$f" "dist\LongLast\$f" -Force }
+          }
+          Copy-Item "lua-https-install\https.dll" "dist\LongLast\https.dll" -Force
+
+          # Embed LongLast icon & version info directly into love.exe BEFORE fusing game.love
+          Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile "rcedit.exe"
+          Copy-Item "love-bin\love.exe" "love-patched.exe" -Force
+          .\rcedit.exe "love-patched.exe" `
+            --set-icon "LongLast.ico" `
+            --set-file-version "$env:VERSION_WIN" `
+            --set-product-version "$env:VERSION_WIN" `
+            --set-version-string "ProductName" "LongLast" `
+            --set-version-string "FileDescription" "LongLast Tactical Slot Auto-Battler" `
+            --set-version-string "CompanyName" "Habar Studio" `
+            --set-version-string "LegalCopyright" "Copyright (c) 2026 Habar Studio" `
+            --set-version-string "OriginalFilename" "LongLast.exe"
+
+          # Fuse patched EXE + game.love into standalone LongLast.exe
+          cmd /c "copy /b love-patched.exe+game.love dist\LongLast\LongLast.exe >nul"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to fuse LongLast.exe" }
+
+          # Add concise player readme
+          @"
+          LongLast v$env:VERSION — Windows x64 (Habar Studio)
+
+          How to play:
+            1. Extract this entire folder (keep LongLast.exe next to all .dll files).
+            2. Double-click LongLast.exe.
+
+          PC Controls:
+            F11 / Alt+Enter  Toggle Fullscreen / Windowed (resizable)
+            Space            Spin the 3x3 reel
+            Enter            Start battle (in combat prep) / Next field (in sign-in)
+            1 / 2 / 3        Reroll reel column
+            P                Pause menu
+            C                Codex
+            S                Shop
+            Tab / Shift+Tab  Switch fields on Sign In / Sign Up
+            Ctrl+V           Paste into active text field (email, password, army code)
+            Esc              Close modal / cancel action
+
+          Support: habarstudio@rediffmail.com
+          Website: https://habarstudio.fun
+          "@ | Set-Content -Path "dist\LongLast\README.txt" -Encoding UTF8
+
+          # Verify fused bundle contents
+          Get-ChildItem "dist\LongLast" | Format-Table Name, Length
+          if (-not (Test-Path "dist\LongLast\LongLast.exe")) { throw "LongLast.exe missing" }
+          if (-not (Test-Path "dist\LongLast\https.dll")) { throw "https.dll missing" }
+
+          # Compress final release zip
+          $zipPath = "dist\LongLast-$env:VERSION-Windows-x64.zip"
+          Compress-Archive -Path "dist\LongLast\*" -DestinationPath $zipPath -CompressionLevel Optimal
+          Get-Item $zipPath | Format-List Name, Length
+
+      - name: Upload Windows PC release zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: longlast-windows-x64
+          path: dist/LongLast-*.zip
+          retention-days: 30
+
+      - name: Push Windows build to itch.io via butler (on v* tags when secrets set)
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_BUTLER == 'true'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ secrets.ITCH_TARGET }}
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          Invoke-WebRequest -Uri "https://broth.itch.zone/butler/windows-amd64/LATEST/archive/default" -OutFile "butler.zip"
+          Expand-Archive -Path "butler.zip" -DestinationPath "butler-bin" -Force
+          .\butler-bin\butler.exe push "dist\LongLast" "${env:ITCH_TARGET}:windows" --userversion "$ver"

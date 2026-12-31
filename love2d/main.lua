@@ -33,12 +33,35 @@ function love.load()
   love.graphics.setDefaultFilter("linear", "linear")
   local font = love.graphics.newFont(12)
   love.graphics.setFont(font)
+  if love.keyboard and love.keyboard.setKeyRepeat then
+    pcall(love.keyboard.setKeyRepeat, true)
+  end
+  if love.window and love.window.setIcon and love.image and love.image.newImageData
+     and love.filesystem and love.filesystem.getInfo and love.filesystem.getInfo("assets/window_icon.png") then
+    local ok_ic, idata = pcall(love.image.newImageData, "assets/window_icon.png")
+    if ok_ic and idata then pcall(love.window.setIcon, idata) end
+  end
   if love.window and love.window.setFullscreen then
     pcall(love.window.setFullscreen, true, "desktop")
   end
   recalc_viewport()
   sentry.init()
   app.init()
+end
+
+local function toggle_fullscreen()
+  if not (love.window and love.window.getFullscreen and love.window.setFullscreen) then return end
+  local is_fs = false
+  pcall(function() is_fs = love.window.getFullscreen() end)
+  if is_fs then
+    pcall(love.window.setFullscreen, false)
+    if love.window.setMode then
+      pcall(love.window.setMode, 1280, 720, { resizable = true, vsync = 1, minwidth = 640, minheight = 360, highdpi = true })
+    end
+  else
+    pcall(love.window.setFullscreen, true, "desktop")
+  end
+  recalc_viewport()
 end
 
 local orig_errorhandler = love.errorhandler
@@ -112,6 +135,24 @@ end
 function love.keypressed(key)
   -- Android hardware Back button maps to "acback" or "escape"
   if key == "acback" then key = "escape" end
+  local os_name = (love.system and love.system.getOS and love.system.getOS()) or ""
+  local is_desktop = (os_name ~= "Android" and os_name ~= "iOS")
+  local alt_down = love.keyboard and love.keyboard.isDown and (love.keyboard.isDown("lalt") or love.keyboard.isDown("ralt"))
+  local ctrl_down = love.keyboard and love.keyboard.isDown and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl") or love.keyboard.isDown("lgui") or love.keyboard.isDown("rgui"))
+  -- Desktop fullscreen toggle (F11 or Alt+Enter)
+  if is_desktop and (key == "f11" or (key == "return" and alt_down)) then
+    toggle_fullscreen()
+    return
+  end
+  -- Desktop clipboard paste (Ctrl+V / Cmd+V) into focused text fields
+  if key == "v" and ctrl_down and love.system and love.system.getClipboardText and app.textinput then
+    local ok_cb, clip = pcall(love.system.getClipboardText)
+    if ok_cb and type(clip) == "string" and #clip > 0 then
+      local clean = clip:gsub("[\r\n]", "")
+      if #clean > 0 then app.textinput(clean) end
+    end
+    return
+  end
   app.keypressed(key)
 end
 

@@ -3337,6 +3337,11 @@ function M.keypressed(key)
     if key == "backspace" then
       backspace_input()
       return
+    elseif key == "tab" then
+      local shift = (type(love) == "table" and love.keyboard and love.keyboard.isDown)
+        and (love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift"))
+      if ctx.screen == "auth" then step_auth_focus(shift and -1 or 1) else set_text_focus(nil) end
+      return
     elseif key == "return" then
       if ctx.screen == "auth" then step_auth_focus(1) else set_text_focus(nil) end
       return

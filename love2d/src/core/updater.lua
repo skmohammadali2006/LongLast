@@ -7,10 +7,18 @@ local json = require("src.core.json")
 
 local M = {}
 
--- Update these before releasing v1.0.0 on itch.io:
-M.CURRENT_VERSION = "1.0.0"
+local function detect_channel()
+  local os_name = (type(love) == "table" and love.system and love.system.getOS and love.system.getOS()) or "Android"
+  if os_name == "Windows" then return "windows"
+  elseif os_name == "OS X" then return "macos"
+  elseif os_name == "Linux" then return "linux" end
+  return "android"
+end
+
+-- Update these before releasing on itch.io:
+M.CURRENT_VERSION = "1.0.1"
 M.ITCH_TARGET     = "" -- Set to "yourname/longlast" (must match your `butler push` target)
-M.ITCH_CHANNEL    = "android"
+M.ITCH_CHANNEL    = detect_channel()
 M.ITCH_GAME_URL   = "https://itch.io" -- Set to "https://yourname.itch.io/longlast"
 M.TIMEOUT_SECONDS = 4
 
@@ -61,6 +69,14 @@ local THREAD_CODE = [[
   local url, timeout, chan_name = ...
   local out = love.thread.getChannel(chan_name)
   local ok, res = pcall(function()
+    local ok_lh, lhttps = pcall(require, "https")
+    if ok_lh and lhttps and lhttps.request then
+      local code, body = lhttps.request(url, { method = "GET", timeout = timeout })
+      if tonumber(code) == 200 and type(body) == "string" then
+        return body
+      end
+      return nil
+    end
     local ok_ssl, https = pcall(require, "ssl.https")
     local ok_ltn, ltn12 = pcall(require, "ltn12")
     if ok_ssl and ok_ltn and https and https.request then
