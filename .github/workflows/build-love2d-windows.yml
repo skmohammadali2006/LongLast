@@ -263,6 +263,8 @@ jobs:
           end
 
           -- Run full app/UI/modal/emote/resize smoke test inside real Windows LÖVE 11.5 LuaJIT
+          package.loaded["main"] = nil
+          package.preload["main"] = function() return dofile(loveDir .. "\\main.lua") end
           local ok_s, err_s = pcall(dofile, loveDir .. "\\tests\\love_smoke.lua")
           if not ok_s then
             io.stderr:write("FAIL: love_smoke.lua failed on Windows LuaJIT: " .. tostring(err_s) .. "\n")
