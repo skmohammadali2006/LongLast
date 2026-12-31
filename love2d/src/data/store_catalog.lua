@@ -11,6 +11,7 @@ M.ITEMS = {
   { id = "hero_berserker",   type = "character", sprite = "rift_berserker", unitId = "vanguard",   name = "Rift Reaver",       cost = 80, desc = "Ferocious crimson berserker for crit chains." },
   { id = "hero_seraph",      type = "character", sprite = "sunweaver",      unitId = "wisp",       name = "Solar Seraph",      cost = 85, desc = "Luminous spirit healer with protective wards." },
   { id = "hero_alpha",       type = "character", sprite = "alpha_dire",     unitId = "warg",       name = "Alpha Warglord",    cost = 90, desc = "Relentless beast-rider with lifesteal strikes." },
+  { id = "hero_sunblade",    type = "character", sprite = "sunblade",       unitId = "sunblade",   name = "Sunblade Sovereign", cost = 95, desc = "Golden-plumed knight with solar broadsword." },
   -- 6 Purchasable Swords (Earned Embers — real combat stats + blade glow!)
   { id = "sword_iron",   type = "sword", name = "Knight's Broadsword",   cost = 0,  atk = 5,  mag = 0,  spd = 0,    crit = 0,    burn = 0,    color = { 0.80, 0.84, 0.88 }, desc = "+5 ATK · Reliable starter steel blade." },
   { id = "sword_ember",  type = "sword", name = "Emberbrand Greatsword", cost = 45, atk = 12, mag = 4,  spd = 0,    crit = 0.04, burn = 0.12, color = { 0.98, 0.57, 0.24 }, desc = "+12 ATK · +12% Burn · Roaring furnace." },

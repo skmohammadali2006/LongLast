@@ -35,9 +35,9 @@ print("---------------------------------")
 test("Content registry validates all units, evos, commanders, symbols & waves", function()
   local res = registry.validate()
   assert(res.ok, table.concat(res.errors, "; "))
-  assert(#content.UNIT_ORDER == 10, "Expected 10 basic units")
+  assert(#content.UNIT_ORDER == 11, "Expected 11 basic units (incl. sunblade)")
   local evos = 0; for _ in pairs(content.EVOLUTIONS) do evos = evos + 1 end
-  assert(evos == 20, "Expected 20 evolutions")
+  assert(evos == 22, "Expected 22 evolutions (incl. sunblade branches)")
   local bosses = 0; for _ in pairs(content.BOSSES) do bosses = bosses + 1 end
   assert(bosses == 5, "Expected 5 bosses")
   local enemies = 0; for _ in pairs(content.ENEMIES) do enemies = enemies + 1 end

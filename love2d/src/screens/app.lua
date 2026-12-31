@@ -160,7 +160,7 @@ function M.init()
   ctx.bv = battle_view.new()
   ctx.previewUnits = {
     units_mod.create_unit("ironclad", 0, 2),
-    units_mod.create_unit("vanguard", 1, 2),
+    units_mod.create_unit("sunblade", 1, 2),
     units_mod.create_unit("skirmisher", 2, 0),
     units_mod.create_unit("arcanist", 0, 0),
   }
@@ -677,7 +677,7 @@ local function start_combat()
   end
   local full_units = ctx.state.units
   if ctx.mpState and ctx.mpState.turn == 2 and ctx.mpState.p1Units then
-    local rival_map = { vanguard = "shieldbearer", ironclad = "shieldbearer", skirmisher = "archer", arcanist = "disruptor", warg = "assassin", wisp = "healer" }
+    local rival_map = { vanguard = "shieldbearer", sunblade = "shieldbearer", ironclad = "shieldbearer", skirmisher = "archer", arcanist = "disruptor", warg = "assassin", wisp = "healer" }
     local sp = {}
     for _, u in ipairs(active_squad) do
       sp[#sp + 1] = { id = rival_map[u.baseId] or "shieldbearer", row = u.row or 1, col = 4 - math.min(1, u.col or 0) }
@@ -1878,7 +1878,7 @@ local function draw_modal(fx, fy, fw, fh)
     ui_w.button(ctx.ui, "in_ac", mx + 24, my + 122, mw - 48, 32, (ctx.inputs.armyCode ~= "" and ctx.inputs.armyCode or "Tap to type code...") .. (ctx.textFocus == "armyCode" and "_" or ""), { active = ctx.textFocus == "armyCode", style = "parch", onClick = function() set_text_focus("armyCode") end })
     ui_w.button(ctx.ui, "ac_go", mx + 24, my + 172, 180, 32, "Challenge Rival!", { style = "gold", onClick = function()
       local code = tostring(ctx.inputs.armyCode or ""):lower()
-      local rmap = { vanguard = "shieldbearer", ironclad = "shieldbearer", skirmisher = "archer", arcanist = "disruptor", warg = "assassin", wisp = "healer" }
+      local rmap = { vanguard = "shieldbearer", sunblade = "shieldbearer", ironclad = "shieldbearer", skirmisher = "archer", arcanist = "disruptor", warg = "assassin", wisp = "healer" }
       local sp = {}
       local row = 0
       for tok in code:gmatch("[a-z]+") do
@@ -2046,7 +2046,7 @@ local function draw_modal(fx, fy, fw, fh)
       love.graphics.setColor(0.32, 0.78, 0.96); love.graphics.rectangle("fill", mx + 93, my + 111, 418 * xp_pct, 10)
 
       love.graphics.setColor(P.ink); love.graphics.print("Avatar:", mx + 24, my + 144)
-      local avs = { "vanguard", "ironclad", "skirmisher", "arcanist", "sunweaver", "warg" }
+      local avs = { "vanguard", "sunblade", "ironclad", "skirmisher", "arcanist", "sunweaver", "warg" }
       for idx, av in ipairs(avs) do
         local ax, ay = mx + 90 + (idx - 1) * 56, my + 132
         local act = (acc.avatar == av)
@@ -2289,7 +2289,20 @@ local function draw_modal(fx, fy, fw, fh)
     local acc = ctx.account or accounts.get_active()
     reconcile_embers()
     draw_modal_title("STORE  ·  " .. tostring(acc.embers or 0) .. " EMBERS", mx, my + 8, mw)
-    local tabs = { { "pack", "Packs ($)" }, { "character", "Heroes (8)" }, { "sword", "Swords (6)" }, { "emote", "Emotes (6)" }, { "theme", "Themes (8)" } }
+    local function fit_text(str, max_w)
+      local s = tostring(str or "")
+      local fnt = love.graphics.getFont and love.graphics.getFont() or nil
+      if not fnt or not fnt.getWidth then
+        local lim = math.max(8, math.floor(max_w / 6.5))
+        return #s > lim and (s:sub(1, lim - 2) .. "..") or s
+      end
+      if fnt:getWidth(s) <= max_w then return s end
+      local ell = ".."
+      local n = #s
+      while n > 1 and fnt:getWidth(s:sub(1, n) .. ell) > max_w do n = n - 1 end
+      return s:sub(1, n) .. ell
+    end
+    local tabs = { { "pack", "Packs ($)" }, { "character", "Heroes (9)" }, { "sword", "Swords (6)" }, { "emote", "Emotes (6)" }, { "theme", "Themes (8)" } }
     for i, t in ipairs(tabs) do
       ui_w.button(ctx.ui, "st_t_" .. t[1], mx + 24 + (i - 1) * 119, my + 38, 113, 26, t[2], { active = ctx.storeTab == t[1], style = "parch", onClick = function() ctx.storeTab = t[1]; audio.play("click") end })
     end
@@ -2300,8 +2313,8 @@ local function draw_modal(fx, fy, fw, fh)
         local pc = pk.color or P.gold
         ui_w.rect_bevel(bx, by, 290, 54, { 0.08, 0.12, 0.20, 1 }, pc, P.plumDark, pc)
         hd.draw_ember_gem(bx + 24, by + 27, 9, ctx.bv.time)
-        love.graphics.setColor(pc); love.graphics.print(pk.name, bx + 44, by + 8)
-        love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print((pk.desc or ""):sub(1, 28), bx + 44, by + 29)
+        love.graphics.setColor(pc); love.graphics.print(fit_text(pk.name, 162), bx + 44, by + 8)
+        love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print(fit_text(pk.desc, 162), bx + 44, by + 29)
         local pid = pk.id
         ui_w.button(ctx.ui, "pk_" .. pid, bx + 214, by + 12, 68, 30, pk.price, { style = "gold", onClick = function()
           ctx.modal = { type = "pack_checkout", packId = pid }; audio.play("click")
@@ -2311,21 +2324,24 @@ local function draw_modal(fx, fy, fw, fh)
       ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.modal = nil end })
     else
     local list = store_cat.by_type(ctx.storeTab)
+    local is_5row = (#list > 8)
+    local card_h = is_5row and 46 or 50
+    local row_step = is_5row and 52 or 58
     for i, it in ipairs(list) do
       local bx = mx + 24 + ((i - 1) % 2) * 300
-      local by = my + 74 + math.floor((i - 1) / 2) * 58
+      local by = my + 72 + math.floor((i - 1) / 2) * row_step
       local owned = accounts.owns(acc, it.id) or (it.id == "sword_iron")
       local is_eq = (it.type == "theme" and acc.equippedTheme == it.id) or (it.type == "sword" and (acc.equippedSword or "sword_iron") == it.id)
-      ui_w.rect_bevel(bx, by, 290, 50, is_eq and { 0.80, 0.96, 0.84, 1 } or owned and { 0.88, 0.94, 0.86, 1 } or { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
+      ui_w.rect_bevel(bx, by, 290, card_h, is_eq and { 0.80, 0.96, 0.84, 1 } or owned and { 0.88, 0.94, 0.86, 1 } or { 0.96, 0.93, 0.82, 1 }, P.parchLight, P.parchShade, P.plumDark)
       if it.type == "character" then
         local sp = hd.get_sprite(it.sprite or it.unitId)
         if sp then
-          local s_fit = 40 / math.max(sp.w, sp.h)
+          local s_fit = (card_h - 8) / math.max(sp.w, sp.h)
           love.graphics.setColor(1, 1, 1)
-          love.graphics.draw(sp.img, sp.quad, bx + 26 - sp.w * s_fit / 2, by + 25 - sp.h * s_fit / 2, 0, s_fit, s_fit)
+          love.graphics.draw(sp.img, sp.quad, bx + 25 - sp.w * s_fit / 2, by + card_h / 2 - sp.h * s_fit / 2, 0, s_fit, s_fit)
         end
-        love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 48, by + 6)
-        love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 26), bx + 48, by + 26)
+        love.graphics.setColor(P.ink); love.graphics.print(fit_text(it.name, 148), bx + 48, by + 5)
+        love.graphics.setColor(P.inkSoft); love.graphics.print(fit_text(it.desc, 148), bx + 48, by + (is_5row and 23 or 26))
       elseif it.type == "sword" then
         local sc = it.color or { 0.80, 0.84, 0.88 }
         ui_w.rect_bevel(bx + 6, by + 7, 36, 36, { 0.09, 0.12, 0.20, 1 }, sc, P.plumDark, sc)
@@ -2340,15 +2356,15 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.rectangle("fill", -7, 6, 14, 3)
         love.graphics.rectangle("fill", -2, 9, 4, 6)
         love.graphics.pop()
-        love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 48, by + 6)
-        love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 26), bx + 48, by + 26)
+        love.graphics.setColor(P.ink); love.graphics.print(fit_text(it.name, 148), bx + 48, by + 6)
+        love.graphics.setColor(P.inkSoft); love.graphics.print(fit_text(it.desc, 148), bx + 48, by + 26)
       else
-        love.graphics.setColor(P.ink); love.graphics.print(it.name, bx + 8, by + 6)
-        love.graphics.setColor(P.inkSoft); love.graphics.print((it.desc or ""):sub(1, 34), bx + 8, by + 26)
+        love.graphics.setColor(P.ink); love.graphics.print(fit_text(it.name, 188), bx + 8, by + 6)
+        love.graphics.setColor(P.inkSoft); love.graphics.print(fit_text(it.desc, 188), bx + 8, by + 26)
       end
       local can_dep = owned and it.type == "character" and ctx.state and ctx.screen == "prep" and not has(ctx.state.deployedStoreHeroes, it.id)
       local lbl = can_dep and "DEPLOY" or (owned and ((it.type == "theme" or it.type == "sword") and (is_eq and "ACTIVE" or "EQUIP") or "OWNED") or (tostring(it.cost) .. " Emb"))
-      ui_w.button(ctx.ui, "sb_" .. it.id, bx + 206, by + 10, 76, 30, lbl, { style = can_dep and "crimson" or (owned and "sky" or "gold"), onClick = function()
+      ui_w.button(ctx.ui, "sb_" .. it.id, bx + 204, by + math.floor((card_h - 30) / 2), 78, 30, lbl, { style = can_dep and "crimson" or (owned and "sky" or "gold"), onClick = function()
         if can_dep then
           if #ctx.state.units >= ctx.state.armyCap then notify("Army cap reached!"); return end
           local fr, fc = find_free_deploy_cell((it.unitId == "arcanist" or it.unitId == "skirmisher") and 0 or 2)
@@ -2511,8 +2527,9 @@ local function draw_modal(fx, fy, fw, fh)
     love.graphics.setColor(P.goldLight); love.graphics.print("HP " .. peff.maxHp .. "  ATK " .. peff.attack .. "  ARM " .. peff.armor .. "  SPD " .. string.format("%.2f", peff.attackSpeed), mx + 98, my + 77)
 
     ui_w.button(ctx.ui, "hf_name", mx + 24, my + 108, 220, 26, (ctx.inputs.heroName or "") .. (ctx.textFocus == "heroName" and "_" or ""), { active = ctx.textFocus == "heroName", style = "parch", onClick = function() set_text_focus("heroName") end })
+    local cw_cls = math.floor((mw - 48 - (#custom_heroes.CLASSES - 1) * 4) / #custom_heroes.CLASSES)
     for i, c in ipairs(custom_heroes.CLASSES) do
-      ui_w.button(ctx.ui, "hf_c_" .. c, mx + 24 + (i - 1) * 99, my + 140, 95, 24, c, { active = d.baseId == c, style = "parch", onClick = function() d.baseId = c; audio.play("click") end })
+      ui_w.button(ctx.ui, "hf_c_" .. c, mx + 24 + (i - 1) * (cw_cls + 4), my + 140, cw_cls, 24, c, { active = d.baseId == c, style = "parch", onClick = function() d.baseId = c; audio.play("click") end })
     end
     for i, e in ipairs(custom_heroes.ELEMENTS) do
       ui_w.button(ctx.ui, "hf_e_" .. i, mx + 24 + (i - 1) * 149, my + 170, 143, 22, e == "" and "Steel" or e, { active = d.element == e, style = "parch", onClick = function() d.element = e; audio.play("click") end })

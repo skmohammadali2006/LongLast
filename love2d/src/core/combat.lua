@@ -445,6 +445,18 @@ local function cast_ally_ability(sim, u, foes, allies, rng)
       if id == "frenzy" then apply_damage(sim, u, t, atk * 1.25, false, { 0.96, 0.62, 0.28 }, false, rng) end
       apply_heal(sim, u, u, math.max(d * 0.25, u.maxHp * 0.12))
     end
+  elseif id == "dawn_aegis" then
+    for _, a in ipairs(allies) do a.shield = a.shield + 65 end
+    for i = 1, math.min(2, #foes) do
+      apply_damage(sim, u, foes[i], atk * 1.35, false, { 1.0, 0.88, 0.36 }, false, rng)
+    end
+  elseif id == "solar_judgment" or id == "solar_cleave" then
+    local mult = (id == "solar_cleave") and 1.90 or 1.65
+    for i = 1, math.min(3, #foes) do
+      apply_damage(sim, u, foes[i], atk * mult, false, { 1.0, 0.82, 0.24 }, i == 1, rng)
+      if id == "solar_cleave" then foes[i].statuses.burnTimer = 4.0 end
+    end
+    if id == "solar_judgment" then u.shield = u.shield + 65 end
   else
     -- Cleave / Whirlwind / Thorn Nova / Quake / Charge / Silence / Wyrm Breath
     local limit = (id == "cleave") and 2 or 3

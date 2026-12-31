@@ -173,11 +173,18 @@ M.UNITS = {
     ability = { id = "shell", name = "Mortar Shell", energyCost = 100, desc = "AoE blast dealing 140% ATK to cluster." },
     evolutions = { "siege_master", "flare_gunner" },
   },
+  sunblade = {
+    id = "sunblade", name = "Sunblade Sovereign", rarity = "epic", family = "warrior", role = "melee", preferredCol = 2,
+    color = { 0.98, 0.78, 0.24 },
+    stats = { maxHp = 290, attack = 32, magicPower = 14, attackSpeed = 1.02, armor = 24, resistance = 16, critChance = 0.16, critDamage = 1.85, range = 1.35, moveSpeed = 1.35 },
+    ability = { id = "solar_judgment", name = "Solar Judgment", energyCost = 95, desc = "Cleaves up to 3 foes for 165% ATK & gains 65 Shield." },
+    evolutions = { "dawn_emperor", "solar_reaver" },
+  },
 }
 
 M.UNIT_ORDER = {
   "vanguard", "ironclad", "skirmisher", "arcanist", "warg",
-  "wisp", "sentinel", "alchemist", "knight", "bombardier",
+  "wisp", "sentinel", "alchemist", "knight", "bombardier", "sunblade",
 }
 
 -- 20 Distinct Branching Evolutions (2 per unit)
@@ -202,6 +209,8 @@ M.EVOLUTIONS = {
   sky_champion    = { id = "sky_champion",    baseId = "knight",     name = "Sky Champion",   branch = "Speed / Crit",      color = { 0.96, 0.86, 0.44 }, bonus = { attack = 26, attackSpeed = 0.28, critChance = 0.16 },   ability = { id = "sky_dive", name = "Sky Strike", energyCost = 90, desc = "Strikes backline foe for 210% ATK." } },
   siege_master    = { id = "siege_master",    baseId = "bombardier", name = "Siege Master",   branch = "Heavy AoE",         color = { 0.88, 0.44, 0.24 }, bonus = { attack = 24, maxHp = 60, range = 0.6 },               ability = { id = "barrage", name = "Iron Barrage", energyCost = 100, desc = "3 mortar shots across enemy lanes." } },
   flare_gunner    = { id = "flare_gunner",    baseId = "bombardier", name = "Flare Gunner",   branch = "Burn / Rapid",      color = { 0.98, 0.68, 0.28 }, bonus = { attack = 16, attackSpeed = 0.34, critChance = 0.14 },   ability = { id = "flare", name = "Flare Burst", energyCost = 85, desc = "Ignites 3 foes & speeds up nearby ally." } },
+  dawn_emperor    = { id = "dawn_emperor",    baseId = "sunblade",   name = "Dawn Emperor",   branch = "Shield / Command",  color = { 1.00, 0.88, 0.36 }, bonus = { maxHp = 185, armor = 20, attack = 14 },               ability = { id = "dawn_aegis", name = "Dawn Aegis", energyCost = 95, desc = "Shields team 65 HP & cleaves nearby foes." } },
+  solar_reaver    = { id = "solar_reaver",    baseId = "sunblade",   name = "Solar Reaver",   branch = "Sunfire / Crit",    color = { 0.98, 0.48, 0.18 }, bonus = { attack = 28, attackSpeed = 0.26, critChance = 0.18 },   ability = { id = "solar_cleave", name = "Solar Cleave", energyCost = 90, desc = "Ignites & strikes up to 3 foes for 190% ATK." } },
 }
 
 -- Brief §7.1 All 8 Enemy Archetypes!

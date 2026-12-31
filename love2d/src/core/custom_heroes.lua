@@ -6,7 +6,7 @@ local M = {}
 local FILE = "fateforge_custom_heroes_v1.json"
 local mem_heroes = {}
 
-M.CLASSES  = { "vanguard", "ironclad", "skirmisher", "arcanist", "warg", "wisp" }
+M.CLASSES  = { "vanguard", "ironclad", "skirmisher", "arcanist", "warg", "wisp", "sunblade" }
 M.ELEMENTS = { "", "fire", "frost", "venom" }
 M.TRAITS   = { "loyal", "bloodthirsty", "protective", "greedy", "unstable", "cowardly" }
 M.COLORS   = {

@@ -25,6 +25,7 @@ M.SYMBOLS = {
   wisp       = { id = "wisp",       name = "Ember Wisp",   category = "unit",     unitId = "wisp",       weight = 10, overclockBonus = 2,  color = { 0.34, 0.84, 0.86 } },
   sentinel   = { id = "sentinel",   name = "Runeguard",    category = "unit",     unitId = "sentinel",   weight = 8,  overclockBonus = 3,  color = { 0.72, 0.78, 0.88 } },
   alchemist  = { id = "alchemist",  name = "Plaguewright", category = "unit",     unitId = "alchemist",  weight = 7,  overclockBonus = 3,  color = { 0.56, 0.88, 0.36 } },
+  sunblade   = { id = "sunblade",   name = "Sunblade",     category = "unit",     unitId = "sunblade",   weight = 6,  overclockBonus = 4,  color = { 0.98, 0.78, 0.24 } },
   treasure   = { id = "treasure",   name = "Coin Vault",   category = "treasure", unitId = nil,          weight = 10, overclockBonus = 2,  color = { 0.96, 0.80, 0.28 } },
   slag       = { id = "slag",       name = "Ash Slag",     category = "hazard",   unitId = nil,          weight = 9,  overclockBonus = -2, color = { 0.40, 0.36, 0.42 } },
   curse      = { id = "curse",      name = "Rift Curse",   category = "curse",    unitId = nil,          weight = 3,  overclockBonus = 1,  color = { 0.82, 0.22, 0.46 } },
@@ -33,7 +34,7 @@ M.SYMBOLS = {
 
 M.SYMBOL_ORDER = {
   "vanguard", "ironclad", "skirmisher", "arcanist", "warg", "wisp",
-  "sentinel", "alchemist", "treasure", "slag", "curse", "wild",
+  "sentinel", "alchemist", "sunblade", "treasure", "slag", "curse", "wild",
 }
 
 M.CORES = {
