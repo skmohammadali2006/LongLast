@@ -41,14 +41,15 @@ Android and Windows PC are built as **separate** GitHub Actions artifacts — do
 - **Roster:** 6 Commanders, 10 Base Units × 2 branches = 20 Evolutions, 8 Enemy Archetypes, 5 Bosses
 - **Slot & Build Systems:** 8 Paylines, 12 Symbols (incl. `slag`, `curse`, `wild`), 10 Cores, 12 Relics, 10 Equipment, 6 Traits, 3 Elements, 8 Imprints, 6 Bonds, 6 Destiny Mods, 4 Fate Debt Pacts, 5 Rivals, 20 Synergies, 10 Achievements, 12-node Skill Tree
 - **Extras:** Store (8 Heroes, 6 Swords, 6 paid Emotes / 10 total emotes, 8 Themes, 8 Currency Packs via server-verified Tebex checkout), Hero Forge, Health Bandage revive system, Battle Reports, 3 save slots with backup recovery
-- **Cloud & Ops:** Supabase Auth + auto-sync (`https_loader.lua` using `https.dll` on Windows / `libhttps.so` on Android), Tebex server-verified checkout, Sentry error reporting, PostHog EU analytics, itch.io Wharf update checker (`android` / `windows` channels)
+- **Cloud & Ops:** Supabase Auth + auto-sync (`https_loader.lua` using `https.dll` on Windows / `libhttps.so` on Android), Tebex server-verified checkout, Sentry error reporting, PostHog EU analytics, Wharf-based in-game update checker (`android` / `windows` channels)
 
 ## Repository Layout
 - `love2d/` — Primary LÖVE2D 11.5 game source (shared by both Android & Windows builds)
 - `.github/workflows/build-love2d-windows.yml` — Windows x64 `.exe` + static `/MT` `https.dll` build & LuaJIT smoke tests
 - `.github/workflows/build-love2d-android.yml` — Signed Android APK build with `libhttps.so`
-- `landing/` — Marketing website (`habarstudio.fun`, Netlify)
-- `studio-site/` — Studio & auth redirect site (Vercel)
+- `studio-site/` — Production Habar Studio website (`habarstudio.fun`, Vercel)
+- `landing/` — Secondary static game, support and policy pages (Vercel-compatible)
+- `admin/` — Private LongLast operations portal (`admin.habarstudio.fun`, Vercel)
 - `supabase/` — Database schema & Edge Functions
 - `js/`, `css/`, `index.html`, `tests/` — Legacy web/PWA build & JS tests
 
