@@ -604,17 +604,63 @@ local function dedupe_unit_positions(list)
   end
 end
 
+local function sync_deploy_limit_flags()
+  if not ctx.state or not ctx.state.units then return end
+  local n = #ctx.state.units
+  if n == 0 then ctx.state.deployLimit = nil; return end
+  local lim = tonumber(ctx.state.deployLimit)
+  if not lim or lim >= n then
+    ctx.state.deployLimit = nil
+    for _, u in ipairs(ctx.state.units) do u.benched = false end
+  else
+    lim = math.max(1, math.floor(lim))
+    ctx.state.deployLimit = lim
+    for i, u in ipairs(ctx.state.units) do
+      u.benched = (i > lim)
+    end
+  end
+end
+
+local function ensure_new_unit_active(u)
+  if not ctx.state or not ctx.state.units then return end
+  if u then u.benched = false end
+  local lim = tonumber(ctx.state.deployLimit)
+  if lim then
+    local new_lim = math.floor(lim) + 1
+    if new_lim >= #ctx.state.units then
+      ctx.state.deployLimit = nil
+    else
+      ctx.state.deployLimit = new_lim
+      -- Move the newly deployed/forged hero inside the active slice so it ALWAYS shows & fights!
+      if u then
+        for i, x in ipairs(ctx.state.units) do
+          if x.uid == u.uid and i > new_lim then
+            table.remove(ctx.state.units, i)
+            table.insert(ctx.state.units, new_lim, u)
+            break
+          end
+        end
+      end
+    end
+  end
+  sync_deploy_limit_flags()
+  dedupe_unit_positions(ctx.state.units)
+end
+
 local function get_active_units()
   if not ctx.state or not ctx.state.units then return {} end
-  local pool = {}
-  for _, u in ipairs(ctx.state.units) do if not u.benched then pool[#pool + 1] = u end end
-  if #pool == 0 and #ctx.state.units > 0 then pool[1] = ctx.state.units[1] end
+  local n = #ctx.state.units
+  if n == 0 then return {} end
   local lim = tonumber(ctx.state.deployLimit)
-  if lim and lim >= 1 and lim < #pool then
+  if lim and lim >= 1 and lim < n then
     local out = {}
-    for i = 1, math.floor(lim) do out[i] = pool[i] end
+    local cap = math.floor(lim)
+    for i = 1, cap do out[i] = ctx.state.units[i] end
     return out
   end
+  local pool = {}
+  for _, u in ipairs(ctx.state.units) do if not u.benched then pool[#pool + 1] = u end end
+  if #pool == 0 then pool[1] = ctx.state.units[1] end
   return pool
 end
 
@@ -622,17 +668,13 @@ local function set_deploy_limit(lim)
   if not ctx.state then return end
   if not lim or lim >= #ctx.state.units then
     ctx.state.deployLimit = nil
-    for _, u in ipairs(ctx.state.units) do u.benched = false end
+    sync_deploy_limit_flags()
     dedupe_unit_positions(ctx.state.units)
     notify("ALL " .. #ctx.state.units .. " heroes set to fight!")
   else
     ctx.state.deployLimit = math.max(1, math.min(#ctx.state.units, math.floor(lim)))
-    local unb = 0
-    for _, u in ipairs(ctx.state.units) do if not u.benched then unb = unb + 1 end end
-    for _, u in ipairs(ctx.state.units) do
-      if unb >= ctx.state.deployLimit then break end
-      if u.benched then u.benched = false; unb = unb + 1 end
-    end
+    sync_deploy_limit_flags()
+    dedupe_unit_positions(get_active_units())
     notify(ctx.state.deployLimit .. " hero(es) fighting · rest benched")
   end
   audio.play("click")
@@ -656,6 +698,8 @@ local function remove_deployed_unit(uid)
       if ctx.state.deployLimit and ctx.state.deployLimit >= #ctx.state.units then
         ctx.state.deployLimit = nil
       end
+      sync_deploy_limit_flags()
+      dedupe_unit_positions(ctx.state.units)
       if ctx.selectedUid == uid and ctx.state.units[1] then
         ctx.selectedUid = ctx.state.units[math.min(i, #ctx.state.units)].uid
       end
@@ -1001,6 +1045,8 @@ function M.update(dt)
         end
       end
       local res = run_mgr.finish_combat(ctx.state, ctx.meta, ctx.combatSim)
+      sync_deploy_limit_flags()
+      dedupe_unit_positions(ctx.state.units)
       if map_cleared_final then
         local emb = 60 + (ctx.state.wave or 1) * 6
         local new_e = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0)) + emb
@@ -2339,10 +2385,15 @@ local function draw_modal(fx, fy, fw, fh)
         else
           ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 24, "Deploy", { style = "sky", onClick = function()
             if ctx.state and ctx.screen == "prep" then
+              if #ctx.state.units >= 9 then
+                notify("All 9 squad slots full! Remove or Replace a hero first.")
+                return
+              end
               local fr, fc = find_free_deploy_cell((h.baseId == "arcanist" or h.baseId == "skirmisher") and 0 or 2)
               local cu = custom_heroes.build_unit(h, fr, fc)
               cu.benched = false
               ctx.state.units[#ctx.state.units + 1] = cu
+              ensure_new_unit_active(cu)
               ctx.selectedUid = cu.uid
               ctx.stateSavedAt = os.time()
               save.save_run(ctx.state.saveSlot, ctx.state)
@@ -2585,11 +2636,12 @@ local function draw_modal(fx, fy, fw, fh)
       local lbl = can_dep and "DEPLOY" or (owned and ((it.type == "theme" or it.type == "sword") and (is_eq and "ACTIVE" or "EQUIP") or "OWNED") or (tostring(it.cost) .. " Emb"))
       ui_w.button(ctx.ui, "sb_" .. it.id, bx + 204, by + math.floor((card_h - 30) / 2), 78, 30, lbl, { style = can_dep and "crimson" or (owned and "sky" or "gold"), onClick = function()
         if can_dep then
-          if #ctx.state.units >= ctx.state.armyCap then notify("Army cap reached!"); return end
+          if #ctx.state.units >= math.min(9, ctx.state.armyCap) then notify("Army cap reached!"); return end
           local fr, fc = find_free_deploy_cell((it.unitId == "arcanist" or it.unitId == "skirmisher") and 0 or 2)
           local u = units_mod.create_unit(it.unitId or "vanguard", fr, fc, { advanced = true })
-          u.name = it.name; u.benched = false
+          u.name = it.name; u.storeHeroId = it.id; u.benched = false
           ctx.state.units[#ctx.state.units + 1] = u
+          ensure_new_unit_active(u)
           ctx.state.deployedStoreHeroes = ctx.state.deployedStoreHeroes or {}
           ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = it.id
           ctx.selectedUid = u.uid; audio.play("evolve"); notify(it.name .. " deployed!"); return
@@ -2806,10 +2858,15 @@ local function draw_modal(fx, fy, fw, fh)
             ctx.state.units[replaced_idx] = cu
             ctx.selectedUid = cu.uid
           else
-            local fr, fc = find_free_deploy_cell((res.baseId == "arcanist" or res.baseId == "skirmisher") and 0 or 2)
-            local cu = custom_heroes.build_unit(res, fr, fc); cu.benched = false
-            ctx.state.units[#ctx.state.units + 1] = cu
-            ctx.selectedUid = cu.uid
+            if #ctx.state.units >= 9 then
+              notify("All 9 squad slots full! Remove or Replace a hero first.")
+            else
+              local fr, fc = find_free_deploy_cell((res.baseId == "arcanist" or res.baseId == "skirmisher") and 0 or 2)
+              local cu = custom_heroes.build_unit(res, fr, fc); cu.benched = false
+              ctx.state.units[#ctx.state.units + 1] = cu
+              ensure_new_unit_active(cu)
+              ctx.selectedUid = cu.uid
+            end
           end
           ctx.stateSavedAt = os.time()
           save.save_run(ctx.state.saveSlot, ctx.state)
@@ -3527,13 +3584,14 @@ function M.draw(mx, my, fx, fy, fw, fh)
       end
       if dep_hero then
         ui_w.button(ctx.ui, "btn_qdep", gx, 374, 178, 22, "+ Deploy " .. dep_hero.name:sub(1, 10), { style = "gold", onClick = function()
-          if #st.units >= st.armyCap then notify("Army cap reached!"); return end
+          if #st.units >= math.min(9, st.armyCap) then notify("Army cap reached!"); return end
           local fr, fc = find_free_deploy_cell((dep_hero.unitId == "arcanist" or dep_hero.unitId == "skirmisher") and 0 or 2)
           local u = units_mod.create_unit(dep_hero.unitId or "vanguard", fr, fc, { advanced = true })
-          u.name = dep_hero.name; u.benched = false
+          u.name = dep_hero.name; u.storeHeroId = dep_hero.id; u.benched = false
           st.units[#st.units + 1] = u
           st.deployedStoreHeroes = st.deployedStoreHeroes or {}
           st.deployedStoreHeroes[#st.deployedStoreHeroes + 1] = dep_hero.id
+          ensure_new_unit_active(u)
           ctx.selectedUid = u.uid; audio.play("evolve"); notify(dep_hero.name .. " deployed!")
         end })
       end

@@ -163,8 +163,16 @@ function M.summon_unit(state, meta_state, unit_id, source, force_adv)
   state.rngSnap = rsvc:snapshot()
 
   local u = units_mod.create_unit(def.id, r, c, { advanced = is_adv, trait = trait.id })
+  u.benched = false
   u.currentHp = units_mod.compute_effective_stats(u, state.relics).maxHp
-  state.units[#state.units + 1] = u
+  if state.deployLimit and state.deployLimit < #state.units then
+    local new_lim = math.floor(state.deployLimit) + 1
+    table.insert(state.units, new_lim, u)
+    state.deployLimit = (new_lim >= #state.units) and nil or new_lim
+  else
+    state.units[#state.units + 1] = u
+    if state.deployLimit and state.deployLimit >= #state.units then state.deployLimit = nil end
+  end
   state.stats.summons = state.stats.summons + 1
   log_msg(state, source .. ": +" .. (is_adv and "ADV " or "") .. u.name)
 

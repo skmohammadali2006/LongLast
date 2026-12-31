@@ -631,8 +631,22 @@ function M.draw(bv, ui, x, y, w, h, opts)
 
   if opts.mode == "prep" or opts.mode == "title" then
     local prep_list = {}
+    local ally_used = {}
     for _, u in ipairs(opts.units or {}) do
-      local cx, cy = cell_center(u.col, u.row)
+      local acol, arow = u.col or 1, u.row or 1
+      local akey = tostring(math.floor(acol + 0.5)) .. ":" .. tostring(math.floor(arow + 0.5))
+      if ally_used[akey] then
+        for _, cc in ipairs({ 2, 1, 0 }) do
+          local found = false
+          for _, rr in ipairs({ 1, 0, 2 }) do
+            local nk = cc .. ":" .. rr
+            if not ally_used[nk] then acol, arow = cc, rr; akey = nk; found = true; break end
+          end
+          if found then break end
+        end
+      end
+      ally_used[akey] = true
+      local cx, cy = cell_center(acol, arow)
       local eff = opts.computeStats and opts.computeStats(u) or { maxHp = 200 }
       local rim = (u.readyToEvolve and not u.evolutionId) and P.gold
         or (opts.selectedUnit and opts.selectedUnit.uid == u.uid) and P.goldLight
