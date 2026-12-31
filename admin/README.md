@@ -26,6 +26,10 @@ Overview metrics, player search and inspection, profile editing, cloud save meta
 
 ## Separate Netlify site
 
+Netlify project created: `habar-longlast-admin` (site ID `b99394f6-ae33-4576-a92a-15c845d9d38b`). Temporary site URL: `https://habar-longlast-admin.netlify.app`. The custom domain is not yet attached.
+
+In the Netlify project's Build settings, select `netlify-admin.toml` as the config file. It publishes only the `admin/` folder. The `admin/_headers` file also applies browser security headers to static deployments.
+
 Keep the repository root `netlify.toml` unchanged. It deploys the public Habar Studio/LongLast landing page.
 
 1. Create a new Netlify site from GitHub repository `skmohammadali2006/LongLast`.
