@@ -15,6 +15,21 @@ M.COLORS   = {
 }
 M.CRESTS = { "*", "+", "#", "^", "O", "X" }
 M.MAX_POINTS = 10
+M.BASE_FORGE_COST = 10
+M.EDIT_FORGE_COST = 5
+
+function M.compute_cost(hero, is_edit)
+  local st = type(hero and hero.stats) == "table" and hero.stats or {}
+  local used = math.max(0, math.floor(tonumber(st.hp) or 0))
+    + math.max(0, math.floor(tonumber(st.atk) or 0))
+    + math.max(0, math.floor(tonumber(st.arm) or 0))
+    + math.max(0, math.floor(tonumber(st.spd) or 0))
+  local has_elem = (hero and hero.element and hero.element ~= "") and true or false
+  if is_edit then
+    return M.EDIT_FORGE_COST + (has_elem and 3 or 0)
+  end
+  return M.BASE_FORGE_COST + math.min(M.MAX_POINTS, used) + (has_elem and 5 or 0)
+end
 
 local function has_fs() return type(love) == "table" and love.filesystem ~= nil end
 

@@ -201,6 +201,7 @@ function M.is_signed_in()
 end
 
 function M.is_busy() return active_req ~= nil or #req_queue > 0 or refreshing end
+function M.is_dirty() return dirty == true end
 function M.get_queue_len() return #req_queue + (active_req and 1 or 0) end
 function M.get_session() return session end
 function M.get_user() return session and session.user or nil end
@@ -875,12 +876,17 @@ function M.push_snapshot(snapshot, cb)
         end
       end
       local function finish_ok()
+        local merged_wallet = {
+          embers = math.max(0, math.floor(tonumber(acc.embers) or 0)),
+          bankedGems = math.max(0, math.floor(tonumber(acc.bankedGems) or 0)),
+          bankedCoins = math.max(0, math.floor(tonumber(acc.bankedCoins) or 0)),
+        }
         push_v2_tables(function()
           set_dirty(false, uid)
           local ts = os.date("!%Y-%m-%d %H:%M UTC")
           record_last_sync(ts, uid)
           status = "synced"; last_error = ""
-          if cb then cb({ ok = true, syncedAt = ts }) end
+          if cb then cb({ ok = true, syncedAt = ts, wallet = merged_wallet }) end
         end)
       end
       if #rows > 0 then
@@ -976,8 +982,23 @@ function M.schedule_sync(snapshot_fn)
   set_dirty(true, session.user.id)
   status = "pending"
   pending_snapshot_fn = snapshot_fn
-  debounce_timer = cfg.sync_debounce_seconds or 2.0
-  retry_timer = 10.0
+  debounce_timer = cfg.sync_debounce_seconds or 0.35
+  retry_timer = 5.0
+end
+
+-- Immediately push local changes to Supabase without waiting for debounce (instant cross-device sync).
+function M.sync_now(snapshot_fn, cb)
+  if not cfg.is_configured() or not M.is_signed_in() then return false end
+  debounce_timer = nil
+  pending_snapshot_fn = snapshot_fn or M._provider
+  set_dirty(true, session.user.id)
+  status = "syncing"
+  retry_timer = 5.0
+  local fn = pending_snapshot_fn
+  if not fn then return false end
+  local ok, snap = pcall(fn)
+  if not ok or not snap then return false end
+  return M.push_snapshot(snap, cb)
 end
 
 function M.set_snapshot_provider(snapshot_fn)
@@ -1000,7 +1021,7 @@ function M.update(dt)
   elseif dirty and M.is_signed_in() and not active_req and #req_queue == 0 then
     retry_timer = retry_timer - dt
     if retry_timer <= 0 then
-      retry_timer = 12.0
+      retry_timer = 5.0
       local fn = pending_snapshot_fn or M._provider
       if fn then
         local ok, snap = pcall(fn)

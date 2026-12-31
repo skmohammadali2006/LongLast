@@ -193,6 +193,10 @@ function love.wheelmoved(_, y)
   if app.wheelmoved then app.wheelmoved(y) end
 end
 
+function love.focus(focused)
+  if app.on_focus then pcall(app.on_focus, focused) end
+end
+
 function love.quit()
   if app.on_quit then pcall(app.on_quit) end
   if posthog and posthog.shutdown then pcall(posthog.shutdown) end

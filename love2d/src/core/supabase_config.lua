@@ -6,7 +6,7 @@ local M = {
   anon_key = "sb_publishable_RvN0riMNR2NZi1JcfM73ow_rEkURbYd",
   app_version = "1.0.1",
   timeout_seconds = 6,
-  sync_debounce_seconds = 2.0,
+  sync_debounce_seconds = 0.35,
 }
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

@@ -152,7 +152,9 @@ function M.init()
   end)
   supabase.set_snapshot_provider(build_cloud_snapshot)
   ctx.bootSyncPending = supabase.is_signed_in()
-  ctx.bootSyncTimer = 0.6
+  ctx.bootSyncTimer = 0.25
+  ctx.livePullTimer = 4.0
+  ctx.lastLocalMutationAt = 0
   ctx.sv = slot_view.new()
   ctx.bv = battle_view.new()
   ctx.previewUnits = {
@@ -395,7 +397,7 @@ apply_cloud_snapshot = function(snap)
       save.save_run(snap.saveSlots.active.run.saveSlot or 1, snap.saveSlots.active.run)
     end
   end
-  if type(snap.customHeroes) == "table" and #snap.customHeroes > 0 then
+  if type(snap.customHeroes) == "table" then
     custom_heroes.replace_all(snap.customHeroes)
   end
   if type(snap.bugReports) == "table" then
@@ -746,6 +748,38 @@ local function drain_events()
   end
 end
 
+local function sync_cloud_now()
+  ctx.lastLocalMutationAt = os.time()
+  ctx.livePullTimer = 4.5
+  if not supabase.is_signed_in() then return false end
+  return supabase.sync_now(build_cloud_snapshot, function(r)
+    if r and r.ok and type(r.wallet) == "table" then
+      local w_emb = math.max(0, math.floor(tonumber(r.wallet.embers) or 0))
+      ctx.meta.embers = w_emb
+      if ctx.account then
+        ctx.account.embers = w_emb
+        ctx.account.bankedGems = math.max(0, math.floor(tonumber(r.wallet.bankedGems) or 0))
+        ctx.account.bankedCoins = math.max(0, math.floor(tonumber(r.wallet.bankedCoins) or 0))
+        pcall(accounts.save, ctx.account)
+      end
+      pcall(save.save_meta, ctx.meta)
+    end
+  end)
+end
+
+local function pull_cloud_now(force)
+  if not supabase.is_signed_in() or supabase.is_busy() or supabase.is_dirty() then return false end
+  if not force and ctx.lastLocalMutationAt and (os.time() - ctx.lastLocalMutationAt) < 4 then return false end
+  local req_stamp = ctx.lastLocalMutationAt or 0
+  return supabase.pull_snapshot(function(pr)
+    if pr and pr.ok and pr.exists and pr.snapshot then
+      if supabase.is_dirty() or (ctx.lastLocalMutationAt or 0) > req_stamp then return end
+      if ctx.screen == "combat" then return end
+      pcall(apply_cloud_snapshot, pr.snapshot)
+    end
+  end)
+end
+
 function M.update(dt)
   supabase.update(dt)
   posthog.track_screen(ctx.screen)
@@ -765,22 +799,23 @@ function M.update(dt)
   end
 
   if ctx.bootSyncPending then
-    ctx.bootSyncTimer = (ctx.bootSyncTimer or 0.6) - dt
+    ctx.bootSyncTimer = (ctx.bootSyncTimer or 0.25) - dt
     if ctx.bootSyncTimer <= 0 then
       ctx.bootSyncPending = false
       if supabase.is_signed_in() then
         local st = supabase.get_status()
         if st.dirty then
-          local ok_s, snap = pcall(build_cloud_snapshot)
-          if ok_s and snap then pcall(supabase.push_snapshot, snap, nil) end
+          sync_cloud_now()
         else
-          pcall(supabase.pull_snapshot, function(pr)
-            if pr and pr.ok and pr.exists and pr.snapshot then
-              pcall(apply_cloud_snapshot, pr.snapshot)
-            end
-          end)
+          pull_cloud_now(true)
         end
       end
+    end
+  elseif supabase.is_signed_in() and ctx.screen ~= "combat" then
+    ctx.livePullTimer = (ctx.livePullTimer or 4.0) - dt
+    if ctx.livePullTimer <= 0 then
+      ctx.livePullTimer = 4.0
+      pull_cloud_now(false)
     end
   end
 
@@ -840,7 +875,6 @@ function M.update(dt)
         totalDmg = total_dmg,
         units = units_rep,
       })
-      supabase.schedule_sync(build_cloud_snapshot)
       posthog.capture("battle_finished", { wave = ctx.state.wave, outcome = outcome, mode = ctx.state.mode or "campaign", duration = tonumber(string.format("%.1f", ctx.combatSim.time or 0)) or 0 })
       local map_win_note = nil
       local map_cleared_final = false
@@ -886,6 +920,7 @@ function M.update(dt)
         accounts.save(ctx.account)
       end
       if map_win_note and res.status ~= "victory" then notify(map_win_note, 2.4) end
+      sync_cloud_now()
       if res.status == "victory" then audio.set_track("menu"); audio.play("level_clear"); ctx.screen = "results"
       elseif res.status == "defeat" then audio.set_track("menu"); audio.play("defeat"); ctx.screen = "results"
       elseif res.status == "reward" then audio.set_track("prep"); audio.play("wave_clear"); ctx.screen = "prep"; ctx.modal = { type = "reward" }
@@ -909,9 +944,11 @@ local function apply_eval_fx(res, label)
     notify(label .. " · Fortune +" .. res.fortuneDelta .. "%", 1.4)
   end
   if res.evaluation and res.evaluation.wins and #res.evaluation.wins > 0 then
-    slot_view.trigger_sparks(ctx.sv, res.evaluation.matchedCells, 10, 48, 250, 224)
+    local sr = ctx.slotRect or { x = 10, y = 48, w = 250, h = 224 }
+    local ar = ctx.arenaRect or { x = 280, y = 54, w = 606, h = 278 }
+    slot_view.trigger_sparks(ctx.sv, res.evaluation.matchedCells, sr.x, sr.y, sr.w, sr.h)
     audio.play(res.evaluation.wins[1].kind == "jackpot" and "jackpot" or "match")
-    battle_view.trigger_beam(ctx.bv, 480, P.gold)
+    battle_view.trigger_beam(ctx.bv, ar.x + ar.w * 0.5, P.gold)
     notify(label .. ": MATCH! (" .. #res.evaluation.wins .. " line)", 1.8)
   elseif not res.fortuneDelta or res.fortuneDelta == 0 then
     notify(label .. " done!", 1.2)
@@ -1648,7 +1685,7 @@ local function draw_modal(fx, fy, fw, fh)
           end
           save.save_run(ctx.state.saveSlot, ctx.state)
         end
-        save.save_meta(ctx.meta); supabase.schedule_sync(build_cloud_snapshot); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
+        save.save_meta(ctx.meta); sync_cloud_now(); audio.play("evolve"); notify("Unlocked " .. cur.name .. "!")
       end,
     })
 
@@ -1916,7 +1953,7 @@ local function draw_modal(fx, fy, fw, fh)
         ui_w.rect_bevel(cx_c, cy_c, 290, 74, { 0.10, 0.14, 0.23, 1 }, c.col, P.plumDark, c.col)
         love.graphics.setColor(c.col); love.graphics.print(c.title, cx_c + 16, cy_c + 16)
         love.graphics.setColor(0.84, 0.88, 0.94); love.graphics.print(c.sub, cx_c + 16, cy_c + 40)
-        ui_w.button(ctx.ui, "hub_" .. c.id, cx_c + 206, cy_c + 21, 72, 32, "OPEN", { style = "gold", onClick = function() ctx.modal = { type = c.id }; audio.play("click") end })
+        ui_w.button(ctx.ui, "hub_" .. c.id, cx_c + 206, cy_c + 21, 72, 32, "OPEN", { style = "gold", onClick = function() ctx.modal = { type = c.id }; if c.id == "store" or c.id == "meta_tree" or c.id == "hero_forge" then pull_cloud_now(false) end; audio.play("click") end })
       end
       -- Clean Auto-Sync status bar + Log Out + Delete Account + Done (ZERO overlap!)
       local cs = cs_hdr
@@ -1970,7 +2007,7 @@ local function draw_modal(fx, fy, fw, fh)
           love.graphics.setColor(1, 1, 1)
           love.graphics.draw(asp.img, asp.quad, ax + 23 - asp.w * af / 2, ay + 20 - asp.h * af / 2, 0, af, af)
         end
-        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 40, function() accounts.update_profile(acc, { avatar = av }); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end)
+        ui_w.hitbox(ctx.ui, "av_" .. av, ax, ay, 46, 40, function() accounts.update_profile(acc, { avatar = av }); sync_cloud_now(); audio.play("click") end)
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Frame:", mx + 24, my + 186)
@@ -1979,24 +2016,24 @@ local function draw_modal(fx, fy, fw, fh)
         love.graphics.setColor(col); love.graphics.rectangle("fill", fx_c, fy_c, 34, 22)
         love.graphics.setColor((acc.frameColor or 1) == idx and { 1, 1, 1 } or P.plumDark)
         love.graphics.setLineWidth((acc.frameColor or 1) == idx and 3 or 1); love.graphics.rectangle("line", fx_c, fy_c, 34, 22)
-        ui_w.hitbox(ctx.ui, "fc_" .. idx, fx_c, fy_c, 34, 22, function() accounts.update_profile(acc, { frameColor = idx }); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end)
+        ui_w.hitbox(ctx.ui, "fc_" .. idx, fx_c, fy_c, 34, 22, function() accounts.update_profile(acc, { frameColor = idx }); sync_cloud_now(); audio.play("click") end)
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Badge:", mx + 24, my + 216)
       for idx, tt in ipairs(titles) do
-        ui_w.button(ctx.ui, "tb_" .. idx, mx + 90 + ((idx - 1) % 3) * 168, my + 210 + math.floor((idx - 1) / 3) * 26, 160, 22, tt, { active = (acc.titleBadge or "Forge Knight") == tt, style = "parch", onClick = function() accounts.update_profile(acc, { titleBadge = tt }); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end })
+        ui_w.button(ctx.ui, "tb_" .. idx, mx + 90 + ((idx - 1) % 3) * 168, my + 210 + math.floor((idx - 1) / 3) * 26, 160, 22, tt, { active = (acc.titleBadge or "Forge Knight") == tt, style = "parch", onClick = function() accounts.update_profile(acc, { titleBadge = tt }); sync_cloud_now(); audio.play("click") end })
       end
 
       love.graphics.setColor(P.ink); love.graphics.print("Name:", mx + 24, my + 276)
       ui_w.button(ctx.ui, "in_ren", mx + 90, my + 270, 320, 26, (ctx.inputs.rename or "") .. (ctx.textFocus == "rename" and "_" or ""), { active = ctx.textFocus == "rename", style = "parch", onClick = function() set_text_focus("rename") end })
       ui_w.button(ctx.ui, "btn_ren", mx + 418, my + 270, 108, 26, "Save Name", { style = "gold", onClick = function()
         local ok, res = accounts.rename(acc, ctx.inputs.rename)
-        if ok then ctx.account = res; supabase.schedule_sync(build_cloud_snapshot); notify("Renamed to " .. res.username); set_text_focus(nil) else notify(res) end
+        if ok then ctx.account = res; sync_cloud_now(); notify("Renamed to " .. res.username); set_text_focus(nil) else notify(res) end
       end })
       love.graphics.setColor(P.ink); love.graphics.print("Bio:", mx + 24, my + 310)
       ui_w.button(ctx.ui, "in_bio", mx + 90, my + 304, 320, 26, (ctx.inputs.bio or "") .. (ctx.textFocus == "bio" and "_" or ""), { active = ctx.textFocus == "bio", style = "parch", onClick = function() set_text_focus("bio") end })
       ui_w.button(ctx.ui, "btn_bio", mx + 418, my + 304, 108, 26, "Save Bio", { style = "sky", onClick = function()
-        accounts.update_profile(acc, { bio = ctx.inputs.bio }); supabase.schedule_sync(build_cloud_snapshot); set_text_focus(nil); notify("Bio updated!")
+        accounts.update_profile(acc, { bio = ctx.inputs.bio }); sync_cloud_now(); set_text_focus(nil); notify("Bio updated!")
       end })
 
     elseif ctx.accTab == "switch" then
@@ -2063,18 +2100,30 @@ local function draw_modal(fx, fy, fw, fh)
                 ctx.state.deployedStoreHeroes[#ctx.state.deployedStoreHeroes + 1] = sh.id
               end
             end
-            audio.play("evolve"); notify(sh.name .. " equipped as Starter!")
+            audio.play("evolve"); sync_cloud_now(); notify(sh.name .. " equipped as Starter!")
           end })
           hy = hy + 38
         end
       end
       local chs = custom_heroes.load_all()
-      ui_w.button(ctx.ui, "ah_new", mx + 24, hy + 6, 150, 26, "+ Create Custom", { style = "gold", onClick = function() ctx.modal = { type = "hero_forge" } end })
+      ui_w.button(ctx.ui, "ah_new", mx + 24, hy + 6, 150, 26, "+ Create Custom", { style = "gold", onClick = function()
+        ctx.heroDraft = { id = nil, baseId = "vanguard", element = "fire", trait = "loyal", primaryIdx = 1, secondaryIdx = 2, crest = "*", stats = { hp = 3, atk = 3, arm = 2, spd = 2 } }
+        ctx.inputs.heroName = "Dawn Warden"
+        ctx.modal = { type = "hero_forge" }
+        pull_cloud_now(false)
+      end })
       for idx = 1, math.min(3, #chs) do
         local h = chs[idx]
         local ry = hy + 38 + (idx - 1) * 32
         if ry > my + mh - 66 then break end
         love.graphics.setColor(P.ink); love.graphics.print(h.name .. " (" .. h.baseId .. " · " .. (h.element ~= "" and h.element or "steel") .. ")", mx + 24, ry + 6)
+        ui_w.button(ctx.ui, "ah_ed_" .. h.id, mx + mw - 242, ry, 56, 24, "Edit", { style = "parch", onClick = function()
+          local stc = h.stats or {}
+          ctx.heroDraft = { id = h.id, baseId = h.baseId, element = h.element or "", trait = h.trait or "loyal", primaryIdx = h.primaryIdx or 1, secondaryIdx = h.secondaryIdx or 2, crest = h.crest or "*", stats = { hp = stc.hp or 0, atk = stc.atk or 0, arm = stc.arm or 0, spd = stc.spd or 0 } }
+          ctx.inputs.heroName = h.name or "Champion"
+          ctx.modal = { type = "hero_forge" }
+          audio.play("click")
+        end })
         ui_w.button(ctx.ui, "ah_dep_" .. h.id, mx + mw - 180, ry, 80, 24, "Deploy", { style = "sky", onClick = function()
           if ctx.state and ctx.screen == "prep" then
             local fr, fc = find_free_deploy_cell((h.baseId == "arcanist" or h.baseId == "skirmisher") and 0 or 2)
@@ -2084,7 +2133,7 @@ local function draw_modal(fx, fy, fw, fh)
             notify(h.name .. " deployed!")
           else notify("Start a run first to deploy") end
         end })
-        ui_w.button(ctx.ui, "ah_del_" .. h.id, mx + mw - 92, ry, 68, 24, "Delete", { style = "crimson", onClick = function() custom_heroes.delete(h.id); notify("Deleted") end })
+        ui_w.button(ctx.ui, "ah_del_" .. h.id, mx + mw - 92, ry, 68, 24, "Delete", { style = "crimson", onClick = function() custom_heroes.delete(h.id); sync_cloud_now(); notify("Deleted") end })
       end
       if #chs == 0 then love.graphics.setColor(P.inkSoft); love.graphics.print("No custom heroes yet. Tap '+ Create Custom'!", mx + 186, hy + 12) end
 
@@ -2274,7 +2323,7 @@ local function draw_modal(fx, fy, fw, fh)
           end
           save.save_meta(ctx.meta)
           if ctx.state then save.save_run(ctx.state.saveSlot, ctx.state) end
-          supabase.schedule_sync(build_cloud_snapshot)
+          sync_cloud_now()
           posthog.capture("store_item_used", { item_id = it.id, type = it.type })
           audio.play("evolve"); notify(res == "bought" and ("Unlocked " .. it.name .. "!") or ("Equipped " .. it.name))
         else notify(res) end
@@ -2380,11 +2429,14 @@ local function draw_modal(fx, fy, fw, fh)
     end })
 
   elseif m.type == "hero_forge" then
+    local cur_emb = reconcile_embers()
     local d = ctx.heroDraft
     local stp = d.stats
     local used = (stp.hp or 0) + (stp.atk or 0) + (stp.arm or 0) + (stp.spd or 0)
     local left = custom_heroes.MAX_POINTS - used
-    draw_modal_title("HERO FORGE  ·  PTS " .. left, mx, my + 8, mw)
+    local is_edit = (d.id ~= nil)
+    local forge_cost = custom_heroes.compute_cost({ element = d.element, stats = stp }, is_edit)
+    draw_modal_title("HERO FORGE  ·  PTS " .. left .. "  ·  " .. cur_emb .. " EMB", mx, my + 8, mw)
     -- Live HD Character Preview Card matching HTML Hero Forge!
     local pcol = custom_heroes.COLORS[d.primaryIdx] or P.gold
     local scol = custom_heroes.COLORS[d.secondaryIdx] or P.sky
@@ -2440,14 +2492,25 @@ local function draw_modal(fx, fy, fw, fh)
     for i, cr in ipairs(custom_heroes.CRESTS) do
       ui_w.button(ctx.ui, "hf_cr_" .. i, mx + 264 + (i - 1) * 44, my + 290, 38, 22, cr, { active = d.crest == cr, style = "parch", onClick = function() d.crest = cr end })
     end
-    ui_w.button(ctx.ui, "hf_save", mx + 24, my + mh - 44, 150, 32, "Save Champion", { style = "gold", onClick = function()
+    ui_w.button(ctx.ui, "hf_save", mx + 24, my + mh - 44, 196, 32, (is_edit and "Re-Forge · " or "Forge · ") .. forge_cost .. " Emb", { style = (cur_emb >= forge_cost) and "gold" or "plum", onClick = function()
+      local have = reconcile_embers()
+      if have < forge_cost then
+        notify("Need " .. forge_cost .. " Embers (have " .. have .. ").")
+        audio.play("click")
+        return
+      end
       local ok, res = custom_heroes.save({ id = d.id, name = ctx.inputs.heroName, baseId = d.baseId, element = d.element, trait = d.trait, primaryIdx = d.primaryIdx, secondaryIdx = d.secondaryIdx, crest = d.crest, stats = stp })
       if ok then
-        audio.play("evolve"); notify("Saved " .. res.name .. "!"); set_text_focus(nil)
+        ctx.meta.embers = math.max(0, have - forge_cost)
+        if ctx.account then ctx.account.embers = ctx.meta.embers; accounts.save(ctx.account) end
+        save.save_meta(ctx.meta)
+        sync_cloud_now()
+        audio.play("evolve"); notify((is_edit and "Re-forged " or "Forged ") .. res.name .. " (-" .. forge_cost .. " Emb)!"); set_text_focus(nil)
         if ctx.state and ctx.screen == "prep" then
           local fr, fc = find_free_deploy_cell((res.baseId == "arcanist" or res.baseId == "skirmisher") and 0 or 2)
           local cu = custom_heroes.build_unit(res, fr, fc); cu.benched = false
           ctx.state.units[#ctx.state.units + 1] = cu
+          save.save_run(ctx.state.saveSlot, ctx.state)
         end
       else notify(res) end
     end })
@@ -2883,7 +2946,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
           love.graphics.draw(av_sp.img, av_sp.quad, fx + 34 - av_sp.w * af / 2, fy + 33 - av_sp.h * af / 2, 0, af, af)
         end
       end
-      ui_w.hitbox(ctx.ui, "t_acc", fx + 4, fy + 4, 60, 58, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_acc", fx + 4, fy + 4, 60, 58, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; pull_cloud_now(false); audio.play("click") end)
 
       -- Top-right sculpted LIVE Ember capsule pill (matches Settings height, zero overlap/ghosting!)
       do
@@ -2923,7 +2986,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   love.graphics.setColor(P.goldLight)
   love.graphics.print("W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  B" .. (st.economy.bandages or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or ""), fx + 16, 14)
   ui_w.button(ctx.ui, "hud_tr",  fx + fw - 332, 10, 56, 22, "Vault", { style = "gold", onClick = function() ctx.modal = { type = "treasury" }; audio.play("click") end })
-  ui_w.button(ctx.ui, "hud_sto", fx + fw - 270, 10, 56, 22, "Store", { style = "crimson", onClick = function() ctx.modal = { type = "store" }; audio.play("click") end })
+  ui_w.button(ctx.ui, "hud_sto", fx + fw - 270, 10, 56, 22, "Store", { style = "crimson", onClick = function() ctx.modal = { type = "store" }; pull_cloud_now(false); audio.play("click") end })
   ui_w.button(ctx.ui, "hud_map", fx + fw - 208, 10, 48, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
     ctx.selMapNodeId = st.arenaMap.available[1] or st.arenaMap.currentNodeId
@@ -3087,34 +3150,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
       end
     end
   end
-  -- Top wave timeline & biome crest ribbon + Boss progress pips (responsive to bw!)
-  local bname = content.BIOMES[wdef.biome] and content.BIOMES[wdef.biome].name or wdef.biome
-  local play_res = (ctx.screen == "prep") and 56 or 12
-  local avail_w = math.max(180, bw - 16 - play_res)
-  local show_pips = avail_w >= 480
-  local pips_w = show_pips and 36 or 0
-  local gap_r = 6
-  local pills_w = avail_w - pips_w - gap_r * (show_pips and 3 or 2)
-  local bio_w = math.floor(pills_w * 0.29)
-  local wav_w = math.floor(pills_w * 0.37)
-  local pwr_w = math.max(96, pills_w - bio_w - wav_w)
-  local rx_cur = bx + 12
-  ui_w.rect_bevel(rx_cur, by + 12, bio_w, 24, { 0.06, 0.09, 0.16, 0.94 }, P.gold, P.plumDark, P.gold)
-  love.graphics.setColor(P.goldLight); love.graphics.printf(bname:sub(1, math.max(8, math.floor(bio_w / 7.5))), rx_cur + 2, by + 17, bio_w - 4, "center")
-  rx_cur = rx_cur + bio_w + gap_r
-  ui_w.rect_bevel(rx_cur, by + 12, wav_w, 24, wdef.isBoss and { 0.36, 0.08, 0.12, 0.96 } or { 0.08, 0.12, 0.22, 0.94 }, wdef.isBoss and P.crimson or P.gold, P.plumDark, P.gold)
-  love.graphics.setColor(wdef.isBoss and { 1, 0.72, 0.68 } or P.goldLight)
-  love.graphics.printf("W" .. tostring(st.wave) .. " · " .. wdef.name:sub(1, math.max(6, math.floor((wav_w - 34) / 7.2))), rx_cur + 2, by + 17, wav_w - 4, "center")
-  rx_cur = rx_cur + wav_w + gap_r
-  if show_pips then
-    for wi = 1, 3 do
-      local pwx = rx_cur + (wi - 1) * 10
-      local lit = ((st.wave - 1) % 3) + 1 >= wi
-      love.graphics.setColor(wi == 3 and P.crimson or (lit and P.gold or { 0.3, 0.34, 0.44 }))
-      love.graphics.circle("fill", pwx + 4, by + 24, wi == 3 and 4 or 3)
-    end
-    rx_cur = rx_cur + pips_w + gap_r
-  end
+  -- Top-left PWR badge inside arena (exact beveled design; arena name, wave pill, dots & triangle play removed)
   do
     local apwr, epwr = 0, 0
     if ctx.screen == "combat" and ctx.combatSim and ctx.combatSim.allyPower then
@@ -3128,15 +3164,10 @@ function M.draw(mx, my, fx, fy, fw, fh)
       local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
       epwr = math.max(raw_e, tgt_e)
     end
-    ui_w.rect_bevel(rx_cur, by + 12, pwr_w, 24, { 0.06, 0.09, 0.16, 0.94 }, epwr > apwr and P.crimson or P.gold, P.plumDark, P.plumDark)
+    local pwr_w = math.min(156, math.max(112, bw - 28))
+    ui_w.rect_bevel(bx + 14, by + 12, pwr_w, 24, { 0.06, 0.09, 0.16, 0.94 }, epwr > apwr and P.crimson or P.gold, P.plumDark, P.plumDark)
     love.graphics.setColor(epwr > apwr and P.crimson or P.goldLight)
-    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), rx_cur + 2, by + 17, pwr_w - 4, "center")
-  end
-  if ctx.screen == "prep" then
-    -- Crisp vector play triangle (default bitmap font lacked Unicode ▶ glyph!)
-    ui_w.button(ctx.ui, "ov_play", bx + bw - 56, by + 14, 42, 28, "", { style = "gold", onClick = start_combat })
-    love.graphics.setColor(0.14, 0.10, 0.06, 1)
-    love.graphics.polygon("fill", bx + bw - 41, by + 20, bx + bw - 41, by + 36, bx + bw - 26, by + 28)
+    love.graphics.printf("PWR " .. tostring(apwr) .. " vs " .. tostring(epwr), bx + 16, by + 17, pwr_w - 4, "center")
   end
 
   -- Cancel Banner inside Arena (clamped cleanly inside bw!)
@@ -3204,7 +3235,7 @@ function M.draw(mx, my, fx, fy, fw, fh)
   end
   -- Inline Hero Forge quick-launch tile next to Army Bar
   if ctx.screen == "prep" and max_slots < 11 then
-    ui_w.button(ctx.ui, "btn_hf_in", bx + max_slots * 56, 356, 74, 32, "Forge +", { style = "sky", onClick = function() ctx.modal = { type = "hero_forge" }; audio.play("click") end })
+    ui_w.button(ctx.ui, "btn_hf_in", bx + max_slots * 56, 356, 74, 32, "Forge +", { style = "sky", onClick = function() ctx.modal = { type = "hero_forge" }; pull_cloud_now(false); audio.play("click") end })
   end
 
   -- Tactical Orders Bar + Emote + Squad Switcher (anchored to dynamic bx / right_edge!)
@@ -3468,6 +3499,16 @@ function M.wheelmoved(y)
     local max_page = math.max(1, math.ceil(#meta_data.SYNERGIES / 6))
     if y < 0 and (ctx.synPage or 1) < max_page then ctx.synPage = (ctx.synPage or 1) + 1
     elseif y > 0 and (ctx.synPage or 1) > 1 then ctx.synPage = (ctx.synPage or 1) - 1 end
+  end
+end
+
+function M.on_focus(focused)
+  if focused and supabase.is_signed_in() then
+    if supabase.is_dirty() then
+      sync_cloud_now()
+    else
+      pull_cloud_now(true)
+    end
   end
 end
 
