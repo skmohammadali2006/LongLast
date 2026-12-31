@@ -306,7 +306,7 @@ local function apply_damage(sim, attacker, defender, raw, is_magic, color, is_cr
   if attacker then
     attacker.damageDealt = (attacker.damageDealt or 0) + dmg
     if attacker.lifesteal and attacker.lifesteal > 0 and sim.destinyMod ~= "blood_oath" then
-      local heal = math.max(1, math.floor(dmg * attacker.lifesteal))
+      local heal = math.max(1, math.floor(dmg * attacker.lifesteal * (tonumber((sim.balance or {}).healing) or 1)))
       attacker.hp = math.min(attacker.maxHp, attacker.hp + heal)
       attacker.healingDone = (attacker.healingDone or 0) + heal
     end
