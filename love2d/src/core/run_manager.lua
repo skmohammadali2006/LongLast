@@ -8,6 +8,7 @@ local economy = require("src.core.economy")
 local units_mod = require("src.core.units")
 local combat_mod = require("src.core.combat")
 local director = require("src.core.director")
+local game_balance = require("src.core.game_balance")
 local rewards = require("src.core.rewards")
 local save = require("src.core.save")
 
@@ -111,19 +112,22 @@ function M.new_run(opts, meta_state)
 end
 
 function M.current_wave_def(state)
+  local wave
   if state.activeMapWave then
-    return state.activeMapWave
-  end
-  if state.activeRivalWave then
+    wave = state.activeMapWave
+  elseif state.activeRivalWave then
     if state.preferredBiome and state.preferredBiome ~= "" then
-      local copy = {}
-      for k, v in pairs(state.activeRivalWave) do copy[k] = v end
-      copy.biome = state.preferredBiome
-      return copy
+      wave = {}
+      for k, v in pairs(state.activeRivalWave) do wave[k] = v end
+      wave.biome = state.preferredBiome
+    else
+      wave = state.activeRivalWave
     end
-    return state.activeRivalWave
+  else
+    wave = director.get_wave_def(state.wave, state.mode, state.preferredBiome)
   end
-  return director.get_wave_def(state.wave, state.mode, state.preferredBiome)
+  -- Work on a copy so the active save's wave is never permanently scaled.
+  return game_balance.scale_wave(wave)
 end
 
 local function find_free_cell(units, pref_col)
