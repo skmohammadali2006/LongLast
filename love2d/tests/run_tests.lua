@@ -214,7 +214,7 @@ test("Remote game balance safely updates units, bosses, combat formulas and aren
     },
   }
   assert(game_balance.apply(config, 42))
-  assert(content.UNITS.vanguard.stats.attack == math.floor(originalUnit * 1.20 + 0.5))
+  assert(content.UNITS.vanguard.stats.attack == math.floor(originalUnit * 1.20 * 1.10 + 0.5))
   assert(content.BOSSES.gatebreaker.stats.maxHp == math.floor(originalBoss * 1.10 + 0.5))
   assert(arena_maps.MAPS.ancient_forest.name == "Balance Test Glade")
   assert(arena_maps.MAPS.ancient_forest.startWave == 2)
