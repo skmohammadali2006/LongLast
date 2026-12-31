@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c0d0f">
-  <meta name="description" content="Habar Studio develops original Android games. Play LongLast, browse its roster, arenas, and bosses.">
+  <meta name="description" content="Habar Studio develops LongLast, a tactical roguelite for Android and Windows PC. Explore its fighters, branching arenas, bosses, and game systems.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Habar Studio">
-  <meta property="og:description" content="Independent Android game studio. First release: LongLast.">
+  <meta property="og:description" content="LongLast is a tactical roguelite for Android and Windows PC, developed by Habar Studio.">
   <meta property="og:image" content="/assets/splash_cover.jpg">
   <title>Habar Studio</title>
   <link rel="icon" type="image/jpeg" href="/assets/habar-studio-logo.jpg">
@@ -26,6 +26,7 @@
       <button class="nav-toggle" id="navToggle" aria-label="Open navigation" aria-expanded="false" aria-controls="mainNav"><span></span><span></span><span></span></button>
       <nav class="nav-links" id="mainNav">
         <a href="#longlast">LongLast</a>
+        <a href="#downloads">Builds</a>
         <a href="#characters">Characters</a>
         <a href="#arenas">Arenas</a>
         <a href="#bosses">Bosses</a>
@@ -41,10 +42,10 @@
       <div class="site-container hero-content">
         <div class="hero-copy">
           <h1>Habar Studio</h1>
-          <p class="hero-description">Independent Android games with no forced ads. First release: LongLast.</p>
+          <p class="hero-description">LongLast is a single-player tactical roguelite built with LÖVE2D. Available for Android and Windows PC.</p>
           <div class="hero-actions">
-            <a class="button button-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get on itch.io</a>
-            <a class="button button-outline" href="#longlast">About LongLast</a>
+            <a class="button button-gold" href="https://github.com/skmohammadali2006/LongLast/actions/workflows/build-love2d-android.yml" target="_blank" rel="noopener noreferrer">Android APK builds</a>
+            <a class="button button-outline" href="https://github.com/skmohammadali2006/LongLast/actions/workflows/build-love2d-windows.yml" target="_blank" rel="noopener noreferrer">Windows PC builds</a>
           </div>
         </div>
       </div>
@@ -53,10 +54,10 @@
     <section class="spec-bar" aria-label="LongLast game details">
       <div class="site-container">
         <dl class="spec-list">
-          <div class="spec-item"><dt>Platform</dt><dd>Android APK on itch.io</dd></div>
-          <div class="spec-item"><dt>Roster</dt><dd>11 playable characters</dd></div>
-          <div class="spec-item"><dt>Maps</dt><dd>8 arenas, 10 nodes each</dd></div>
-          <div class="spec-item"><dt>Bosses</dt><dd>4 featured encounters</dd></div>
+          <div class="spec-item"><dt>Platforms</dt><dd>Android and Windows PC</dd></div>
+          <div class="spec-item"><dt>Fighters</dt><dd>10 base units, 20 evolutions</dd></div>
+          <div class="spec-item"><dt>Maps</dt><dd>8 arenas, branching routes</dd></div>
+          <div class="spec-item"><dt>Bosses</dt><dd>5 encounters</dd></div>
         </dl>
       </div>
     </section>
@@ -69,15 +70,18 @@
           </div>
           <div class="game-copy">
             <h2>LongLast</h2>
-            <p class="game-lede">Draft your squad on a 3×3 slot reel, lock useful tiles, and fight through escalating waves.</p>
-            <p>Pull the lever to recruit heroes, fuse matching units, and choose your path across branching maps between battles. Play offline as a Guest or sign in with email to sync progress across devices.</p>
+            <p class="game-lede">Draft a squad on a 3×3 reel, lock useful symbols, and lead your fighters through branching arenas.</p>
+            <p>Recruit units, absorb duplicates to unlock evolutions, and choose routes between fights. Guest play works offline. Sign in with email to sync saves across devices.</p>
             <ul class="game-highlights">
               <li>Lock, nudge, and rotate tiles before each wave.</li>
               <li>Absorb duplicates to carry traits and evolve heroes.</li>
               <li>No forced ads.</li>
             </ul>
-            <a class="button button-gold" href="https://itch.io" target="_blank" rel="noopener noreferrer">Get on itch.io</a>
-            <small>Android, Guest play available, optional email sync</small>
+            <div class="hero-actions">
+              <a class="button button-gold" href="https://github.com/skmohammadali2006/LongLast/actions/workflows/build-love2d-android.yml" target="_blank" rel="noopener noreferrer">Android APK builds</a>
+              <a class="button button-outline" href="https://github.com/skmohammadali2006/LongLast/actions/workflows/build-love2d-windows.yml" target="_blank" rel="noopener noreferrer">Windows PC builds</a>
+            </div>
+            <small>Guest play available, with optional email cloud saves.</small>
           </div>
         </div>
       </div>
@@ -96,7 +100,7 @@
           </div>
         </div>
         <div class="character-track" id="characterTrack" aria-label="LongLast character gallery"></div>
-        <div class="gallery-foot"><span>11 characters</span><span>Swipe or use arrows</span></div>
+        <div class="gallery-foot"><span>10 base units · 20 evolutions</span><span>Swipe or use arrows</span></div>
       </div>
     </section>
 
@@ -122,7 +126,7 @@
         <div class="section-heading">
           <div>
             <h2>Bosses</h2>
-            <p class="section-sub">Four portraits from LongLast boss encounters.</p>
+            <p class="section-sub">Selected artwork from the five boss encounters in the game.</p>
           </div>
           <div class="gallery-controls">
             <button class="round-control" id="bossPrev" aria-label="Previous bosses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -130,7 +134,7 @@
           </div>
         </div>
         <div class="boss-track" id="bossTrack" aria-label="Swipeable LongLast boss gallery"></div>
-        <div class="gallery-foot"><span>4 encounters</span><span>Swipe or use arrows</span></div>
+        <div class="gallery-foot"><span>4 portraits shown · 5 bosses in game</span><span>Swipe or use arrows</span></div>
       </div>
     </section>
 
@@ -145,6 +149,19 @@
           <article><h3>Hero Fusion</h3><p>Absorb duplicate recruits, carry over traits, and evolve units into stronger tiers.</p></article>
           <article><h3>Route Choices</h3><p>Branch through standard fights, elites, shrines, treasure caches, and forge shops.</p></article>
           <article><h3>Progression</h3><p>Buy 12 skill tree perks, forge swords, and keep battle reports synced across devices.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section systems-section" id="downloads">
+      <div class="site-container">
+        <div class="systems-heading">
+          <h2>Game builds</h2>
+          <p>Android and Windows builds are published separately through GitHub Actions.</p>
+        </div>
+        <div class="systems-grid">
+          <article><h3>Android APK</h3><p>Open the Android release workflow to download the latest signed APK artifact.</p><a class="inline-link" href="https://github.com/skmohammadali2006/LongLast/actions/workflows/build-love2d-android.yml" target="_blank" rel="noopener noreferrer">Open Android builds</a></article>
+          <article><h3>Windows PC</h3><p>Open the Windows x64 workflow to download the game archive and required runtime files.</p><a class="inline-link" href="https://github.com/skmohammadali2006/LongLast/actions/workflows/build-love2d-windows.yml" target="_blank" rel="noopener noreferrer">Open Windows builds</a></article>
         </div>
       </div>
     </section>
@@ -181,6 +198,7 @@
       <a class="footer-brand" href="#top"><img src="/assets/habar-studio-logo.jpg" alt="Habar Studio"><span>Habar Studio</span></a>
       <div class="footer-links">
         <a href="#longlast">LongLast</a>
+        <a href="#downloads">Builds</a>
         <a href="#characters">Characters</a>
         <a href="#arenas">Arenas</a>
         <a href="#bosses">Bosses</a>
