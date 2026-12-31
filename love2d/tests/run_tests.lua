@@ -39,9 +39,14 @@ test("Content registry validates all units, evos, commanders, symbols & waves", 
   local evos = 0; for _ in pairs(content.EVOLUTIONS) do evos = evos + 1 end
   assert(evos == 22, "Expected 22 evolutions (incl. sunblade branches)")
   local bosses = 0; for _ in pairs(content.BOSSES) do bosses = bosses + 1 end
-  assert(bosses == 5, "Expected 5 bosses")
+  assert(bosses == 6, "Expected 6 bosses (5 classic + cinder_colossus)")
   local enemies = 0; for _ in pairs(content.ENEMIES) do enemies = enemies + 1 end
-  assert(enemies == 8, "Expected 8 enemy archetypes")
+  assert(enemies == 16, "Expected 16 enemy archetypes (8 classic + 8 new)")
+  -- Verify new villains have ~59% reduced power (x0.41)
+  local p_classic = combat_mod.compute_unit_power(content.ENEMIES.swarmer.stats)
+  local p_new = combat_mod.compute_unit_power(content.ENEMIES.goblin_raider.stats)
+  assert(p_new < p_classic * 0.65, "Expected new villain power well below classic! " .. p_new .. " vs " .. p_classic)
+  assert(content.BOSSES.cinder_colossus.stats.maxHp <= math.ceil(content.BOSSES.ash_colossus.stats.maxHp * 0.42))
   assert(#content.COMMANDER_ORDER == 6, "Expected 6 commanders")
 end)
 

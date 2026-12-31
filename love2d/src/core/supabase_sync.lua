@@ -718,6 +718,40 @@ function M.submit_deletion_request(reason, details, username, cb)
   end)
 end
 
+-- Directly submit a player Bug Report to Supabase `public.bug_reports`
+function M.submit_bug_report(text, diagnostics, cb)
+  if not M.is_signed_in() then
+    if cb then cb({ ok = false, error = "Sign in to send report to server." }) end
+    return false
+  end
+  local clean = tostring(text or ""):gsub("[%c]", " "):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 1000)
+  if #clean < 4 then
+    if cb then cb({ ok = false, error = "Enter at least 4 characters." }) end
+    return false
+  end
+  local uid = session.user.id
+  local rid = "bug_" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
+  local row = {
+    id = rid,
+    user_id = uid,
+    category = "general",
+    description = clean,
+    diagnostics = type(diagnostics) == "table" and diagnostics or {},
+    status = "open",
+  }
+  return authed_request("bug_report", "POST", "/rest/v1/bug_reports", row, {
+    Prefer = "return=minimal",
+  }, function(res)
+    if res.ok then
+      if cb then cb({ ok = true, id = rid }) end
+    elseif res.status == 404 then
+      if cb then cb({ ok = false, error = "bug_reports table missing. Run schema.sql in Supabase." }) end
+    else
+      if cb then cb({ ok = false, error = res.error or "Could not send report." }) end
+    end
+  end)
+end
+
 local function record_last_sync(ts, uid)
   last_sync_at = ts
   write_file(LAST_SYNC_FILE, json.encode({ at = ts, userId = tostring(uid or "") }))
@@ -861,11 +895,33 @@ function M.push_snapshot(snapshot, cb)
             i_rows[#i_rows + 1] = { user_id = uid, item_id = raw_id:sub(1, 64), item_type = it, acquired_via = "store" }
           end
         end
-        local function push_inv()
-          if #i_rows == 0 then done_cb(); return end
-          authed_request("push_inventory", "POST", "/rest/v1/player_inventory?on_conflict=user_id,item_id", i_rows, {
+        local function push_bugs()
+          local b_rows = {}
+          local bugs = type(snapshot.bugReports) == "table" and snapshot.bugReports or {}
+          for i = 1, math.min(20, #bugs) do
+            local bg = bugs[i]
+            if type(bg) == "table" and type(bg.text) == "string" and #bg.text >= 4 then
+              local bid = tostring(bg.id or ("bug_" .. tostring(bg.at or i) .. "_" .. i)):gsub("%s", "_"):sub(1, 80)
+              b_rows[#b_rows + 1] = {
+                id = bid,
+                user_id = uid,
+                category = "general",
+                description = bg.text:gsub("[%c]", " "):sub(1, 1000),
+                diagnostics = { app_version = cfg.app_version or "1.0.1" },
+                status = "open",
+              }
+            end
+          end
+          if #b_rows == 0 then done_cb(); return end
+          authed_request("push_bugs", "POST", "/rest/v1/bug_reports?on_conflict=user_id,id", b_rows, {
             Prefer = "resolution=ignore-duplicates,return=minimal",
           }, function() done_cb() end)
+        end
+        local function push_inv()
+          if #i_rows == 0 then push_bugs(); return end
+          authed_request("push_inventory", "POST", "/rest/v1/player_inventory?on_conflict=user_id,item_id", i_rows, {
+            Prefer = "resolution=ignore-duplicates,return=minimal",
+          }, function() push_bugs() end)
         end
         if #p_rows > 0 then
           authed_request("push_purchases", "POST", "/rest/v1/purchases?on_conflict=user_id,id", p_rows, {

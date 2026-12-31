@@ -25,8 +25,38 @@ end
 
 function M.compute_army_power(list)
   local sum = 0
-  for i = 1, #(list or {}) do sum = sum + M.compute_unit_power(list[i]) end
+  for i = 1, #(list or {}) do
+    local u = list[i]
+    if u and u.alive ~= false then
+      sum = sum + M.compute_unit_power(u)
+    end
+  end
   return sum
+end
+
+-- Real-time wave opposition power matching exact enemy/boss stats & scale (no fake guess!)
+function M.compute_wave_power(wave_def, opts)
+  opts = opts or {}
+  local foe_mult = (wave_def and wave_def.scale or 1.0) * (1 + ((opts.overclockDebt or 0) + (opts.fateDebt or 0)) * (opts.debtScale or 1.0))
+  local total = 0
+  for _, sp in ipairs((wave_def and wave_def.spawns) or {}) do
+    local is_boss = sp.isBoss and true or false
+    local def = is_boss and (content.BOSSES[sp.id] or content.BOSSES.gatebreaker) or (content.ENEMIES[sp.id] or content.ENEMIES.swarmer)
+    local hp_pace = is_boss and 2.1 or 1.65
+    local hp_mult = is_boss and math.max(1.0, 0.55 + foe_mult * 0.45) or foe_mult
+    local atk_mult = is_boss and math.max(1.0, 0.62 + foe_mult * 0.38) or math.max(1.0, 0.55 + foe_mult * 0.52)
+    local tier_def = math.min(35, math.floor(math.max(0, foe_mult - 1) * 4))
+    total = total + M.compute_unit_power({
+      maxHp = math.floor(def.stats.maxHp * hp_mult * hp_pace),
+      attack = math.floor(def.stats.attack * atk_mult),
+      magicPower = math.floor((def.stats.magicPower or 0) * atk_mult),
+      attackSpeed = math.max(0.32, def.stats.attackSpeed * 0.80),
+      armor = def.stats.armor + tier_def,
+      resistance = def.stats.resistance + tier_def,
+      critChance = 0.05,
+    })
+  end
+  return total
 end
 
 local function has_item(list, id)
@@ -199,7 +229,7 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
     enemies[#enemies + 1] = {
       uid = "e_" .. tostring(e_uid), team = "enemy", enemyId = def.id,
       name = def.name, archetype = is_boss and "boss" or def.archetype,
-      isBoss = is_boss and true or false, mechanic = def.mechanic,
+      isBoss = is_boss and true or false, isNewVillain = def.isNew and true or false, mechanic = def.mechanic,
       x = sc, y = sr, homeX = sc, homeY = sr,
       maxHp = hp, hp = hp, shield = 0,
       attack = math.floor(def.stats.attack * atk_mult),
@@ -223,21 +253,26 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
     spawn_enemy("assassin", 1, 4.3, false, foe_mult * 0.95)
   end
 
-  -- Adaptive Opponent Power Scaling: prevents over-geared / full-squad runs from auto-winning!
+  -- Adaptive Opponent Power Scaling: boost classic enemies if grossly outmatched,
+  -- but PRESERVE the -59% reduced power of new villains & new boss!
   local ally_power = M.compute_army_power(allies)
   local enemy_power = M.compute_army_power(enemies)
+  local has_classic = false
+  for _, e in ipairs(enemies) do if not e.isNewVillain then has_classic = true; break end end
   local wave_num = math.max(1, tonumber(wave_def.wave) or 1)
   local target_ratio = 0.80 + math.min(0.45, (wave_num - 1) * 0.04)
-  if ally_power > 0 and enemy_power > 0 and enemy_power < ally_power * target_ratio then
+  if has_classic and ally_power > 0 and enemy_power > 0 and enemy_power < ally_power * target_ratio then
     local boost = math.min(2.6, (ally_power * target_ratio) / enemy_power)
     local atk_boost = boost ^ 0.72
     local def_add = math.min(24, math.floor((boost - 1) * 14 + 0.5))
     for _, e in ipairs(enemies) do
-      e.maxHp = math.floor(e.maxHp * boost + 0.5)
-      e.hp = e.maxHp
-      e.attack = math.floor(e.attack * atk_boost + 0.5)
-      e.armor = (e.armor or 0) + def_add
-      e.resistance = (e.resistance or 0) + def_add
+      if not e.isNewVillain then
+        e.maxHp = math.floor(e.maxHp * boost + 0.5)
+        e.hp = e.maxHp
+        e.attack = math.floor(e.attack * atk_boost + 0.5)
+        e.armor = (e.armor or 0) + def_add
+        e.resistance = (e.resistance or 0) + def_add
+      end
     end
     enemy_power = M.compute_army_power(enemies)
   end
@@ -846,6 +881,10 @@ function M.step_combat(sim, rng, dt)
   end
   separate_group(sim.allies, 0.52, 0.46, 0.05, 4.15)
   separate_group(sim.enemies, 0.58, 0.48, 0.45, 4.65)
+
+  -- Real-time live power recalculation every tick (living allies vs living enemies)
+  sim.allyPower = M.compute_army_power(sim.allies)
+  sim.enemyPower = M.compute_army_power(sim.enemies)
 
   if #living(sim.allies) == 0 then sim.done = true; sim.outcome = "loss"
   elseif #living(sim.enemies) == 0 then sim.done = true; sim.outcome = "win"

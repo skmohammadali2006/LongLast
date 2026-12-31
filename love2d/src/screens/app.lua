@@ -1402,7 +1402,7 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "codex" then
     local disc_u = ctx.meta.discoveredUnits or {}
     local disc_b = ctx.meta.discoveredBosses or {}
-    local b_list = { "gatebreaker", "reel_eater", "ash_colossus", "mirror_queen", "time_warden" }
+    local b_list = content.BOSS_ORDER or { "gatebreaker", "reel_eater", "ash_colossus", "mirror_queen", "time_warden", "cinder_colossus" }
     local total_items = #content.UNIT_ORDER + #b_list + 10
     local found_total = 0
     for _, uid in ipairs(content.UNIT_ORDER) do if has(disc_u, uid) then found_total = found_total + 1 end end
@@ -1488,7 +1488,10 @@ local function draw_modal(fx, fy, fw, fh)
         end
       end
     elseif ctx.codexTab == "enemies" then
-      local e_list = { "swarmer", "shieldbearer", "archer", "assassin", "healer", "summoner", "disruptor", "mimic" }
+      local classic_e = { "swarmer", "shieldbearer", "archer", "assassin", "healer", "summoner", "disruptor", "mimic" }
+      local new_e = { "goblin_raider", "bone_crossbow", "dusk_stalker", "plague_mender", "void_caller", "hex_acolyte", "chest_mimic", "magma_brute" }
+      local v_page = (ctx.villainPage == 2) and 2 or 1
+      local e_list = (v_page == 2) and new_e or classic_e
       local sel_id = (ctx.codexSel and content.ENEMIES[ctx.codexSel]) and ctx.codexSel or e_list[1]
       ctx.codexSel = sel_id
       for i, eid in ipairs(e_list) do
@@ -1496,8 +1499,13 @@ local function draw_modal(fx, fy, fw, fh)
         local col_i, row_i = (i - 1) % 4, math.floor((i - 1) / 4)
         local gx, gy = lp_x + 12 + col_i * 82, lp_y + 14 + row_i * 116
         local active = (eid == sel_id)
-        ui_w.rect_bevel(gx, gy, 76, 108, active and { 1.0, 0.94, 0.68, 1 } or { 0.14, 0.16, 0.24, 1 }, active and P.gold or P.crimson, P.plumDark, active and P.gold or P.plumDark)
-        draw_hd_or_px(eid, gx + 38, gy + 46, 56, 1, { 1, 1, 1 })
+        local bcol = active and P.gold or (en.isNew and P.sky or P.crimson)
+        ui_w.rect_bevel(gx, gy, 76, 108, active and { 1.0, 0.94, 0.68, 1 } or { 0.14, 0.16, 0.24, 1 }, bcol, P.plumDark, bcol)
+        draw_hd_or_px(eid, gx + 38, gy + 46, 56, 1, en.isNew and { 1, 1, 1 } or hd.get_enemy_tint(eid))
+        if en.isNew then
+          love.graphics.setColor(0.14, 0.56, 0.78, 0.92); love.graphics.rectangle("fill", gx + 42, gy + 3, 31, 11)
+          love.graphics.setColor(1, 1, 1); love.graphics.printf("NEW", gx + 42, gy + 2, 31, "center")
+        end
         love.graphics.setColor(active and P.ink or { 0.96, 0.92, 0.84, 1 })
         local short_e = en.name:match("([^ ]+)$") or en.name
         love.graphics.printf(short_e:sub(1, 10), gx + 2, gy + 84, 72, "center")
@@ -1505,10 +1513,10 @@ local function draw_modal(fx, fy, fw, fh)
         ui_w.hitbox(ctx.ui, "cxe_" .. eid, gx, gy, 76, 108, function() ctx.codexSel = pick; audio.play("click") end)
       end
       local se = content.ENEMIES[sel_id]
-      ui_w.rect_bevel(rp_x + 12, rp_y + 12, 68, 68, { 0.10, 0.10, 0.16, 1 }, P.crimson, P.plumDark, P.plumDark)
-      draw_hd_or_px(sel_id, rp_x + 46, rp_y + 46, 60, 1, { 1, 1, 1 })
+      ui_w.rect_bevel(rp_x + 12, rp_y + 12, 68, 68, { 0.10, 0.10, 0.16, 1 }, se.isNew and P.sky or P.crimson, P.plumDark, P.plumDark)
+      draw_hd_or_px(sel_id, rp_x + 46, rp_y + 46, 60, 1, se.isNew and { 1, 1, 1 } or hd.get_enemy_tint(sel_id))
       love.graphics.setColor(P.ink); love.graphics.printf(se.name, rp_x + 86, rp_y + 18, rp_w - 96, "left")
-      love.graphics.setColor(P.inkSoft); love.graphics.printf(string.upper(se.archetype or "enemy"), rp_x + 86, rp_y + 40, rp_w - 96, "left")
+      love.graphics.setColor(se.isNew and P.sky or P.inkSoft); love.graphics.printf(string.upper(se.archetype or "enemy") .. (se.isNew and " · NEW (-59%)" or " · CLASSIC"), rp_x + 86, rp_y + 40, rp_w - 96, "left")
       local est = se.stats
       love.graphics.setColor(P.crimson)
       love.graphics.print("HP " .. est.maxHp .. "  ·  ATK " .. est.attack, rp_x + 12, rp_y + 96)
@@ -1516,7 +1524,9 @@ local function draw_modal(fx, fy, fw, fh)
       love.graphics.print("ARM " .. est.armor .. "   RES " .. est.resistance .. "   RNG " .. string.format("%.1f", est.range), rp_x + 12, rp_y + 118)
       love.graphics.print("SPD " .. string.format("%.2f", est.attackSpeed) .. "   MOV " .. string.format("%.2f", est.moveSpeed), rp_x + 12, rp_y + 138)
       love.graphics.setColor(P.inkSoft)
-      love.graphics.printf("Spawns across Campaign waves, Endless mode & branching Arena maps.", rp_x + 12, rp_y + 168, rp_w - 24, "left")
+      love.graphics.printf(se.isNew and "New villain variant with 59% reduced power. Spawns alongside classic villains." or "Classic villain archetype spawning across Campaign, Endless & Arena maps.", rp_x + 12, rp_y + 168, rp_w - 24, "left")
+      ui_w.button(ctx.ui, "vp_1", mx + 24, my + mh - 44, 128, 28, "Classic (8)", { active = v_page == 1, style = "parch", onClick = function() ctx.villainPage = 1; ctx.codexSel = classic_e[1]; audio.play("click") end })
+      ui_w.button(ctx.ui, "vp_2", mx + 160, my + mh - 44, 128, 28, "New (8 · -59%)", { active = v_page == 2, style = "sky", onClick = function() ctx.villainPage = 2; ctx.codexSel = new_e[1]; audio.play("click") end })
     elseif ctx.codexTab == "bosses" then
       local sel_id = (ctx.codexSel and content.BOSSES[ctx.codexSel]) and ctx.codexSel or b_list[1]
       ctx.codexSel = sel_id
@@ -3156,11 +3166,42 @@ local function draw_modal(fx, fy, fw, fh)
     if ctx.legalTab == "report" then
       love.graphics.setColor(P.ink); love.graphics.print("Describe bug or feedback (tap box & type):", mx + 24, my + 82)
       ui_w.button(ctx.ui, "in_bug", mx + 24, my + 106, mw - 48, 36, (ctx.inputs.bugText ~= "" and ctx.inputs.bugText or "Tap to type...") .. (ctx.textFocus == "bugText" and "_" or ""), { active = ctx.textFocus == "bugText", style = "parch", onClick = function() set_text_focus("bugText") end })
-      ui_w.button(ctx.ui, "btn_bug", mx + 24, my + 156, 180, 32, "Save Report", { style = "gold", onClick = function()
-        local ok, res = accounts.save_bug_report(ctx.inputs.bugText)
-        if ok then ctx.inputs.bugText = ""; set_text_focus(nil); notify("Saved locally (#" .. res .. ")") else notify(res) end
+      ui_w.button(ctx.ui, "btn_bug", mx + 24, my + 156, 180, 32, ctx.bugSending and "Sending..." or "Send Report", { style = "gold", disabled = ctx.bugSending, onClick = function()
+        local txt = tostring(ctx.inputs.bugText or "")
+        local ok, res = accounts.save_bug_report(txt)
+        if not ok then notify(res); return end
+        set_text_focus(nil)
+        if supabase.is_signed_in() then
+          ctx.bugSending = true
+          ctx.bugStatus = "Sending report to server..."
+          local diag = {
+            version = sb_cfg and sb_cfg.app_version or "1.0.1",
+            screen = ctx.screen,
+            wave = ctx.state and ctx.state.wave or 0,
+            biome = (ctx.state and ctx.state.arenaMap and ctx.state.arenaMap.biomeId) or (ctx.state and ctx.state.preferredBiome) or "",
+          }
+          supabase.submit_bug_report(txt, diag, function(sr)
+            ctx.bugSending = false
+            if sr and sr.ok then
+              ctx.inputs.bugText = ""
+              ctx.bugStatus = "Report sent to server!"
+              notify("Report sent to server!")
+            else
+              ctx.bugStatus = "Saved locally. Server error: " .. tostring((sr and sr.error) or "offline")
+              notify(ctx.bugStatus)
+            end
+          end)
+        else
+          ctx.inputs.bugText = ""
+          ctx.bugStatus = "Saved locally (#" .. res .. "). Sign in to send to server."
+          notify(ctx.bugStatus)
+        end
       end })
       love.graphics.setColor(P.inkSoft); love.graphics.print("Saved local reports: " .. accounts.bug_report_count(), mx + 24, my + 206)
+      if ctx.bugStatus then
+        love.graphics.setColor(ctx.bugStatus:find("sent") and P.jade or P.crimson)
+        love.graphics.printf(ctx.bugStatus, mx + 24, my + 230, mw - 48, "left")
+      end
     else
       local lines = legal_data.TEXT[ctx.legalTab] or legal_data.TEXT.about
       love.graphics.setColor(P.ink)
@@ -3411,16 +3452,20 @@ function M.draw(mx, my, fx, fy, fw, fh)
   local wave_cap = (st.mode == "boss_rush") and "/5" or (st.endless and "+" or "/12")
   local acc_lv = (ctx.account and ctx.account.level) or 1
   local apwr, epwr = 0, 0
-  if ctx.screen == "combat" and ctx.combatSim and ctx.combatSim.allyPower then
-    apwr, epwr = ctx.combatSim.allyPower, ctx.combatSim.enemyPower
+  if ctx.screen == "combat" and ctx.combatSim then
+    apwr = combat_mod.compute_army_power(ctx.combatSim.allies)
+    epwr = combat_mod.compute_army_power(ctx.combatSim.enemies)
   else
     local effs = {}
     local active_p = get_active_units()
-    for i, u in ipairs(active_p) do effs[i] = units_mod.compute_effective_stats(u, st.relics) end
+    for i, u in ipairs(active_p) do effs[i] = units_mod.compute_effective_stats(u, st.relics, { gold = st.economy.gold }) end
     apwr = combat_mod.compute_army_power(effs)
-    local raw_e = math.floor(#(wdef.spawns or {}) * 185 * (wdef.scale or 1) + 0.5)
-    local tgt_e = math.floor(apwr * (0.80 + math.min(0.45, ((st.wave or 1) - 1) * 0.04)) + 0.5)
-    epwr = math.max(raw_e, tgt_e)
+    local debt_scale = has(st.relics, "debt_seal") and 0.55 or 1.0
+    epwr = combat_mod.compute_wave_power(wdef, {
+      overclockDebt = st.economy.overclockDebt or 0,
+      fateDebt = st.fateDebt or 0,
+      debtScale = debt_scale,
+    })
   end
   local hud_stats = "W" .. st.wave .. wave_cap .. "  Lv" .. acc_lv .. "  HP" .. st.lives .. "  " .. st.economy.gold .. "g  G" .. (st.economy.gems or 0) .. "  C" .. (st.economy.coins or 0) .. "  B" .. (st.economy.bandages or 0) .. "  R" .. st.economy.rerolls .. "  " .. #st.units .. "/" .. st.armyCap .. (st.fateDebt > 0 and ("  D" .. math.floor(st.fateDebt * 100) .. "%") or "")
   local pwr_txt = "  PWR " .. tostring(apwr) .. " vs " .. tostring(epwr)

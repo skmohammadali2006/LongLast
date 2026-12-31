@@ -213,8 +213,9 @@ M.EVOLUTIONS = {
   solar_reaver    = { id = "solar_reaver",    baseId = "sunblade",   name = "Solar Reaver",   branch = "Sunfire / Crit",    color = { 0.98, 0.48, 0.18 }, bonus = { attack = 28, attackSpeed = 0.26, critChance = 0.18 },   ability = { id = "solar_cleave", name = "Solar Cleave", energyCost = 90, desc = "Ignites & strikes up to 3 foes for 190% ATK." } },
 }
 
--- Brief §7.1 All 8 Enemy Archetypes!
+-- Brief §7.1 All 8 Classic Enemy Archetypes + 8 New Villains (New Villains have -59% power: x0.41!)
 M.ENEMIES = {
+  -- Classic 8 Villains (preserved verbatim)
   swarmer      = { id = "swarmer",      name = "Ash Crawler",    archetype = "swarmer",      color = { 0.82, 0.30, 0.26 }, stats = { maxHp = 90,  attack = 11, magicPower = 0,  attackSpeed = 1.25, armor = 4,  resistance = 4,  range = 1.15, moveSpeed = 1.65 } },
   shieldbearer = { id = "shieldbearer", name = "Obsidian Guard", archetype = "shieldbearer", color = { 0.50, 0.54, 0.68 }, stats = { maxHp = 235, attack = 16, magicPower = 0,  attackSpeed = 0.72, armor = 26, resistance = 14, range = 1.20, moveSpeed = 0.85 } },
   archer       = { id = "archer",       name = "Cinder Bolt",    archetype = "archer",       color = { 0.92, 0.56, 0.26 }, stats = { maxHp = 110, attack = 19, magicPower = 0,  attackSpeed = 0.95, armor = 5,  resistance = 6,  range = 3.80, moveSpeed = 1.10 } },
@@ -223,9 +224,23 @@ M.ENEMIES = {
   summoner     = { id = "summoner",     name = "Rift Caller",    archetype = "summoner",     color = { 0.34, 0.78, 0.94 }, stats = { maxHp = 135, attack = 10, magicPower = 18, attackSpeed = 0.78, armor = 6,  resistance = 18, range = 3.90, moveSpeed = 0.90 } },
   disruptor    = { id = "disruptor",    name = "Null Hexer",     archetype = "disruptor",    color = { 0.88, 0.32, 0.62 }, stats = { maxHp = 140, attack = 14, magicPower = 20, attackSpeed = 0.88, armor = 8,  resistance = 20, range = 3.70, moveSpeed = 1.00 } },
   mimic        = { id = "mimic",        name = "Shard Mimic",    archetype = "mimic",        color = { 0.82, 0.78, 0.36 }, stats = { maxHp = 170, attack = 18, magicPower = 12, attackSpeed = 1.05, armor = 14, resistance = 14, range = 2.10, moveSpeed = 1.25 } },
+  -- New 8 Villains (-59% power = x0.41 HP/ATK/MAG/ARM/RES, paired with unique HD sprites!)
+  goblin_raider = { id = "goblin_raider", name = "Cinder Imp",    archetype = "swarmer",      isNew = true, color = { 0.92, 0.38, 0.22 }, stats = { maxHp = 37, attack = 5,  magicPower = 0, attackSpeed = 1.25, armor = 2,  resistance = 2, range = 1.15, moveSpeed = 1.70 } },
+  bone_crossbow = { id = "bone_crossbow", name = "Bone Crossbow", archetype = "archer",       isNew = true, color = { 0.98, 0.56, 0.24 }, stats = { maxHp = 45, attack = 8,  magicPower = 0, attackSpeed = 0.95, armor = 2,  resistance = 2, range = 3.80, moveSpeed = 1.12 } },
+  dusk_stalker  = { id = "dusk_stalker",  name = "Dusk Stalker",  archetype = "assassin",     isNew = true, color = { 0.72, 0.38, 0.90 }, stats = { maxHp = 47, attack = 10, magicPower = 0, attackSpeed = 1.38, armor = 2,  resistance = 3, range = 1.20, moveSpeed = 1.90 } },
+  plague_mender = { id = "plague_mender", name = "Plague Mender", archetype = "healer",       isNew = true, color = { 0.42, 0.86, 0.52 }, stats = { maxHp = 51, attack = 3,  magicPower = 8, attackSpeed = 0.85, armor = 2,  resistance = 7, range = 3.60, moveSpeed = 1.00 } },
+  void_caller   = { id = "void_caller",   name = "Void Caller",   archetype = "summoner",     isNew = true, color = { 0.28, 0.82, 0.96 }, stats = { maxHp = 55, attack = 4,  magicPower = 7, attackSpeed = 0.78, armor = 2,  resistance = 7, range = 3.90, moveSpeed = 0.92 } },
+  hex_acolyte   = { id = "hex_acolyte",   name = "Hex Acolyte",   archetype = "disruptor",    isNew = true, color = { 0.92, 0.34, 0.64 }, stats = { maxHp = 57, attack = 6,  magicPower = 8, attackSpeed = 0.88, armor = 3,  resistance = 8, range = 3.70, moveSpeed = 1.00 } },
+  chest_mimic   = { id = "chest_mimic",   name = "Chest Mimic",   archetype = "mimic",        isNew = true, color = { 0.94, 0.76, 0.28 }, stats = { maxHp = 70, attack = 7,  magicPower = 5, attackSpeed = 1.05, armor = 6,  resistance = 6, range = 1.95, moveSpeed = 1.25 } },
+  magma_brute   = { id = "magma_brute",   name = "Magma Brute",   archetype = "shieldbearer", isNew = true, color = { 0.98, 0.44, 0.14 }, stats = { maxHp = 96, attack = 7,  magicPower = 0, attackSpeed = 0.74, armor = 11, resistance = 6, range = 1.30, moveSpeed = 0.88 } },
 }
 
--- Brief §7.2 All 5 Distinct Bosses (telegraphed abilities + Phase 2 transformations!)
+M.ENEMY_ORDER = {
+  "swarmer", "shieldbearer", "archer", "assassin", "healer", "summoner", "disruptor", "mimic",
+  "goblin_raider", "bone_crossbow", "dusk_stalker", "plague_mender", "void_caller", "hex_acolyte", "chest_mimic", "magma_brute",
+}
+
+-- Brief §7.2 All 5 Classic Bosses + New Cinder Colossus (-59% power!)
 M.BOSSES = {
   gatebreaker = {
     id = "gatebreaker", name = "THE GATEBREAKER", title = "Colossus of the Iron Wall",
@@ -262,6 +277,16 @@ M.BOSSES = {
     desc = "Slows allied attack speed & temporarily locks abilities.",
     mechanic = "time_slow",
   },
+  cinder_colossus = {
+    id = "cinder_colossus", name = "THE CINDER COLOSSUS", title = "Molten Magma Titan",
+    isNew = true,
+    color = { 0.98, 0.44, 0.14 },
+    stats = { maxHp = 426, attack = 14, magicPower = 10, attackSpeed = 0.80, armor = 8, resistance = 7, range = 1.8, moveSpeed = 0.88 },
+    desc = "New magma golem variant (-59% power). Scorches battlefield rows.",
+    mechanic = "burn_row",
+  },
 }
+
+M.BOSS_ORDER = { "gatebreaker", "reel_eater", "ash_colossus", "mirror_queen", "time_warden", "cinder_colossus" }
 
 return M

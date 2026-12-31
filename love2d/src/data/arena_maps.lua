@@ -7,7 +7,7 @@ M.MAPS = {
   ancient_forest = {
     id = "ancient_forest", name = "Sunlit Glade", short = "Glade", accent = { 0.29, 0.87, 0.50 },
     rule = "+10% Heal Potency", startWave = 1, baseScale = 1.15, bossId = "gatebreaker",
-    enemies = { "swarmer", "shieldbearer", "archer", "assassin", "healer" },
+    enemies = { "swarmer", "shieldbearer", "archer", "goblin_raider", "bone_crossbow", "healer" },
     nodes = {
       { id = "g1",  x = 50, y = 90, type = "battle",   name = "Oak Crossing",     next = { "g2" }, reward = "+40g" },
       { id = "g2",  x = 26, y = 80, type = "treasure", name = "Millbrook Cache",  next = { "g3" },       reward = "+55g · +1 Wild" },
@@ -24,7 +24,7 @@ M.MAPS = {
   void_realm = {
     id = "void_realm", name = "Deep Cavern", short = "Cavern", accent = { 0.22, 0.74, 0.97 },
     rule = "+10% MAG & Spirit", startWave = 4, baseScale = 1.60, bossId = "mirror_queen",
-    enemies = { "swarmer", "disruptor", "assassin", "shieldbearer", "summoner" },
+    enemies = { "swarmer", "disruptor", "assassin", "shieldbearer", "dusk_stalker", "hex_acolyte" },
     nodes = {
       { id = "c1",  x = 50, y = 90, type = "battle",   name = "Sunken Stairs",    next = { "c2" }, reward = "+50g" },
       { id = "c2",  x = 26, y = 80, type = "shrine",   name = "Echo Spring",      next = { "c3" },       reward = "Full Heal · +15 HP" },
@@ -41,7 +41,7 @@ M.MAPS = {
   volcanic_lands = {
     id = "volcanic_lands", name = "Redrock Canyon", short = "Canyon", accent = { 0.98, 0.57, 0.24 },
     rule = "Enhanced Burn DoT", startWave = 7, baseScale = 2.10, bossId = "ash_colossus",
-    enemies = { "shieldbearer", "archer", "healer", "mimic", "swarmer" },
+    enemies = { "shieldbearer", "archer", "healer", "mimic", "magma_brute", "plague_mender" },
     nodes = {
       { id = "r1",  x = 50, y = 90, type = "battle",   name = "Dust Trail",       next = { "r2" }, reward = "+60g" },
       { id = "r2",  x = 26, y = 80, type = "shop",     name = "Caravan Tent",     next = { "r3" },       reward = "Forge Shop" },
@@ -58,7 +58,7 @@ M.MAPS = {
   frozen_kingdom = {
     id = "frozen_kingdom", name = "Frostveil Citadel", short = "Frostveil", accent = { 0.49, 0.83, 0.99 },
     rule = "Enemy Chill -10% SPD", startWave = 10, baseScale = 2.65, bossId = "time_warden",
-    enemies = { "shieldbearer", "summoner", "disruptor", "assassin", "mimic" },
+    enemies = { "shieldbearer", "summoner", "disruptor", "assassin", "void_caller", "chest_mimic" },
     nodes = {
       { id = "f1",  x = 50, y = 90, type = "battle",   name = "Snowline Gate",    next = { "f2" }, reward = "+70g" },
       { id = "f2",  x = 26, y = 80, type = "shrine",   name = "Hearth Camp",      next = { "f3" },       reward = "Full Heal · +15 HP" },
@@ -75,7 +75,7 @@ M.MAPS = {
   sky_citadel = {
     id = "sky_citadel", name = "Sky Citadel", short = "Sky", accent = { 0.99, 0.88, 0.28 },
     rule = "+10% SPD & +12% Crit", startWave = 1, baseScale = 1.35, bossId = "gatebreaker",
-    enemies = { "archer", "shieldbearer", "swarmer", "healer", "disruptor" },
+    enemies = { "archer", "shieldbearer", "swarmer", "goblin_raider", "bone_crossbow", "plague_mender" },
     nodes = {
       { id = "s1", x = 50, y = 90, type = "battle", name = "Cloud Terrace", next = { "s2" }, reward = "+50g" },
       { id = "s2", x = 26, y = 80, type = "treasure", name = "Gilded Reliquary", next = { "s3" }, reward = "+60g · +1 Wild" },
@@ -92,7 +92,7 @@ M.MAPS = {
   sunken_sanctum = {
     id = "sunken_sanctum", name = "Sunken Sanctum", short = "Sunken", accent = { 0.18, 0.83, 0.75 },
     rule = "Tidal Mend & +15% MAG", startWave = 4, baseScale = 1.75, bossId = "mirror_queen",
-    enemies = { "disruptor", "healer", "shieldbearer", "assassin", "summoner" },
+    enemies = { "disruptor", "healer", "shieldbearer", "assassin", "plague_mender", "void_caller" },
     nodes = {
       { id = "u1", x = 50, y = 90, type = "battle", name = "Flooded Gate", next = { "u2" }, reward = "+55g" },
       { id = "u2", x = 26, y = 80, type = "shrine", name = "Coral Spring", next = { "u3" }, reward = "Full Heal · +15 HP" },
@@ -108,8 +108,8 @@ M.MAPS = {
   },
   obsidian_caldera = {
     id = "obsidian_caldera", name = "Obsidian Caldera", short = "Caldera", accent = { 0.98, 0.45, 0.09 },
-    rule = "Magma Forge +35% Burn", startWave = 7, baseScale = 2.35, bossId = "ash_colossus",
-    enemies = { "shieldbearer", "archer", "summoner", "mimic", "assassin" },
+    rule = "Magma Forge +35% Burn", startWave = 7, baseScale = 2.35, bossId = "cinder_colossus",
+    enemies = { "shieldbearer", "archer", "summoner", "mimic", "magma_brute", "goblin_raider" },
     nodes = {
       { id = "o1", x = 50, y = 90, type = "battle", name = "Basalt Span", next = { "o2" }, reward = "+65g" },
       { id = "o2", x = 26, y = 80, type = "shop", name = "Cinder Smith", next = { "o3" }, reward = "Forge Shop" },
@@ -120,13 +120,13 @@ M.MAPS = {
       { id = "o7", x = 76, y = 37, type = "elite", name = "Slag Rampart", next = { "o8" }, reward = "+80g · +1R · +1E" },
       { id = "o8", x = 32, y = 27, type = "treasure", name = "Pyre Hoard", next = { "o9" }, reward = "+70g · +1 Wild" },
       { id = "o9", x = 68, y = 19, type = "shrine", name = "Anvil Shrine", next = { "o10" }, reward = "Full Heal · +15 HP" },
-      { id = "o10", x = 50, y = 9, type = "boss", name = "Caldera Heart", next = {}, reward = "+125g · +25 Emb", bossId = "ash_colossus" },
+      { id = "o10", x = 50, y = 9, type = "boss", name = "Caldera Heart", next = {}, reward = "+125g · +25 Emb", bossId = "cinder_colossus" },
     },
   },
   starlight_nexus = {
     id = "starlight_nexus", name = "Starlight Nexus", short = "Starlight", accent = { 0.75, 0.52, 0.99 },
     rule = "+25% Energy & Astral Crits", startWave = 10, baseScale = 2.85, bossId = "reel_eater",
-    enemies = { "disruptor", "summoner", "assassin", "mimic", "healer" },
+    enemies = { "disruptor", "summoner", "assassin", "mimic", "dusk_stalker", "hex_acolyte", "chest_mimic", "void_caller" },
     nodes = {
       { id = "n1", x = 50, y = 90, type = "battle", name = "Star Slab", next = { "n2" }, reward = "+75g" },
       { id = "n2", x = 26, y = 80, type = "shrine", name = "Astral Lens", next = { "n3" }, reward = "Full Heal · +15 HP" },

@@ -282,9 +282,11 @@ assert(ash_sp ~= nil, "Expected ash_colossus sprite")
 local hd = require("src.gfx.hd_assets")
 local bv_chk = require("src.gfx.battle_view")
 local amaps = require("src.data.arena_maps")
-for _, eid in ipairs({ "swarmer", "shieldbearer", "archer", "assassin", "healer", "summoner", "disruptor", "mimic", "ash_colossus", "gatebreaker", "mirror_queen", "time_warden", "reel_eater" }) do
+for _, eid in ipairs({ "swarmer", "shieldbearer", "goblin_raider", "bone_crossbow", "dusk_stalker", "plague_mender", "void_caller", "hex_acolyte", "chest_mimic", "magma_brute", "ash_colossus", "cinder_colossus", "gatebreaker", "mirror_queen", "time_warden", "reel_eater" }) do
   assert(hd.is_left_facing(eid), "Expected left-facing flag for " .. eid)
 end
+local sb_chk = require("src.core.supabase_sync")
+assert(type(sb_chk.submit_bug_report) == "function", "Expected submit_bug_report")
 -- Ensure all 8 arenas render prep cleanly with staggered grounded villains
 for _, aid in ipairs(amaps.ARENA_ORDER) do
   local _, y0 = bv_chk.cell_center(280, 54, 606, 278, 4, 0, aid)

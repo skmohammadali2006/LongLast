@@ -4,7 +4,7 @@ local content = require("src.data.content")
 
 local M = {}
 
-local BOSS_ORDER = { "gatebreaker", "mirror_queen", "ash_colossus", "time_warden", "reel_eater" }
+local BOSS_ORDER = { "gatebreaker", "mirror_queen", "ash_colossus", "time_warden", "reel_eater", "cinder_colossus" }
 
 function M.get_wave_def(wave_num, mode, preferred_biome)
   if mode == "boss_rush" then
@@ -31,10 +31,10 @@ function M.get_wave_def(wave_num, mode, preferred_biome)
     end
     return base
   end
-  -- Endless Wave (W13+) — rotates through ALL 8 enemy archetypes & ALL 5 bosses!
+  -- Endless Wave (W13+) — rotates through ALL 16 villains (8 Classic + 8 New) & ALL 6 bosses!
   local extra = wave_num - #meta.WAVES
   local biomes = { "ancient_forest", "void_realm", "volcanic_lands", "frozen_kingdom", "sky_citadel", "sunken_sanctum", "obsidian_caldera", "starlight_nexus" }
-  local all_enemies = { "swarmer", "shieldbearer", "archer", "assassin", "healer", "summoner", "disruptor", "mimic" }
+  local all_enemies = content.ENEMY_ORDER
   local biome = preferred_biome or biomes[((extra - 1) % #biomes) + 1]
   local is_boss = (wave_num % 4 == 0)
   local spawns = {
