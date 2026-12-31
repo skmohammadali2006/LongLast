@@ -2942,39 +2942,51 @@ function M.draw(mx, my, fx, fy, fw, fh)
       ui_w.button(ctx.ui, "res_ag", VW / 2 - 120, 276, 240, 38, "PLAY AGAIN", { style = "gold", onClick = start_new_run })
       ui_w.button(ctx.ui, "res_mn", VW / 2 - 120, 328, 240, 34, "MAIN MENU", { style = "parch", onClick = function() ctx.screen = "menu" end })
     else
-      -- Top-left enlarged LIVE Account avatar button (hides tiny corner icon & is easy to see/tap!)
+      -- Unified top-bar geometry: Account, Ember pill & Settings share the EXACT same height & framing on PC & Android!
+      local hdr_y = fy + math.floor(fh * 0.009)
+      local hdr_h = math.max(math.floor(fh * 0.088), math.ceil(fw * 0.046))
+      local hdr_pad = math.max(5, math.floor(fw * 0.006))
+      local hdr_gap = math.max(6, math.floor(fh * 0.014))
+
+      -- Top-left LIVE Account button (exact square hdr_h x hdr_h)
       local acc = ctx.account or accounts.get_active()
       local fcols = {
         { 0.90, 0.72, 0.28 }, { 0.22, 0.80, 0.98 }, { 0.94, 0.32, 0.36 },
         { 0.30, 0.86, 0.50 }, { 0.74, 0.48, 0.98 }, { 0.82, 0.86, 0.92 },
       }
       local afc = fcols[acc.frameColor or 1] or th.accent
+      local acc_x = fx + hdr_pad
       love.graphics.setColor(0, 0, 0, 0.65)
-      love.graphics.rectangle("fill", fx + 4, fy + 4, 60, 58, 5, 5)
-      ui_w.rect_bevel(fx + 6, fy + 6, 56, 54, { 0.06, 0.09, 0.14, 0.98 }, afc, P.plumDark, afc)
+      love.graphics.rectangle("fill", acc_x - 2, hdr_y - 1, hdr_h + 4, hdr_h + 3, 6, 6)
+      ui_w.rect_bevel(acc_x, hdr_y, hdr_h, hdr_h, { 0.06, 0.09, 0.14, 0.98 }, afc, P.plumDark, afc)
       do
         local av_sp = hd.get_avatar(acc.avatar)
         if av_sp then
-          local af = 44 / math.max(av_sp.w, av_sp.h)
+          local af = (hdr_h - 10) / math.max(av_sp.w, av_sp.h)
           love.graphics.setColor(1, 1, 1)
-          love.graphics.draw(av_sp.img, av_sp.quad, fx + 34 - av_sp.w * af / 2, fy + 33 - av_sp.h * af / 2, 0, af, af)
+          love.graphics.draw(av_sp.img, av_sp.quad, acc_x + hdr_h / 2 - av_sp.w * af / 2, hdr_y + hdr_h / 2 - av_sp.h * af / 2, 0, af, af)
         end
       end
-      ui_w.hitbox(ctx.ui, "t_acc", fx + 4, fy + 4, 60, 58, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; pull_cloud_now(false); audio.play("click") end)
+      ui_w.hitbox(ctx.ui, "t_acc", acc_x, hdr_y, hdr_h, hdr_h, function() ctx.accTab = "hub"; ctx.modal = { type = "account" }; pull_cloud_now(false); audio.play("click") end)
 
-      -- Top-right sculpted LIVE Ember capsule pill (matches Settings height, zero overlap/ghosting!)
+      -- Top-right Settings button (exact square hdr_h x hdr_h matching Account!)
+      local set_x = fx + fw - hdr_pad - hdr_h
+      love.graphics.setColor(0, 0, 0, 0.65)
+      love.graphics.rectangle("fill", set_x - 2, hdr_y - 1, hdr_h + 4, hdr_h + 3, 6, 6)
+      ui_w.rect_bevel(set_x, hdr_y, hdr_h, hdr_h, { 0.06, 0.09, 0.14, 0.98 }, P.gold, P.plumDark, P.gold)
+      hd.draw_gear_icon(set_x + hdr_h / 2, hdr_y + hdr_h / 2, hdr_h * 0.30, { 1.0, 0.92, 0.68, 1 })
+      ui_w.hitbox(ctx.ui, "t_set", set_x, hdr_y, hdr_h, hdr_h, function() ctx.modal = { type = "settings" }; audio.play("click") end)
+
+      -- Top-right LIVE Ember capsule pill (exact same height hdr_h, cleanly aligned left of Settings!)
       do
         local live_emb = math.max(0, math.floor(tonumber(ctx.meta.embers) or 0))
         if ctx.account then ctx.account.embers = live_emb end
-        local ex = fx + fw * 0.814
-        local ey = fy + fh * 0.013
-        local ew = fw * 0.140
-        local eh = fh * 0.072
-        hd.draw_ember_pill(ex, ey, ew, eh, live_emb, ctx.bv.time)
-        ui_w.hitbox(ctx.ui, "t_emb", ex, ey, ew, eh, function() ctx.modal = { type = "ember_details" }; audio.play("click") end)
+        local ew = math.max(hdr_h * 3.0, math.ceil(fw * 0.142))
+        local ex = set_x - hdr_gap - ew
+        hd.draw_ember_pill(ex, hdr_y, ew, hdr_h, live_emb, ctx.bv.time)
+        ui_w.hitbox(ctx.ui, "t_emb", ex, hdr_y, ew, hdr_h, function() ctx.modal = { type = "ember_details" }; audio.play("click") end)
       end
-      -- Clean transparent hitboxes aligned directly to the spotless homepage artwork's Settings & PLAY > controls
-      ui_w.hitbox(ctx.ui, "t_set", fx + fw * 0.956, fy + fh * 0.012, fw * 0.038, fh * 0.074, function() ctx.modal = { type = "settings" }; audio.play("click") end)
+      -- Clean transparent hitbox aligned directly to the spotless homepage artwork's PLAY > control
       ui_w.hitbox(ctx.ui, "btn_play", fx + fw * 0.786, fy + fh * 0.882, fw * 0.200, fh * 0.090, function() audio.set_track("prep"); audio.stop_music(); ctx.modal = { type = "run_select" }; audio.play("click") end)
     end
     draw_modal(fx, fy, fw, fh)
