@@ -664,3 +664,47 @@ h1, h2, h3 {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Live notice and version labels, populated from the public Habar control record. */
+.site-notice {
+  width: min(1180px, calc(100% - 48px));
+  margin: 14px auto 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--sky-mid);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.site-notice--warning,
+.site-notice--maintenance {
+  border-left-color: var(--play-mid);
+}
+.site-notice__content {
+  display: grid;
+  gap: 4px;
+}
+.site-notice strong {
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.site-notice p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.systems-grid h3 small {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font: 0.7rem var(--mono);
+  font-weight: 500;
+}
+@media (max-width: 680px) {
+  .site-notice {
+    width: calc(100% - 32px);
+    margin-top: 10px;
+    padding: 12px 13px;
+  }
+}
