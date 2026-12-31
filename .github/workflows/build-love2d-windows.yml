@@ -34,7 +34,7 @@ jobs:
           python-version: "3.11"
 
       - name: Generate LongLast.ico (multi-size) & window_icon.png
-        shell: pwsh
+        shell: bash
         run: |
           python -m pip install --quiet pillow
           python - <<'PY'
@@ -121,14 +121,14 @@ jobs:
           Get-Item "lua-https-install\https.dll" | Format-List Name, Length
 
       - name: Package game.love (with all assets & window_icon.png)
-        shell: pwsh
+        shell: bash
         run: |
-          $stage = "love-stage"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "love2d/conf.lua" "$stage/"
-          Copy-Item "love2d/main.lua" "$stage/"
-          Copy-Item "love2d/src" "$stage/src" -Recurse
-          Copy-Item "love2d/assets" "$stage/assets" -Recurse
+          stage="love-stage"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          cp love2d/conf.lua love2d/main.lua "$stage/"
+          cp -r love2d/src "$stage/src"
+          cp -r love2d/assets "$stage/assets"
           # Use forward-slash zip entries via Python so LÖVE/PhysFS resolves every path cleanly
           python - <<'PY'
           import os, zipfile
