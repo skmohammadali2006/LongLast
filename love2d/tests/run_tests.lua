@@ -14,6 +14,8 @@ local run_mgr = require("src.core.run_manager")
 local content = require("src.data.content")
 local meta_data = require("src.data.meta")
 local json = require("src.core.json")
+local game_balance = require("src.core.game_balance")
+local arena_maps = require("src.data.arena_maps")
 
 local passed = 0
 local function test(name, fn)
@@ -181,6 +183,58 @@ test("Full headless run lifecycle: new_run -> spin -> combat -> finish -> reward
   while not sim.done do combat_mod.step_combat(sim, r, combat_mod.DT) end
   local fin = run_mgr.finish_combat(st, meta, sim)
   assert(fin.status == "reward" or fin.status == "retry" or fin.status == "defeat")
+end)
+
+
+test("Remote game balance safely updates units, bosses, combat formulas and arena maps", function()
+  local originalUnit = content.UNITS.vanguard.stats.attack
+  local originalBoss = content.BOSSES.gatebreaker.stats.maxHp
+  local originalArenaScale = arena_maps.MAPS.ancient_forest.baseScale
+  local originalNodeName = arena_maps.MAPS.ancient_forest.nodes[1].name
+  local nodes = {}
+  for _, node in ipairs(arena_maps.MAPS.ancient_forest.nodes) do
+    nodes[node.id] = {
+      x = node.x, y = node.y, type = node.type, name = node.name,
+      next = node.next, reward = node.reward, boss_id = node.bossId or "",
+    }
+  end
+  nodes.g1.name = "Balance Test Crossing"
+  local config = {
+    enabled = true,
+    global = { player_damage = 1.10, wave_difficulty = 1.05, gold_rewards = 1.20 },
+    combat = { armor_effectiveness = 1.15, critical_damage = 1.10, healing = 0.90 },
+    units = { vanguard = { attack = 1.20 } },
+    bosses = { gatebreaker = { hp = 1.10 } },
+    arenas = {
+      ancient_forest = {
+        name = "Balance Test Glade", short = "Test", rule = "Test rule",
+        start_wave = 2, enemy_scale = 1.10, gold_reward = 1.15,
+        boss_id = "gatebreaker", enemies = { "swarmer", "archer" }, nodes = nodes,
+      },
+    },
+  }
+  assert(game_balance.apply(config, 42))
+  assert(content.UNITS.vanguard.stats.attack == math.floor(originalUnit * 1.20 + 0.5))
+  assert(content.BOSSES.gatebreaker.stats.maxHp == math.floor(originalBoss * 1.10 + 0.5))
+  assert(arena_maps.MAPS.ancient_forest.name == "Balance Test Glade")
+  assert(arena_maps.MAPS.ancient_forest.startWave == 2)
+  assert(math.abs(arena_maps.MAPS.ancient_forest.baseScale - originalArenaScale * 1.10) < 0.001)
+  assert(arena_maps.MAPS.ancient_forest.nodes[1].name == "Balance Test Crossing")
+  assert(game_balance.get_status().version == 42)
+  local combat = game_balance.get_combat_modifiers()
+  assert(combat.armor_effectiveness == 1.15 and combat.critical_damage == 1.10 and combat.healing == 0.90)
+  local campaign_wave = game_balance.scale_wave({ biome = "ancient_forest", scale = 2, goldReward = 100 })
+  assert(math.abs(campaign_wave.scale - 2 * 1.05 * 1.10) < 0.001)
+  assert(campaign_wave.goldReward == 138)
+  local map_wave = game_balance.scale_wave({ isMapNode = true, biome = "ancient_forest", scale = 2, goldReward = 100 })
+  assert(math.abs(map_wave.scale - 2 * 1.05) < 0.001)
+  assert(map_wave.goldReward == 138)
+  game_balance.apply({ enabled = false }, 43)
+  assert(content.UNITS.vanguard.stats.attack == originalUnit)
+  assert(content.BOSSES.gatebreaker.stats.maxHp == originalBoss)
+  assert(arena_maps.MAPS.ancient_forest.baseScale == originalArenaScale)
+  assert(arena_maps.MAPS.ancient_forest.nodes[1].name == originalNodeName)
+  assert(game_balance.get_combat_modifiers().healing == 1)
 end)
 
 print("\nALL " .. passed .. " LUA TESTS PASSED.")
