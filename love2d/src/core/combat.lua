@@ -34,10 +34,12 @@ function M.compute_army_power(list)
   return sum
 end
 
--- Real-time wave opposition power matching exact enemy/boss stats & scale (no fake guess!)
+-- Real-time wave opposition power matching exact enemy/boss stats, scale & compounding level curve!
 function M.compute_wave_power(wave_def, opts)
   opts = opts or {}
-  local foe_mult = (wave_def and wave_def.scale or 1.0) * (1 + ((opts.overclockDebt or 0) + (opts.fateDebt or 0)) * (opts.debtScale or 1.0))
+  local w_num = math.max(1, tonumber(wave_def and wave_def.wave) or 1)
+  local level_comp = 1.05 ^ math.max(0, w_num - 1)
+  local foe_mult = (wave_def and wave_def.scale or 1.0) * level_comp * (1 + ((opts.overclockDebt or 0) + (opts.fateDebt or 0)) * (opts.debtScale or 1.0))
   local total = 0
   for _, sp in ipairs((wave_def and wave_def.spawns) or {}) do
     local is_boss = sp.isBoss and true or false
@@ -101,7 +103,9 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
   local biome = content.BIOMES[biome_id] or content.BIOMES.ancient_forest
   local destiny = opts.destinyMod
   local debt_scale = has_item(relics, "debt_seal") and 0.55 or 1.0
-  local foe_mult = (wave_def.scale or 1.0) * (1 + ((opts.overclockDebt or 0) + (opts.fateDebt or 0)) * debt_scale)
+  local wave_num_c = math.max(1, tonumber(wave_def.wave) or 1)
+  local level_comp = 1.05 ^ math.max(0, wave_num_c - 1)
+  local foe_mult = (wave_def.scale or 1.0) * level_comp * (1 + ((opts.overclockDebt or 0) + (opts.fateDebt or 0)) * debt_scale)
   local bond_map, active_bonds = build_bond_map(units)
 
   local allies = {}

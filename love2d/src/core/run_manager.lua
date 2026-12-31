@@ -112,19 +112,22 @@ function M.new_run(opts, meta_state)
 end
 
 function M.current_wave_def(state)
+  local locked_biome = (state.preferredBiome and state.preferredBiome ~= "") and state.preferredBiome
+    or (state.arenaMap and state.arenaMap.biomeId)
+    or "ancient_forest"
+  -- Keep preferredBiome locked so arenas never silently switch mid-run!
+  if not state.preferredBiome or state.preferredBiome == "" then
+    state.preferredBiome = locked_biome
+  end
   local wave
   if state.activeMapWave then
     wave = state.activeMapWave
   elseif state.activeRivalWave then
-    if state.preferredBiome and state.preferredBiome ~= "" then
-      wave = {}
-      for k, v in pairs(state.activeRivalWave) do wave[k] = v end
-      wave.biome = state.preferredBiome
-    else
-      wave = state.activeRivalWave
-    end
+    wave = {}
+    for k, v in pairs(state.activeRivalWave) do wave[k] = v end
+    wave.biome = locked_biome
   else
-    wave = director.get_wave_def(state.wave, state.mode, state.preferredBiome)
+    wave = director.get_wave_def(state.wave, state.mode, locked_biome)
   end
   -- Work on a copy so the active save's wave is never permanently scaled.
   return game_balance.scale_wave(wave)

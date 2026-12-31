@@ -255,7 +255,14 @@ function M.build_wave(biome_id, node_id)
   end
   local is_early = (fight_idx >= 1 and fight_idx <= 3 and n.type ~= "boss")
   local base_scale = m.baseScale * (n.type == "boss" and 1.35 or n.type == "elite" and 1.18 or (1.0 + row_idx * 0.06))
-  local final_scale = is_early and tonumber(string.format("%.3f", base_scale * 0.70)) or base_scale
+  -- 1st 3 combat levels: -30% then -20% more (0.70 * 0.80 = 0.56), compounding +12%/level!
+  -- Level 4+: compounds +14%/level across all remaining fights & boss!
+  local final_scale
+  if is_early then
+    final_scale = tonumber(string.format("%.3f", base_scale * 0.56 * (1.12 ^ (fight_idx - 1))))
+  else
+    final_scale = tonumber(string.format("%.3f", base_scale * (1.14 ^ math.max(0, fight_idx - 3))))
+  end
   return {
     isMapNode = true,
     wave = wave_num,

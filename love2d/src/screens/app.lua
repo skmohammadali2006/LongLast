@@ -413,7 +413,14 @@ apply_cloud_snapshot = function(snap)
         cand = snap.saveSlots["slot" .. slot_num]
       end
       if type(cand) == "table" and cand.run and (tonumber(cand.savedAt) or 0) > (ctx.stateSavedAt or 0) then
+        local keep_biome = (ctx.state and ctx.state.preferredBiome and ctx.state.preferredBiome ~= "") and ctx.state.preferredBiome or nil
         ctx.state = cand.run
+        if not ctx.state.preferredBiome or ctx.state.preferredBiome == "" then
+          ctx.state.preferredBiome = (ctx.state.arenaMap and ctx.state.arenaMap.biomeId) or keep_biome or "ancient_forest"
+        end
+        if ctx.state.arenaMap and ctx.state.arenaMap.biomeId then
+          ctx.state.preferredBiome = ctx.state.arenaMap.biomeId
+        end
         ctx.stateSavedAt = tonumber(cand.savedAt) or os.time()
         units_mod.sync_uid_counter(ctx.state.units)
         if ctx.state.units and ctx.state.units[1] then
@@ -2978,12 +2985,15 @@ local function draw_modal(fx, fy, fw, fh)
       if can_jump and not act then
         ui_w.hitbox(ctx.ui, "wmr_" .. bid, rx, my + 30, 70, 18, function()
           local saved_done = prog.completedArenas
+          ctx.state.arenaProgressByBiome = ctx.state.arenaProgressByBiome or {}
+          ctx.state.arenaProgressByBiome[prog.biomeId] = prog
+          local next_prog = ctx.state.arenaProgressByBiome[bid] or arena_maps.create_progress(bid)
+          next_prog.completedArenas = saved_done
           ctx.state.preferredBiome = bid
-          ctx.state.arenaMap = arena_maps.create_progress(bid)
-          ctx.state.arenaMap.completedArenas = saved_done
+          ctx.state.arenaMap = next_prog
           ctx.state.activeMapNodeId = nil
           ctx.state.activeMapWave = nil
-          ctx.selMapNodeId = ctx.state.arenaMap.available[1]
+          ctx.selMapNodeId = next_prog.available[1] or next_prog.currentNodeId
           save.save_run(ctx.state.saveSlot, ctx.state)
           audio.play("click")
           notify("Entered " .. (rm and rm.name or bid) .. "!")
@@ -3480,6 +3490,9 @@ function M.draw(mx, my, fx, fy, fw, fh)
   ui_w.button(ctx.ui, "hud_sto", fx + fw - 270, 10, 56, 22, "Store", { style = "crimson", onClick = function() ctx.modal = { type = "store" }; pull_cloud_now(false); audio.play("click") end })
   ui_w.button(ctx.ui, "hud_map", fx + fw - 208, 10, 48, 22, "Map", { style = "sky", onClick = function()
     if not st.arenaMap then st.arenaMap = arena_maps.create_progress(st.preferredBiome or "ancient_forest") end
+    if st.arenaMap.biomeId and st.preferredBiome ~= st.arenaMap.biomeId then
+      st.preferredBiome = st.arenaMap.biomeId
+    end
     ctx.selMapNodeId = st.arenaMap.available[1] or st.arenaMap.currentNodeId
     ctx.modal = { type = "world_map" }; audio.play("click")
   end })
