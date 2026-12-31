@@ -29,17 +29,16 @@
 
   // Original LongLast character roster from the former game landing page.
   const characters = [
-    { name:"Vanguard", role:"Frontline", img:"/assets/vanguard.jpg", desc:"Balanced sword duelist built to hold the centre row and scale with forged blades." },
-    { name:"Ironclad", role:"Tank", img:"/assets/ironclad.jpg", desc:"Heavy shield guardian who absorbs frontline pressure while ranged allies fire." },
-    { name:"Skirmisher", role:"Ranger", img:"/assets/skirmisher.jpg", desc:"Fast bow fighter specialising in steady backline damage and critical hits." },
-    { name:"Arcanist", role:"Fire Mage", img:"/assets/arcanist.jpg", desc:"Casts sweeping fire blasts across clustered waves and elite ambushes." },
-    { name:"Sunweaver", role:"Healer", img:"/assets/sunweaver.jpg", desc:"Keeps frontline fighters standing longer with radiant healing and wards." },
-    { name:"Sky Knight", role:"Elite", img:"/assets/knight.jpg", desc:"High-impact champion that hits hard through late-run armour." },
-    { name:"Alchemist", role:"Support", img:"/assets/alchemist.jpg", desc:"Blends volatile flasks for burn damage, debuffs and utility across lanes." },
-    { name:"Sentinel", role:"Warden", img:"/assets/sentinel.jpg", desc:"Armoured disruptor trained to counter casters and anchor boss waves." },
-    { name:"Bombardier", role:"Siege", img:"/assets/bombardier.jpg", desc:"Explosive specialist that clears stacked swarms with splash strikes." },
-    { name:"Alpha Warg", role:"Pack", img:"/assets/warg.jpg", desc:"Fast melee hunter that punishes exposed ranged enemies and sustains through lifesteal." },
-    { name:"Iron Warchief", role:"Mercenary", img:"/assets/orc.jpg", desc:"Heavy axe brute built for brawling frontline clashes and critical hits." }
+    { name:"Vanguard", role:"Frontline", img:"/assets/vanguard.jpg", desc:"Balanced melee fighter who holds the front row and scales with forged equipment." },
+    { name:"Ironclad", role:"Tank", img:"/assets/ironclad.jpg", desc:"Shield bearer with high health and armour, built to absorb incoming damage." },
+    { name:"Skirmisher", role:"Ranged", img:"/assets/skirmisher.jpg", desc:"Fast archer who deals steady damage from the back row." },
+    { name:"Arcanist", role:"Mage", img:"/assets/arcanist.jpg", desc:"Spellcaster who damages several enemies with area magic." },
+    { name:"Warg Rider", role:"Beast", img:"/assets/warg.jpg", desc:"Fast melee unit that closes distance and restores health when it strikes." },
+    { name:"Ember Wisp", role:"Support", img:"/assets/sunweaver.jpg", desc:"Support spirit that heals the weakest ally and adds a protective shield." },
+    { name:"Runeguard", role:"Guardian", img:"/assets/sentinel.jpg", desc:"Armoured defender who disrupts nearby enemies with a rune strike." },
+    { name:"Plaguewright", role:"Alchemist", img:"/assets/alchemist.jpg", desc:"Uses poison effects to weaken groups of enemies over time." },
+    { name:"Storm Knight", role:"Warrior", img:"/assets/knight.jpg", desc:"Heavy fighter with a powerful charge and high critical damage." },
+    { name:"Bombardier", role:"Siege", img:"/assets/bombardier.jpg", desc:"Ranged attacker who damages several enemies with explosive shells." }
   ];
 
   // The original roster art uses a magenta key background. Reuse the game's
