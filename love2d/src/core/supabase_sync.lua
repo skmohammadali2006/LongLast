@@ -420,6 +420,21 @@ local function enqueue_request(kind, method, path, body_tbl, use_auth, extra_hea
   return true
 end
 
+-- Read-only public configuration endpoint. Uses the same isolated TLS request worker,
+-- but never attaches a player session token to the request.
+function M.get_public_game_config(cb)
+  return enqueue_request(
+    "public_game_config",
+    "GET",
+    "/functions/v1/habar-public-config",
+    nil,
+    false,
+    { Accept = "application/json" },
+    cb,
+    false
+  )
+end
+
 function M.refresh_session(cb)
   if not session or not session.refresh_token or session.refresh_token == "" then
     if cb then cb({ ok = false, error = "No refresh token." }) end
