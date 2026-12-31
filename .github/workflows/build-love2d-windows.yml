@@ -64,20 +64,17 @@ jobs:
           if (-not $vsPath) { throw "Visual Studio C++ tools not found" }
           $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
 
-          # Clone love2d/lua-https & standard Lua 5.1 headers
+          # Clone love2d/lua-https & download official Lua 5.1.5 headers
           git clone --depth 1 https://github.com/love2d/lua-https.git lua-https-src
-          git clone --depth 1 --branch v5.1.5 https://github.com/lua/lua.git lua51-src
+          if ($LASTEXITCODE -ne 0) { throw "Failed to clone lua-https" }
+          Invoke-WebRequest -Uri "https://www.lua.org/ftp/lua-5.1.5.tar.gz" -OutFile "lua-5.1.5.tar.gz"
+          tar -xzf "lua-5.1.5.tar.gz"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract lua-5.1.5.tar.gz" }
 
           New-Item -ItemType Directory -Force -Path "lua51-dev\include" | Out-Null
           New-Item -ItemType Directory -Force -Path "lua51-dev\lib" | Out-Null
           foreach ($h in @("lua.h","luaconf.h","lualib.h","lauxlib.h")) {
-            if (Test-Path "lua51-src\src\$h") {
-              Copy-Item "lua51-src\src\$h" "lua51-dev\include\$h" -Force
-            } elseif (Test-Path "lua51-src\$h") {
-              Copy-Item "lua51-src\$h" "lua51-dev\include\$h" -Force
-            } else {
-              throw "Header $h not found in lua51-src"
-            }
+            Copy-Item "lua-5.1.5\src\$h" "lua51-dev\include\$h" -Force
           }
 
           @'
