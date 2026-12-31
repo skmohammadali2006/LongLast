@@ -209,14 +209,15 @@ jobs:
           if (-not (Test-Path "dist\LongLast\https.dll")) { throw "https.dll missing" }
 
           # Verify game.love contains critical PC entry points & assets
-          python - <<'PY'
+          @'
           import zipfile
           with zipfile.ZipFile("game.love") as zf:
               names = set(zf.namelist())
               for req in ("conf.lua", "main.lua", "assets/window_icon.png", "src/core/https_loader.lua", "src/screens/app.lua"):
                   assert req in names, f"Missing {req} in game.love"
           print(f"game.love verified ({len(names)} entries)")
-          PY
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw "game.love verification failed!" }
 
           # Real Windows LÖVE 11.5 LuaJIT runtime verification:
           #   1) https.dll loads from an unrelated CWD & completes live TLS request
