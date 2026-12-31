@@ -1,0 +1,14 @@
+# Deploy this config as a separate Netlify site. Keep the root netlify.toml unchanged.
+[build]
+  command = ""
+  publish = "admin"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fwrjbabtgdatlfgxewby.supabase.co; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Cache-Control = "no-store"
