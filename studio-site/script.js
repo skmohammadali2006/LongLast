@@ -248,4 +248,86 @@
   }
   $("bossPrev")?.addEventListener("click", () => scrollGallery(bossTrack, -1, 460));
   $("bossNext")?.addEventListener("click", () => scrollGallery(bossTrack, 1, 460));
+
+  async function loadLiveSiteConfig() {
+    try {
+      const response = await fetch(
+        "https://fwrjbabtgdatlfgxewby.supabase.co/functions/v1/habar-public-config",
+        { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" }
+      );
+      if (!response.ok) return;
+      const payload = await response.json();
+      const config = payload && payload.config;
+      if (!config) return;
+
+      const androidUrl = safeDownloadUrl(config.android_download_url);
+      const windowsUrl = safeDownloadUrl(config.windows_download_url);
+
+      if (androidUrl) {
+        document.querySelectorAll('a[href*="build-love2d-android.yml"]').forEach((link) => {
+          link.href = androidUrl;
+        });
+      }
+      if (windowsUrl) {
+        document.querySelectorAll('a[href*="build-love2d-windows.yml"]').forEach((link) => {
+          link.href = windowsUrl;
+        });
+      }
+
+      if (config.android_version) {
+        document.querySelectorAll('[data-build-version="android"]').forEach((node) => {
+          node.textContent = "v" + config.android_version;
+        });
+      }
+      if (config.windows_version) {
+        document.querySelectorAll('[data-build-version="windows"]').forEach((node) => {
+          node.textContent = "v" + config.windows_version;
+        });
+      }
+
+      const title = String(config.website_notice_title || "").trim();
+      const message = String(config.website_notice_message || "").trim();
+      if (config.website_notice_active === true && (title || message)) {
+        const header = document.querySelector(".site-header");
+        if (header) {
+          const notice = document.createElement("aside");
+          const level = ["info", "warning", "maintenance"].includes(config.website_notice_level)
+            ? config.website_notice_level
+            : "info";
+          notice.className = "site-notice site-notice--" + level;
+          notice.setAttribute("role", level === "info" ? "status" : "alert");
+          const content = document.createElement("div");
+          content.className = "site-notice__content";
+          if (title) {
+            const heading = document.createElement("strong");
+            heading.textContent = title;
+            content.appendChild(heading);
+          }
+          if (message) {
+            const description = document.createElement("p");
+            description.textContent = message;
+            content.appendChild(description);
+          }
+          notice.appendChild(content);
+          header.insertAdjacentElement("afterend", notice);
+        }
+      }
+    } catch {
+      // Static release links and website content remain available if config fetch fails.
+    }
+  }
+
+  function safeDownloadUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    try {
+      const url = new URL(value.trim());
+      if (url.protocol !== "https:" || url.username || url.password) return "";
+      return url.toString();
+    } catch {
+      return "";
+    }
+  }
+
+  void loadLiveSiteConfig();
+
 })();
