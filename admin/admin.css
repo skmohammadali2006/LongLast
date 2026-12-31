@@ -464,7 +464,10 @@ a { color: inherit; }
 }
 .quick button::after { content: "›"; color: var(--accent); font-size: 20px; line-height: 1; }
 .quick button:hover { border-color: #c8a58e; background: #fcfaf8; }
+.quick-copy { display: block; flex: 1; min-width: 0; }
 .quick strong { display: block; font-size: 13px; font-weight: 650; }
+.muted { color: var(--muted); }
+.auth-utility .dot { background: var(--accent); }
 .quick small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
 .activity { display: grid; }
 .activity-row { display: flex; gap: 11px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -479,8 +482,9 @@ a { color: inherit; }
   border-radius: 5px;
   background: var(--surface-soft);
   color: var(--muted-strong);
-  font-size: 13px;
+  font-size: 0;
 }
+.activity-icon::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .activity-row strong { display: block; color: var(--text); font-size: 12px; font-weight: 650; }
 .activity-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 13px; }
