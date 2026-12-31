@@ -1,25 +1,71 @@
 # LongLast
 
-> **Forge an army. Manipulate fate. Survive the impossible.**
+**Developed by Habar Studio** · Current release: **v1.0.1** (Android `versionCode 2` · Windows x64)
 
-Complete, clean-room, single-player roguelite 3×3 slot-based tactical auto-battler with handcrafted pixel-art sprites, warm plum-charcoal & cream-parchment framing, 4 illustrated biomes, 2 multi-phase bosses, 4 game modes, pixel-art Forge Shop, open two-page Spellbook Collection, and persistent Meta-Progression.
+Tactical roguelite 3×3 slot auto-battler built with **LÖVE2D 11.5** (`love2d/`), sharing the exact same gameplay, artwork, audio, saves, and cloud sync across **Android** and **Windows PC**.
 
-## Visual Screens
-- **Sunlit Glade (W1–W3)**, **Deep Cavern (W4–W6)**, **Redrock Canyon (W7–W9)**, **Frostveil Ridge (W10–W12)**
-- **Hanging 3×3 Slot Cabinet** with forged gear-crown emblem, cream vertical reel strips, steel/ruby lever, 3 integrated `▼` Nudge arrows, Lock clamps, **2×2 Rotate (`Rot`)**, Boost (`OC`), Wild Conversion, Fortune Charge, Fate Debt, and Destiny Engine
-- **Pixel-Art Forge Shop** with original **Forgekeeper** NPC, shelves, lantern, Essence rerolls, and deferrable **Advanced Unit Contracts** (`Later`)
-- **Open Two-Page Collection Spellbook** (`Units`, `Bosses`, `Cores`, `Trophies`)
-- **Last Battle Report (`Stats`)** with per-unit Damage & Healing bars
-- **Keyboard Shortcuts:** `Space` Spin · `Enter` Fight · `1/2/3` Col Reroll · `P` Pause · `C` Codex · `S` Shop · `Esc` Close/Cancel
+## Downloads (Separate Artifacts)
 
-## Modes & Content
-- **4 Modes:** Campaign (12 waves + Endless `W13+`), Boss Rush (4 bosses), Daily Challenge (`YYYY-MM-DD` seed + rotating rule), Build Lab (Sandbox)
-- **6 Base Units × 2 Branches = 12 Evolutions**, Standard (1 Imprint slot) & ~15% **Advanced** (2 Imprint slots), 8 tiered **Imprints**
-- **6 Unit Bonds**, **3 Commanders**, **6 Cores**, **6 Relics**, **7 Equipment Items**, **8 Achievements**, **6 Persistent Meta Upgrades**
+Android and Windows PC are built as **separate** GitHub Actions artifacts — downloading the Windows `.zip` gives you the **Windows PC version only** (not the Android APK).
 
-## Tests & Balance
+| Platform | Workflow | Artifact Name | File Inside |
+|---|---|---|---|
+| **Windows PC (x64)** | `Build LÖVE2D Windows PC (.exe)` | `longlast-windows-x64` | `LongLast-1.0.1-Windows-x64.zip` (`LongLast.exe` + `https.dll` + LÖVE 11.5 DLLs + `README.txt`) |
+| **Android** | `Build LÖVE2D Android APK` | `longlast-love2d-android-apk` | Signed release `.apk` (bundle ID `com.longlast.love2d`, includes `libhttps.so`) |
+
+### Windows PC Setup
+1. Download `longlast-windows-x64` from GitHub Actions and extract the **entire** `.zip` (keep `LongLast.exe` next to all `.dll` files, including `https.dll`).
+2. Double-click `LongLast.exe`.
+
+### Android Setup
+1. Download `longlast-love2d-android-apk` from GitHub Actions.
+2. Enable *Install unknown apps* once in Android Settings, then install the `.apk`.
+
+## Controls (Windows PC)
+| Key | Action |
+|---|---|
+| `F11` / `Alt+Enter` | Toggle Fullscreen / Windowed (resizable) |
+| `Space` | Spin the 3×3 reel |
+| `Enter` | Start battle (in combat prep) / Next field (in Sign In) |
+| `1` / `2` / `3` | Reroll reel column |
+| `P` | Pause menu |
+| `C` | Codex |
+| `S` | Shop |
+| `Tab` / `Shift+Tab` | Move between Sign In / Sign Up fields |
+| `Ctrl+V` | Paste into focused text field |
+| `Esc` | Close emote picker / modal / cancel mode |
+
+## Game Content (`love2d/`)
+- **Modes:** Campaign (12 waves + Endless `W13+`), Infinite, Boss Rush (5 bosses), Daily Challenge, Local 2P Duel, Build Lab
+- **Arenas:** 8 illustrated realms & world maps (10 nodes per arena map)
+- **Roster:** 6 Commanders, 10 Base Units × 2 branches = 20 Evolutions, 8 Enemy Archetypes, 5 Bosses
+- **Slot & Build Systems:** 8 Paylines, 12 Symbols (incl. `slag`, `curse`, `wild`), 10 Cores, 12 Relics, 10 Equipment, 6 Traits, 3 Elements, 8 Imprints, 6 Bonds, 6 Destiny Mods, 4 Fate Debt Pacts, 5 Rivals, 20 Synergies, 10 Achievements, 12-node Skill Tree
+- **Extras:** Store (8 Heroes, 6 Swords, 6 paid Emotes / 10 total emotes, 8 Themes, 8 Currency Packs via server-verified Tebex checkout), Hero Forge, Health Bandage revive system, Battle Reports, 3 save slots with backup recovery
+- **Cloud & Ops:** Supabase Auth + auto-sync (`https_loader.lua` using `https.dll` on Windows / `libhttps.so` on Android), Tebex server-verified checkout, Sentry error reporting, PostHog EU analytics, itch.io Wharf update checker (`android` / `windows` channels)
+
+## Repository Layout
+- `love2d/` — Primary LÖVE2D 11.5 game source (shared by both Android & Windows builds)
+- `.github/workflows/build-love2d-windows.yml` — Windows x64 `.exe` + static `/MT` `https.dll` build & LuaJIT smoke tests
+- `.github/workflows/build-love2d-android.yml` — Signed Android APK build with `libhttps.so`
+- `landing/` — Marketing website (`habarstudio.fun`, Netlify)
+- `studio-site/` — Studio & auth redirect site (Vercel)
+- `supabase/` — Database schema & Edge Functions
+- `js/`, `css/`, `index.html`, `tests/` — Legacy web/PWA build & JS tests
+
+## Testing
 ```bash
+# LÖVE2D / Lua 5.1 (primary game)
+cd love2d
+lua5.1 tests/run_tests.lua
+lua5.1 tests/love_smoke.lua
+luajit tests/balance_sim.lua
+
+# Legacy web/JS build
 node tests/ui_smoke.mjs
 node tests/run_tests.mjs
 node tests/balance_sim.mjs
 ```
+
+## Support
+- Website: https://habarstudio.fun
+- Email: habarstudio@rediffmail.com

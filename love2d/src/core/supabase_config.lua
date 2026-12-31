@@ -1,10 +1,10 @@
--- LongLast — Supabase Client Configuration (LÖVE2D Android APK)
+-- LongLast — Supabase Client Configuration (LÖVE2D Android APK & Windows PC)
 -- Paste your Supabase Project URL and public anon/publishable key below.
 -- SECURITY: NEVER put a `service_role` or `sb_secret_` key in client code!
 local M = {
   url = "https://fwrjbabtgdatlfgxewby.supabase.co",
   anon_key = "sb_publishable_RvN0riMNR2NZi1JcfM73ow_rEkURbYd",
-  app_version = "1.0.0",
+  app_version = "1.0.1",
   timeout_seconds = 6,
   sync_debounce_seconds = 2.0,
 }
