@@ -2,13 +2,13 @@
 local M = {}
 
 M.WAVES = {
-  { wave = 1,  name = "First Spark",       biome = "ancient_forest", scale = 1.24, goldReward = 34, rerollReward = 1, spawns = {
+  { wave = 1,  name = "First Spark",       biome = "ancient_forest", scale = 0.87, earlyArenaNerf = true, goldReward = 34, rerollReward = 1, spawns = {
     { id = "swarmer", row = 0, col = 3.45 }, { id = "swarmer", row = 1, col = 3.98 }, { id = "swarmer", row = 2, col = 3.35 },
   }},
-  { wave = 2,  name = "Forest Prowlers",   biome = "ancient_forest", scale = 1.52, goldReward = 40, rerollReward = 1, spawns = {
+  { wave = 2,  name = "Forest Prowlers",   biome = "ancient_forest", scale = 1.06, earlyArenaNerf = true, goldReward = 40, rerollReward = 1, spawns = {
     { id = "swarmer", row = 0, col = 3.45 }, { id = "shieldbearer", row = 1, col = 3.95 }, { id = "archer", row = 2, col = 3.98 }, { id = "swarmer", row = 1, col = 3.05 },
   }},
-  { wave = 3,  name = "Gatebreaker Vanguard", biome = "ancient_forest", scale = 1.90, goldReward = 55, rerollReward = 1, isJudgment = true, isBoss = true, spawns = {
+  { wave = 3,  name = "Gatebreaker Vanguard", biome = "ancient_forest", scale = 1.33, earlyArenaNerf = true, goldReward = 55, rerollReward = 1, isJudgment = true, isBoss = true, spawns = {
     { id = "gatebreaker", row = 1, col = 3.92, isBoss = true }, { id = "swarmer", row = 0, col = 3.25 }, { id = "archer", row = 2, col = 3.35 },
   }},
   { wave = 4,  name = "Hollow Outpost",    biome = "void_realm",     scale = 2.22, goldReward = 44, rerollReward = 1, spawns = {

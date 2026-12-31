@@ -245,6 +245,17 @@ function M.build_wave(biome_id, node_id)
   end
   local row_idx = math.floor((100 - (n.y or 50)) / 18)
   local wave_num = math.max(1, m.startWave + math.min(2, math.floor(row_idx / 2)))
+  -- Count combat levels (battle/elite/boss) so the 1st 3 actual fights in every arena get -30% villain power!
+  local fight_idx = 0
+  for _, nd in ipairs(m.nodes or {}) do
+    if nd.type == "battle" or nd.type == "elite" or nd.type == "boss" then
+      fight_idx = fight_idx + 1
+      if nd.id == n.id then break end
+    end
+  end
+  local is_early = (fight_idx >= 1 and fight_idx <= 3 and n.type ~= "boss")
+  local base_scale = m.baseScale * (n.type == "boss" and 1.35 or n.type == "elite" and 1.18 or (1.0 + row_idx * 0.06))
+  local final_scale = is_early and tonumber(string.format("%.3f", base_scale * 0.70)) or base_scale
   return {
     isMapNode = true,
     wave = wave_num,
@@ -252,7 +263,8 @@ function M.build_wave(biome_id, node_id)
     name = (n.type == "elite" and "ELITE: " or "") .. n.name,
     isBoss = n.type == "boss",
     isJudgment = n.type == "boss",
-    scale = m.baseScale * (n.type == "boss" and 1.35 or n.type == "elite" and 1.18 or (1.0 + row_idx * 0.06)),
+    earlyArenaNerf = is_early,
+    scale = final_scale,
     goldReward = n.type == "boss" and 95 or n.type == "elite" and 65 or (40 + row_idx * 5),
     rerollReward = n.type == "boss" and 2 or (n.type == "elite" and 1 or 0),
     spawns = spawns,

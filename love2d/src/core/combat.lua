@@ -261,7 +261,7 @@ function M.create_combat_sim(units, wave_def, relics, rng, opts)
   for _, e in ipairs(enemies) do if not e.isNewVillain then has_classic = true; break end end
   local wave_num = math.max(1, tonumber(wave_def.wave) or 1)
   local target_ratio = 0.80 + math.min(0.45, (wave_num - 1) * 0.04)
-  if has_classic and ally_power > 0 and enemy_power > 0 and enemy_power < ally_power * target_ratio then
+  if not wave_def.earlyArenaNerf and has_classic and ally_power > 0 and enemy_power > 0 and enemy_power < ally_power * target_ratio then
     local boost = math.min(2.6, (ally_power * target_ratio) / enemy_power)
     local atk_boost = boost ^ 0.72
     local def_add = math.min(24, math.floor((boost - 1) * 14 + 0.5))
