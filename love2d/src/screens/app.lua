@@ -29,6 +29,7 @@ local rng_mod = require("src.core.rng")
 local updater = require("src.core.updater")
 local posthog = require("src.core.posthog_analytics")
 local supabase = require("src.core.supabase_sync")
+local game_balance = require("src.core.game_balance")
 local sb_cfg = require("src.core.supabase_config")
 
 local M = {}
@@ -131,6 +132,24 @@ function M.init()
   audio.init(ctx.meta.settings)
   posthog.init()
   supabase.init()
+  supabase.get_public_game_config(function(response)
+    if not response or not response.ok or type(response.data) ~= "table" then
+      ctx.gameBalanceStatus = "offline-defaults"
+      return
+    end
+    local public_config = response.data.config
+    if type(public_config) ~= "table" or type(public_config.game_balance) ~= "table" then
+      ctx.gameBalanceStatus = "bundled-defaults"
+      return
+    end
+    local ok_balance = pcall(
+      game_balance.apply,
+      public_config.game_balance,
+      public_config.game_balance_version
+    )
+    ctx.gameBalanceStatus = ok_balance and "remote-loaded" or "bundled-defaults"
+    ctx.gameBalanceVersion = tonumber(public_config.game_balance_version) or 0
+  end)
   supabase.set_snapshot_provider(build_cloud_snapshot)
   ctx.bootSyncPending = supabase.is_signed_in()
   ctx.bootSyncTimer = 0.6
