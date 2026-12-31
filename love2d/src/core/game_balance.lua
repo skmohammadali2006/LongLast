@@ -54,6 +54,14 @@ local function copy_stats(source)
   return out
 end
 
+local function copy_evolutions(source)
+  local out = {}
+  for id, def in pairs(source or {}) do
+    out[id] = deep_copy((def and def.bonus) or {})
+  end
+  return out
+end
+
 local function copy_arenas(source)
   local out = {}
   for id, map in pairs(source or {}) do
@@ -75,6 +83,7 @@ local BASE = {
   units = copy_stats(content.UNITS),
   enemies = copy_stats(content.ENEMIES),
   bosses = copy_stats(content.BOSSES),
+  evolutions = copy_evolutions(content.EVOLUTIONS),
   arenas = copy_arenas(arena_maps.MAPS),
 }
 
@@ -86,6 +95,7 @@ local active = {
   units = {},
   enemies = {},
   bosses = {},
+  evolutions = {},
   arenas = {},
 }
 
@@ -109,6 +119,26 @@ local function restore_stats(target, base)
         if base[id][key] == nil then def.stats[key] = nil end
       end
       for key, value in pairs(base[id]) do def.stats[key] = value end
+    end
+  end
+end
+
+local function restore_evolutions()
+  for id, evolution in pairs(content.EVOLUTIONS or {}) do
+    local base = BASE.evolutions[id]
+    if base then evolution.bonus = deep_copy(base) end
+  end
+end
+
+local function apply_evolutions(overrides)
+  for id, evolution in pairs(content.EVOLUTIONS or {}) do
+    local base = BASE.evolutions[id]
+    local item = type(overrides) == "table" and overrides[id] or nil
+    if base and type(item) == "table" and type(evolution.bonus) == "table" then
+      for key, value in pairs(base) do
+        local mult = multiplier(item[key], 1)
+        evolution.bonus[key] = rounded(value * mult, key)
+      end
     end
   end
 end
@@ -214,12 +244,14 @@ function M.apply(config, version)
     units = type(input.units) == "table" and input.units or {},
     enemies = type(input.enemies) == "table" and input.enemies or {},
     bosses = type(input.bosses) == "table" and input.bosses or {},
+    evolutions = type(input.evolutions) == "table" and input.evolutions or {},
     arenas = type(input.arenas) == "table" and input.arenas or {},
   }
 
   restore_stats(content.UNITS, BASE.units)
   restore_stats(content.ENEMIES, BASE.enemies)
   restore_stats(content.BOSSES, BASE.bosses)
+  restore_evolutions()
   restore_arenas()
 
   if enabled then
@@ -229,6 +261,7 @@ function M.apply(config, version)
       global.enemy_hp, global.enemy_damage, global.enemy_attack_speed, global.enemy_defense)
     apply_group(content.BOSSES, BASE.bosses, next_state.bosses,
       global.enemy_hp, global.enemy_damage, global.enemy_attack_speed, global.enemy_defense)
+    apply_evolutions(next_state.evolutions)
     apply_arena_overrides(next_state.arenas)
   end
 
