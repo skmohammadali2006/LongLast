@@ -43,6 +43,16 @@ In Supabase Authentication settings, set minimum password length to 12 and enabl
 - Audit trail: actor, action, resource and before/after values.
 - Security: current role, password guidance, TOTP and backend access model.
 
+## Owner account
+
+The configured owner allowlist entry is `habarstudio@rediffmail.com`, with the active `owner` role. The first sign-in must use that email address, complete email verification and enrol TOTP MFA. The first successful login binds the allowlist row to the Supabase Auth user ID.
+
+## Game balance publication
+
+The Game Balance page publishes a versioned configuration through the `habar-admin` Edge Function. All multipliers are restricted to 0.50× through 2.00×. Arena starting waves are restricted to 1–30. Node map coordinates are restricted to 5–95. The server rejects unknown entity IDs and invalid route links.
+
+The LÖVE2D client downloads the published configuration over TLS at startup. The game keeps bundled defaults for offline launches and when remote controls are disabled. Existing active fights keep their copied combat values. New runs and newly generated waves use the current published version.
+
 ## Guardrails
 
 - Player wallet balances and paid-currency counters cannot be edited here.
