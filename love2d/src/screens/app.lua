@@ -1755,11 +1755,11 @@ local function draw_modal(fx, fy, fw, fh)
   elseif m.type == "settings" then
     local st = audio.get_state()
     draw_modal_title("SETTINGS", mx, my + 10, mw)
-    ui_w.button(ctx.ui, "set_sfx", mx + 80, my + 56, 220, 42, "SFX: " .. (st.sfxEnabled and "ON" or "OFF"), { active = st.sfxEnabled, style = st.sfxEnabled and "gold" or "crimson", onClick = function() ctx.meta.settings.sfxEnabled = audio.toggle_sfx(); save.save_meta(ctx.meta); notify("SFX " .. (ctx.meta.settings.sfxEnabled and "ON" or "OFF"), 1.2) end })
-    ui_w.button(ctx.ui, "set_mus", mx + 340, my + 56, 220, 42, "Music: " .. (st.musicEnabled and "ON" or "OFF"), { active = st.musicEnabled, style = st.musicEnabled and "gold" or "crimson", onClick = function() ctx.meta.settings.musicEnabled = audio.toggle_music(); save.save_meta(ctx.meta); notify("Music " .. (ctx.meta.settings.musicEnabled and "ON" or "OFF"), 1.2) end })
-    ui_w.button(ctx.ui, "set_vd", mx + 80, my + 114, 140, 32, "Vol -", { style = "parch", onClick = function() audio.set_master(st.masterVol - 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
+    ui_w.button(ctx.ui, "set_sfx", mx + 80, my + 56, 220, 42, "SFX: " .. (st.sfxEnabled and "ON" or "OFF"), { active = st.sfxEnabled, style = st.sfxEnabled and "gold" or "crimson", onClick = function() ctx.meta.settings.sfxEnabled = audio.toggle_sfx(); save.save_meta(ctx.meta); supabase.schedule_sync(build_cloud_snapshot); notify("SFX " .. (ctx.meta.settings.sfxEnabled and "ON" or "OFF"), 1.2) end })
+    ui_w.button(ctx.ui, "set_mus", mx + 340, my + 56, 220, 42, "Music: " .. (st.musicEnabled and "ON" or "OFF"), { active = st.musicEnabled, style = st.musicEnabled and "gold" or "crimson", onClick = function() ctx.meta.settings.musicEnabled = audio.toggle_music(); save.save_meta(ctx.meta); supabase.schedule_sync(build_cloud_snapshot); notify("Music " .. (ctx.meta.settings.musicEnabled and "ON" or "OFF"), 1.2) end })
+    ui_w.button(ctx.ui, "set_vd", mx + 80, my + 114, 140, 32, "Vol -", { style = "parch", onClick = function() audio.set_master(st.masterVol - 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end })
     love.graphics.setColor(P.ink); love.graphics.printf("Master: " .. math.floor(st.masterVol * 100 + 0.5) .. "%", mx + 220, my + 123, 200, "center")
-    ui_w.button(ctx.ui, "set_vu", mx + 420, my + 114, 140, 32, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); audio.play("click") end })
+    ui_w.button(ctx.ui, "set_vu", mx + 420, my + 114, 140, 32, "Vol +", { style = "parch", onClick = function() audio.set_master(st.masterVol + 0.1); ctx.meta.settings.masterVol = audio.get_state().masterVol; save.save_meta(ctx.meta); supabase.schedule_sync(build_cloud_snapshot); audio.play("click") end })
     ui_w.button(ctx.ui, "set_shk", mx + 80, my + 166, 220, 30, "Shake: " .. (ctx.meta.settings.shakeEnabled ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.shakeEnabled = not ctx.meta.settings.shakeEnabled; save.save_meta(ctx.meta) end })
     ui_w.button(ctx.ui, "set_pop", mx + 340, my + 166, 220, 30, "Popups: " .. (ctx.meta.settings.showPopups ~= false and "ON" or "OFF"), { style = "parch", onClick = function() ctx.meta.settings.showPopups = (ctx.meta.settings.showPopups == false); save.save_meta(ctx.meta) end })
     ui_w.button(ctx.ui, "set_spd", mx + 80, my + 206, 480, 32, "Default Speed: " .. tostring(ctx.meta.settings.defaultSpeed or 1) .. "x", { style = "parch", onClick = function() local ns = ((ctx.meta.settings.defaultSpeed or 1) % 3) + 1; ctx.meta.settings.defaultSpeed = ns; ctx.speed = ns; save.save_meta(ctx.meta) end })
@@ -1770,7 +1770,21 @@ local function draw_modal(fx, fy, fw, fh)
     else
       ui_w.button(ctx.ui, "set_rst", mx + 340, my + 248, 220, 32, "Clear Save Slot " .. ctx.menuSlot, { style = "crimson", onClick = function() ctx.confirmReset = true end })
     end
-    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.confirmReset = false; ctx.modal = nil; ctx.paused = false end })
+    if ctx.confirmExit then
+      ui_w.button(ctx.ui, "set_ex_y", mx + 80, my + 292, 340, 34, "CONFIRM EXIT GAME", { style = "crimson", onClick = function()
+        ctx.confirmExit = false
+        ctx.confirmReset = false
+        pcall(M.on_quit)
+        pcall(sync_cloud_now)
+        if type(love) == "table" and love.event and love.event.quit then
+          pcall(love.event.quit, 0)
+        end
+      end })
+      ui_w.button(ctx.ui, "set_ex_n", mx + 432, my + 292, 128, 34, "Cancel", { style = "parch", onClick = function() ctx.confirmExit = false; audio.play("click") end })
+    else
+      ui_w.button(ctx.ui, "set_exit", mx + 80, my + 292, 480, 34, "Exit Game", { style = "crimson", onClick = function() ctx.confirmExit = true; ctx.confirmReset = false; audio.play("click") end })
+    end
+    ui_w.button(ctx.ui, "m_close", mx + mw - 120, my + mh - 44, 96, 30, "Done", { style = "gold", onClick = function() ctx.confirmReset = false; ctx.confirmExit = false; ctx.modal = nil; ctx.paused = false end })
 
   elseif m.type == "pause" then
     love.graphics.printf("PAUSED", mx, my + 40, mw, "center")
@@ -3458,7 +3472,7 @@ function M.keypressed(key)
   end
   if key == "escape" then
     if ctx.emoteOpen then ctx.emoteOpen = false; audio.play("click")
-    elseif ctx.modal then ctx.modal = nil; ctx.paused = false
+    elseif ctx.modal then ctx.modal = nil; ctx.paused = false; ctx.confirmReset = false; ctx.confirmExit = false
     else ctx.absorbMode, ctx.wildMode, ctx.nudgeMode, ctx.rotateMode = false, false, false, false end
   elseif ctx.modal then
     -- Block gameplay hotkeys while a modal is open!
