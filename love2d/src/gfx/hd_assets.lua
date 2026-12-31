@@ -273,6 +273,95 @@ function M.draw_ember_gem(cx, cy, r, time)
   love.graphics.circle("fill", cx - r * 0.22, cy - r * 0.38, math.max(1.2, r * 0.20))
 end
 
+local function format_int(n)
+  local s = tostring(math.max(0, math.floor(tonumber(n) or 0)))
+  local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+  return (out:gsub("^,", ""))
+end
+
+-- Polished AAA fantasy capsule wallet pill for the homepage top-right Ember counter
+function M.draw_ember_pill(ex, ey, ew, eh, amount, time)
+  ensure_fonts()
+  local r = eh * 0.50
+  local cy = ey + r
+  local gx = ex + r + 1
+  local px = ex + ew - r - 1
+
+  -- 1. Soft grounding shadow under capsule
+  love.graphics.setColor(0, 0, 0, 0.62)
+  love.graphics.rectangle("fill", ex - 1, ey + 2, ew + 2, eh, r, r)
+
+  -- 2. Outer dark iron rim (eliminates any ghosting/bleed from underlying artwork)
+  love.graphics.setColor(0.06, 0.04, 0.03, 1.0)
+  love.graphics.rectangle("fill", ex - 2, ey - 1, ew + 4, eh + 2, r + 1, r + 1)
+
+  -- 3. Brushed gold outer bevel frame
+  love.graphics.setColor(0.76, 0.52, 0.14, 1.0)
+  love.graphics.rectangle("fill", ex, ey, ew, eh, r, r)
+  -- Bright upper lip highlight on the gold bezel
+  love.graphics.setColor(1.0, 0.86, 0.42, 0.95)
+  love.graphics.setLineWidth(1.6)
+  love.graphics.rectangle("line", ex + 0.8, ey + 0.8, ew - 1.6, eh - 1.6, r - 0.8, r - 0.8)
+
+  -- 4. Recessed dark obsidian-bronze pill interior
+  local pad = 2.6
+  local ix, iy, iw, ih = ex + pad, ey + pad, ew - pad * 2, eh - pad * 2
+  local ir = ih * 0.50
+  love.graphics.setColor(0.08, 0.06, 0.05, 1.0)
+  love.graphics.rectangle("fill", ix, iy, iw, ih, ir, ir)
+  -- Subtle warm upper glass sheen inside pill
+  love.graphics.setColor(0.28, 0.20, 0.10, 0.42)
+  love.graphics.rectangle("fill", ix + 3, iy + 1.5, iw - 6, ih * 0.44, ir * 0.8, ir * 0.8)
+  -- Faint inner bronze groove
+  love.graphics.setColor(0.45, 0.31, 0.11, 0.55)
+  love.graphics.setLineWidth(1.0)
+  love.graphics.rectangle("line", ix + 0.5, iy + 0.5, iw - 1, ih - 1, ir, ir)
+
+  -- 5. Left circular inlaid socket + pulsing faceted Ember crystal
+  local sr = eh * 0.37
+  love.graphics.setColor(0.04, 0.03, 0.02, 1.0)
+  love.graphics.circle("fill", gx, cy, sr + 1.5)
+  love.graphics.setColor(0.82, 0.58, 0.16, 0.85)
+  love.graphics.setLineWidth(1.2)
+  love.graphics.circle("line", gx, cy, sr + 1.2)
+  love.graphics.setColor(0.18, 0.10, 0.04, 1.0)
+  love.graphics.circle("fill", gx, cy, sr - 0.5)
+  M.draw_ember_gem(gx, cy, eh * 0.255, time)
+
+  -- 6. Right circular metallic gold '+' button (crisp vector cross, zero font misalignment!)
+  local br = eh * 0.34
+  love.graphics.setColor(0.04, 0.03, 0.02, 1.0)
+  love.graphics.circle("fill", px, cy, br + 1.6)
+  love.graphics.setColor(0.76, 0.48, 0.05, 1.0)
+  love.graphics.circle("fill", px, cy, br)
+  love.graphics.setColor(1.0, 0.80, 0.18, 1.0)
+  love.graphics.circle("fill", px, cy - 0.7, br * 0.88)
+  -- Top specular crescent on '+' cap
+  love.graphics.setColor(1.0, 0.96, 0.72, 0.70)
+  love.graphics.ellipse("fill", px, cy - br * 0.34, br * 0.52, br * 0.24)
+  -- Crisp dark vector '+' cross
+  local cw = math.max(2.4, eh * 0.075)
+  local cl = br * 1.05
+  love.graphics.setColor(0.14, 0.08, 0.02, 1.0)
+  love.graphics.rectangle("fill", px - cl / 2, cy - cw / 2, cl, cw, 1, 1)
+  love.graphics.rectangle("fill", px - cw / 2, cy - cl / 2, cw, cl, 1, 1)
+
+  -- 7. Bold centered Ember count with subtle shadow
+  local txt = format_int(amount)
+  local prev = love.graphics.getFont and love.graphics.getFont() or nil
+  local fnt = heading_font or prev
+  if fnt and love.graphics.setFont then love.graphics.setFont(fnt) end
+  local fh_txt = fnt and fnt.getHeight and fnt:getHeight() or 14
+  local tx = gx + sr + 4
+  local tw = math.max(10, (px - br - 4) - tx)
+  local ty = cy - math.floor(fh_txt * 0.50)
+  love.graphics.setColor(0.05, 0.03, 0.01, 0.92)
+  love.graphics.printf(txt, tx, ty + 1.5, tw, "center")
+  love.graphics.setColor(1.0, 0.95, 0.76, 1.0)
+  love.graphics.printf(txt, tx, ty, tw, "center")
+  if prev and love.graphics.setFont then love.graphics.setFont(prev) end
+end
+
 -- Ornate metallic Settings gear icon (double bevelled brass-gold ring + crisp 8-tooth gear + luminous hub!)
 function M.draw_gear_icon(cx, cy, r, col)
   local c = col or { 1.0, 0.93, 0.72, 1 }
