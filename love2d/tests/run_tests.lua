@@ -189,6 +189,7 @@ end)
 test("Remote game balance safely updates units, bosses, combat formulas and arena maps", function()
   local originalUnit = content.UNITS.vanguard.stats.attack
   local originalBoss = content.BOSSES.gatebreaker.stats.maxHp
+  local originalEvolutionBonus = content.EVOLUTIONS.bulwark_paladin.bonus.maxHp
   local originalArenaScale = arena_maps.MAPS.ancient_forest.baseScale
   local originalNodeName = arena_maps.MAPS.ancient_forest.nodes[1].name
   local nodes = {}
@@ -205,6 +206,7 @@ test("Remote game balance safely updates units, bosses, combat formulas and aren
     combat = { armor_effectiveness = 1.15, critical_damage = 1.10, healing = 0.90 },
     units = { vanguard = { attack = 1.20 } },
     bosses = { gatebreaker = { hp = 1.10 } },
+    evolutions = { bulwark_paladin = { maxHp = 1.50 } },
     arenas = {
       ancient_forest = {
         name = "Balance Test Glade", short = "Test", rule = "Test rule",
@@ -216,6 +218,7 @@ test("Remote game balance safely updates units, bosses, combat formulas and aren
   assert(game_balance.apply(config, 42))
   assert(content.UNITS.vanguard.stats.attack == math.floor(originalUnit * 1.20 * 1.10 + 0.5))
   assert(content.BOSSES.gatebreaker.stats.maxHp == math.floor(originalBoss * 1.10 + 0.5))
+  assert(content.EVOLUTIONS.bulwark_paladin.bonus.maxHp == math.floor(originalEvolutionBonus * 1.50 + 0.5))
   assert(arena_maps.MAPS.ancient_forest.name == "Balance Test Glade")
   assert(arena_maps.MAPS.ancient_forest.startWave == 2)
   assert(math.abs(arena_maps.MAPS.ancient_forest.baseScale - originalArenaScale * 1.10) < 0.001)
@@ -232,6 +235,7 @@ test("Remote game balance safely updates units, bosses, combat formulas and aren
   game_balance.apply({ enabled = false }, 43)
   assert(content.UNITS.vanguard.stats.attack == originalUnit)
   assert(content.BOSSES.gatebreaker.stats.maxHp == originalBoss)
+  assert(content.EVOLUTIONS.bulwark_paladin.bonus.maxHp == originalEvolutionBonus)
   assert(arena_maps.MAPS.ancient_forest.baseScale == originalArenaScale)
   assert(arena_maps.MAPS.ancient_forest.nodes[1].name == originalNodeName)
   assert(game_balance.get_combat_modifiers().healing == 1)
