@@ -1,58 +1,53 @@
-# Habar Control · LongLast Admin
+# Habar Control for LongLast
 
-Private admin console for Habar Studio's LongLast game.
+Private administration site for Habar Studio's LongLast game.
 
-## Backend already connected
+## Hosting
+
+- Production site: Vercel project `longlast-admin`.
+- Domain: `admin.habarstudio.fun`.
+- Root directory: `admin`.
+- No build command or package install is required. Vercel serves the static files in this directory.
+- The public game and studio website remains a separate Vercel project on `habarstudio.fun`.
+
+## Connected backend
 
 - Supabase project: LongLast, ref `fwrjbabtgdatlfgxewby`, region `eu-west-1`.
-- Edge Function: `habar-admin`, active, JWT verification enabled.
-- Admin tables: `public.habar_admin_users` and `public.habar_admin_audit_log`. Both have RLS enabled and forced. Direct anon/authenticated grants are revoked.
-- The allowlist currently seeds `habarstudio@rediffmail.com` as owner because that is the public support address in the repository README. Make sure this is the mailbox you actually control for admin ownership. If not, update the owner email before onboarding.
- 
-## Security
+- Edge Function: `habar-admin`, JWT verification enabled.
+- Admin tables: `public.habar_admin_users` and `public.habar_admin_audit_log`.
+- Both admin tables have RLS enabled and forced. Browser roles have no direct grants.
+- The browser uses a public publishable key. Secret keys stay in Supabase Edge Function environment variables.
 
-- Verified email plus Supabase Auth password.
-- Password policy in the web UI: minimum 12 characters, uppercase, lowercase, number and symbol.
-- Required TOTP authenticator. The Edge Function rejects JWTs without `aal2`.
-- Active email allowlist. First successful MFA login binds the allowlist record to the verified Supabase user ID.
-- Browser uses only the Supabase publishable key. Server credentials remain inside the Edge Function.
-- Roles: owner, admin, moderator, support, finance and analyst.
-- Supported writes are logged with before/after data.
-- Player wallet balances, paid currency, Tebex order states and webhook evidence cannot be manually edited here.
+## Sign-in requirements
 
-## Features
+1. Email must be verified and included in the admin allowlist.
+2. Password must have at least 12 characters with uppercase, lowercase, a number and a symbol.
+3. TOTP authenticator verification is required for every new sign-in session. The Edge Function requires the Supabase `aal2` claim.
+4. The first successful login binds the allowlist entry to that Auth user ID.
+5. Staff invitations are sent through Supabase Auth.
 
-Overview metrics, player search and inspection, profile editing, cloud save metadata, battle history, inventory and receipts, bug triage, account-deletion request review, Tebex package mapping, read-only order ledger, webhook exception monitor, staff invitation and role management, audit trail and security view.
+The database currently seeds `habarstudio@rediffmail.com` as the owner because it is the contact address in the source website. Confirm that you control this mailbox before registering the first owner account. Change the allowlist email first if you use another mailbox.
 
-## Separate Netlify site
+In Supabase Authentication settings, set minimum password length to 12 and enable leaked-password protection. Add `https://admin.habarstudio.fun/` to the allowed redirect URLs for signup and password recovery.
 
-Netlify project created: `habar-longlast-admin` (site ID `b99394f6-ae33-4576-a92a-15c845d9d38b`). Temporary site URL: `https://habar-longlast-admin.netlify.app`. The custom domain is not yet attached.
+## Admin sections
 
-In the Netlify project's Build settings, select `netlify-admin.toml` as the config file. It publishes only the `admin/` folder. The `admin/_headers` file also applies browser security headers to static deployments.
+- Overview: player, support, deletion, payment, webhook, match and receipt counts.
+- Players: search, profile details, sign-in history, suspend/restore sign-in, cloud state, battle reports, inventory, purchase receipts and Tebex orders.
+- Bug reports: status changes plus full diagnostic inspection.
+- Deletion requests: review workflow and permanent account deletion after marking a request completed.
+- Store packages: edit Tebex package mapping, price, reward and activation.
+- Tebex orders: read-only payment ledger with payload and processing detail.
+- Webhooks: inspect event products, status and processing failures.
+- Staff and permissions: invite, change role and enable/disable staff.
+- Audit trail: actor, action, resource and before/after values.
+- Security: current role, password guidance, TOTP and backend access model.
 
-Keep the repository root `netlify.toml` unchanged. It deploys the public Habar Studio/LongLast landing page.
+## Guardrails
 
-1. Create a new Netlify site from GitHub repository `skmohammadali2006/LongLast`.
-2. Choose branch `main`.
-3. Set build command to blank and publish directory to `admin`.
-4. Alternatively deploy with `netlify deploy --prod --config netlify-admin.toml`.
-5. Add custom domain `admin.habarstudio.fun` in that Netlify site's domain settings.
-6. Create the DNS record shown by Netlify for this site, usually a CNAME to the generated `*.netlify.app` hostname. Do not reuse the landing page's DNS target.
-7. Enable HTTPS.
-
-## First owner login
-
-1. Confirm the owner allowlist email is your actual admin mailbox.
-2. Open `https://admin.habarstudio.fun`, choose First-time setup and register with that approved email.
-3. Confirm the email from Supabase.
-4. Sign in, enrol a TOTP authenticator and verify the six-digit code.
-5. After that first verified login, the server links the owner row to that Auth user ID.
-6. Invite additional staff from Staff & access.
-
-## Auth settings to finish in Supabase
-
-The UI checks complexity on sign-up and password changes. Also set **Minimum password length = 12** and enable **Leaked password protection** in Supabase Authentication password settings. The project security advisor currently reports leaked-password protection as disabled.
-
-## Limits
-
-This console is not a general SQL editor. It only exposes audited operations that match the current LongLast schema. Marking a deletion request completed does not delete the Auth user. Payment state and fulfilment must come from verified Tebex webhooks. Additional game-content editing requires a versioned game configuration system and client support.
+- Player wallet balances and paid-currency counters cannot be edited here.
+- Tebex order status and fulfilment cannot be forced manually. The verified Tebex callback remains authoritative.
+- Permanent deletion is a separate owner-level action. It is only available after a deletion request reaches the completed state, and it removes the Auth account and linked player data.
+- Staff accounts cannot be suspended or deleted from the player tools.
+- Each supported write action records an audit entry.
+- This is an audited admin control plane, not a general SQL console. New game-content editing requires a versioned game-configuration API and corresponding game-client support.
